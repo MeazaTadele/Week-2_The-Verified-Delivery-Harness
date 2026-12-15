@@ -13,7 +13,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | # | Found | Gap | Why it matters |
 |---|---|---|---|
 | G1 | 15 Dec 2026 (updated) | The parts exist one by one (front door, deploy, ledger, budget guard, discovery, examiner, gate, mutation testing), but nothing joins them yet. An order still stays `queued`. The stage loop (agents writing code) is not built: it waits for Meaza's choice of coding agent and models. | No product can be built end to end yet. |
-| G2 | 15 Dec 2026 | `describe` returns empty `harnesses` and `models`. | Filled in once the stage table (D7) names a coding agent and models. |
+| G2 | 15 Dec 2026 | `describe` returns empty `harnesses` and `models`. | Filled in once the stage table (D7) names models per stage (Pi chosen, D12). |
 | G3 | 15 Dec 2026 | How the front door passes a delivery to an app version (`POST {url}/deliver`) is our own guess. The tutors will publish the app's webhooks and health checks. | May need to change when the full contract is published. |
 | G4 | 15 Dec 2026 | Approval decisions reaching the app as signed webhooks (tutor's answer) are not handled. `inbound_url` and `inbound_secret` are kept from the order but not used. | Approvals cannot complete until this is built. |
 | G5 | 15 Dec 2026 | A repeated `webhook-id` is refused (409), as the tutor said. Under Standard Webhooks, a sender's retry of the same message usually keeps the same `webhook-id`. If Sim Hours does that, its retry of a slow delivery would be refused, and the delivery could count as missed. | Question to ask the tutors. The `request_id` check already stops a repeated delivery from acting twice. |
