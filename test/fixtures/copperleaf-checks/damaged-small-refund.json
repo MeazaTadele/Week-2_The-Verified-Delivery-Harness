@@ -2,7 +2,8 @@
   "id": "damaged-small-refund",
   "title": "Damaged on arrival, $12.99, day 3: refund at once and solve",
   "rules": [
-    "P1"
+    "P1",
+    "P5"
   ],
   "money": true,
   "fixtures": {

@@ -66,3 +66,58 @@ export function parseJsonReply(text: string): unknown {
   if (start === -1 || end <= start) throw new Error("the model's reply holds no JSON object");
   return JSON.parse(text.slice(start, end + 1));
 }
+
+// Gemini through Google's own endpoint (generateContent). The key comes from GEMINI_API_KEY and is
+// sent as x-goog-api-key. Used for the Gemini chain (D17) because it works the same on the laptop
+// and in the cloud session (where a proxy adds the key on this endpoint only).
+export function geminiNative(model: string, maxOutputTokens = 8192): ChatFn {
+  return async (messages, options = {}) => {
+    const key = process.env.GEMINI_API_KEY;
+    const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(key && !key.startsWith("dummy") ? { "x-goog-api-key": key } : {}) },
+      body: JSON.stringify({
+        ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+        contents: messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+        generationConfig: { maxOutputTokens, temperature: 0, ...(options.json ? { responseMimeType: "application/json" } : {}) },
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    const body = (await response.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number; thoughtsTokenCount?: number };
+      error?: { message?: string };
+    };
+    if (!response.ok) throw new Error(`${model}: HTTP ${response.status} ${body.error?.message ?? ""}`);
+    return {
+      text: (body.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join(""),
+      usage: {
+        input_tokens: body.usageMetadata?.promptTokenCount ?? 0,
+        output_tokens: (body.usageMetadata?.candidatesTokenCount ?? 0) + (body.usageMetadata?.thoughtsTokenCount ?? 0),
+        cached_input_tokens: body.usageMetadata?.cachedContentTokenCount ?? 0,
+      },
+    };
+  };
+}
+
+// Tries each model in turn; moves on when one is busy or out of quota (429/503), as in D17.
+export function chain(links: { name: string; chat: ChatFn }[]): ChatFn & { lastModel: () => string } {
+  let last = "none";
+  const fn = (async (messages, options) => {
+    let lastError: unknown;
+    for (const link of links) {
+      try {
+        const result = await link.chat(messages, options);
+        last = link.name;
+        return result;
+      } catch (error) {
+        lastError = error;
+        if (!/\b(429|500|502|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message))) throw error;
+      }
+    }
+    throw lastError;
+  }) as ChatFn & { lastModel: () => string };
+  fn.lastModel = () => last;
+  return fn;
+}

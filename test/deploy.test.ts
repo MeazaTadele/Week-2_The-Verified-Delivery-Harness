@@ -93,3 +93,12 @@ test("blue-green switch: deliveries keep being answered, none dropped, old versi
   assert.equal(deployer.isRunning("p1", "v1"), false);
   assert.equal(store.live.get("p1")?.version, "v2");
 });
+
+test("two versions started from the same folder get separate data folders", async () => {
+  const a = await deployer.start("p-data", "1.0.0", APP, { LABEL: "a" });
+  const b = await deployer.start("p-data", "1.1.0", APP, { LABEL: "b" });
+  const dirA = await (await fetch(`${a.url}/data-dir`)).text();
+  const dirB = await (await fetch(`${b.url}/data-dir`)).text();
+  assert.notEqual(dirA, dirB);
+  assert.match(dirA, /1\.0\.0$/);
+});

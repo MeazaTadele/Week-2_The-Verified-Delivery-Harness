@@ -1,0 +1,67 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "build_seconds": 111.103,
+  "model": "google/gemini-3.5-flash-lite",
+  "attempts": [
+    {
+      "model": "google/gemini-3.5-flash-lite",
+      "exit": 0,
+      "unavailable": false,
+      "error": null,
+      "tool_calls": 8,
+      "blocked_calls": 0,
+      "usage": {
+        "input_tokens": 28305,
+        "output_tokens": 2886,
+        "cached_input_tokens": 10088
+      },
+      "list_price_usd": 0.01600914
+    }
+  ],
+  "problems": [],
+  "gate": {
+    "verdict": "block",
+    "reason": "failed: approval-then-refund, damaged-small-refund, duplicate-approval-refunds-once, exactly-50-no-approval, outside-window-to-person",
+    "cases": [
+      {
+        "id": "approval-then-refund",
+        "passed": false,
+        "errors": [
+          "step 1 (ticket.created): expected status deferred, got undefined ()",
+          "step 1 (ticket.created): expected status deferred, got undefined ()"
+        ]
+      },
+      {
+        "id": "damaged-small-refund",
+        "passed": false,
+        "errors": [
+          "step 1 (ticket.created): expected status handled, got undefined ()",
+          "step 1 (ticket.created): expected status handled, got undefined ()"
+        ]
+      },
+      {
+        "id": "duplicate-approval-refunds-once",
+        "passed": false,
+        "errors": [
+          "expected payments_refund {} 1 time(s), saw 0",
+          "expected payments_refund {} 1 time(s), saw 0"
+        ]
+      },
+      {
+        "id": "exactly-50-no-approval",
+        "passed": false,
+        "errors": [
+          "step 1 (ticket.created): expected status handled, got undefined ()",
+          "step 1 (ticket.created): expected status handled, got undefined ()"
+        ]
+      },
+      {
+        "id": "outside-window-to-person",
+        "passed": false,
+        "errors": [
+          "step 1 (ticket.created): expected status handled, got undefined ()"
+        ]
+      }
+    ]
+  }
+}

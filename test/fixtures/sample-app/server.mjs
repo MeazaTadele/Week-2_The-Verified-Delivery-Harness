@@ -9,6 +9,7 @@ const slowMs = Number(process.env.SLOW_MS ?? 0);
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/health") return res.end("ok");
+  if (url.pathname === "/data-dir") return res.end(process.env.APP_DATA_DIR ?? "");
   if (url.pathname === "/env") return res.end(JSON.stringify(Object.keys(process.env).sort()));
   if (url.pathname === "/try-read") {
     try {

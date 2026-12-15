@@ -192,6 +192,12 @@ Meaza asked for the parts already decided to be built while she was away, with e
 
 - **P21. Relay code reads several possible shapes for an inbox item** (the tool name under `tool`, `name`, `call.name` or `request.params.name`; arguments under `arguments`, `args`, `call.arguments` or `request.params.arguments`). The contract page does not show an item's fields, and the relay refuses any call without a key, so the format could not be seen before registration. Every item is logged raw so the code can be fixed to the real format after the first connection. See G23.
 - **P22. The relay runs 2 polls at a time** (the contract allows up to 4), and caches each reply by `message_id`, so an item offered again after 30 s gets the same reply without running the tool twice.
+- **P23. Pi is run with a fence extension (`pi/fence.ts`), not under Node's `--permission` mode.** Pi 1.8.0 refuses to start under `--permission` (it looks for `.agents/skills` in parent folders). The fence blocks any read, edit or write outside the product folder, any edit to the template's own files, and any tool other than read, edit, write and `world_read`. Pi also starts with no extensions, skills, MCP servers or context files of its own. This is a guard inside Pi, not an operating-system wall (G28).
+- **P24. After a blocked gate, the builder is told only which rules failed** (`src/feedback.ts`), never the check's situation, expected result or observed calls. Telling it more would show it the holdout and let it code to the check instead of the rule ("agents learn the checks"). The cost: the agent gets less help to fix a miss. The trial can also run a "full" level to measure that cost; the pipeline does not use it.
+- **P25. Up to 3 build attempts per release** (build → gate → feedback → build). Stops early when every model in the chain is busy.
+- **P26. A judgement service in the harness (`src/judge.ts`).** The app asks it questions that need reading a customer's words (for example "is this a damage report?") and gets back one of the options it offered. The app never calls a model directly and holds no model key; the judge treats the customer's text as data and only returns one listed option. It uses the Gemini chain (3.5 then 3.1 Flash-Lite), and each answer is logged with its tokens for the ledger.
+- **P28. On a 429 rate limit, wait about a minute and retry the same model once** before moving down the chain. In the trial both Flash-Lite models answered 429 "exceeded your current quota" in the middle of a build, and both answered again a few minutes later, so it was a per-minute limit, not the day's allowance. A 503 "high demand" still moves on at once.
+- **P27. A `world_read` tool for the building agent.** It can call only the world's reading tools (names with get, search, find, list or read, and never anything that takes an `idempotency_key`) on the practice copy, so the agent sees real field names instead of guessing them. The first build without it guessed `delivered_at` and `amount` and crashed.
 
 ## Builder trial: which free models can write app code (15 Dec 2026)
 
@@ -279,7 +285,7 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 ## Open decisions
 
 - Which free model does each stage and discovery (D11).
-- Which Pi version to pin, and whether to add the Week 1 plugin (D12).
+- Whether to add the Week 1 plugin to Pi (D12). Pi itself is pinned at 1.8.0, the current release, as a package dependency.
 - Where the hidden checks live (when they are written is D8).
 - A cut-off time for deciding a fallback for the interim run (the staff confirmed a model answering each delivery directly is allowed on Wednesday, but the harness must still build the Halden Trail repository before the final submission), if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
 - Whether to commit the Slack screenshots themselves (they show classmates' names, and this repository is public). For now only a transcription of the tutor's answers is saved.
@@ -346,3 +352,17 @@ Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 
 
 **Result after the fix (15 Dec 2026, 13:37 UTC):** Check contract **passes, 9 of 9 rules** (health; answers for all four tools; idempotent submit_order and deliver; duplicate_message; change), at commit `d9507d6`. Checks used today: 9 of 20.
 
+### C7. Getting Pi to build an app by itself (15 Dec 2026)
+
+- **Pi would not start under Node's `--permission` mode** (it reads parent folders looking for skills). Handled with the fence extension instead (P23), tested: a read outside the folder and an edit to `server.ts` were both refused, a new file inside was allowed.
+- **Pi hung with no output** when run from the harness. It waits for input on stdin when stdin is open. Handled by starting it with stdin closed.
+- **A busy model looks like success.** When Gemini answers 503 ("high demand") or 429, Pi still exits with code 0; the error is only in the last message (`stopReason: "error"`). The builder reads that message and moves to the next model in the chain (D17). It happened in both trial builds: 3.5 Flash-Lite was busy and 3.1 Flash-Lite built the app.
+- **First full trial build: the gate passed 0 of 5 checks.** The app crashed on every delivery: it called a judgement service that did not exist yet, and it guessed field names (`delivered_at`, `amount`) that the world does not use. Handled by adding the judgement service (P26), the `world_read` tool (P27), the tools' output formats in `WORLD_TOOLS.md`, and sample ids on the practice copy.
+- **Second trial build: 3 of 5.** The two misses were the reply not naming rule P1, and a late damage report answered `rejected` instead of handing it to a person and answering `handled`. Both are rule misses, which is what the feedback loop (P24, P25) is for. Records: `records/build-trial/`.
+
+### C8. The build loop: two of my own bugs, found by the trial (15 Dec 2026)
+
+- **Attempts replayed old answers.** With feedback, attempt 1 passed 3 of 5 checks and attempts 2 and 3 passed 0 of 5, although the code the agent wrote was fine. Cause: the deploy manager kept each app's saved answers in one `data` folder inside the product folder, so a new version built in the same folder started with the old version's answers and replayed them for the gate's repeated request ids. Fixed: each version now has its own data folder (`data/<version>`), with a test.
+- **A check tested a rule nobody stated.** After the fix, every attempt passed 4 of 5. The miss was always the same: the check expected the reply to contain "P1", but the made-up Copperleaf mold has no rule saying replies name the rule. The app followed the mold; the check was wrong. This is the brief's point that a check can be wrong, and why the quiz against worked examples (D13) exists. Fixed in the trial by adding the missing rule P5 to the trial mold (Halden Trail does have this rule: Ivy says replies name the clause).
+- **Rule-only feedback (P24) did not change the reply**, which fits: the agent was told to re-read P1, and P1 says nothing about replies.
+- **The free tier ran out mid-build, per minute not per day** (P28). One build used 7 to 21 model calls and about 25,000 to 50,000 input tokens per model tried (`records/build-trial/`).

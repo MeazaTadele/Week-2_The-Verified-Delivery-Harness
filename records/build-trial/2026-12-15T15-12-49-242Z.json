@@ -1,0 +1,390 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "feedback_level": "rules",
+  "max_attempts": 3,
+  "attempts": [
+    {
+      "attempt": 1,
+      "model": "google/gemini-3.1-flash-lite",
+      "build_seconds": 47.266,
+      "problems": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 3,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0",
+              "expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got rejected (Refund refused (ticket t5) (P3).)"
+            ]
+          }
+        ]
+      },
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n    \\\"status\\\": \\\"UNAVAILABLE\\\"\\n  }\\n}\\n\",\"code\":503,\"status\":\"Service Unavailable\"}}",
+          "tool_calls": 8,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 25467,
+            "output_tokens": 226,
+            "cached_input_tokens": 0
+          },
+          "list_price_usd": 0.0082051
+        },
+        {
+          "model": "google/gemini-3.1-flash-lite",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 8,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 23617,
+            "output_tokens": 4314,
+            "cached_input_tokens": 0
+          },
+          "list_price_usd": 0.01237525
+        }
+      ]
+    },
+    {
+      "attempt": 2,
+      "model": "google/gemini-3.1-flash-lite",
+      "build_seconds": 136.134,
+      "problems": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 0,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "expected chat_request_approval {\"amount\":60} 1 time(s), saw 0; expected payments_refund {\"amount\":60} 1 time(s), saw 0",
+              "expected chat_request_approval {\"amount\":60} 1 time(s), saw 0; expected payments_refund {\"amount\":60} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {\"amount\":12.99} 1 time(s), saw 0; expected tickets_set_status {\"status\":\"solved\"} 1 time(s), saw 0; expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0",
+              "expected payments_refund {\"amount\":12.99} 1 time(s), saw 0; expected tickets_set_status {\"status\":\"solved\"} 1 time(s), saw 0; expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {} 1 time(s), saw 0",
+              "expected payments_refund {} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {\"amount\":50} 1 time(s), saw 0",
+              "expected payments_refund {\"amount\":50} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got rejected (Refund refused (ticket t5) (P3).)"
+            ]
+          }
+        ]
+      },
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n    \\\"status\\\": \\\"UNAVAILABLE\\\"\\n  }\\n}\\n\",\"code\":503,\"status\":\"Service Unavailable\"}}",
+          "tool_calls": 8,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 24318,
+            "output_tokens": 240,
+            "cached_input_tokens": 0
+          },
+          "list_price_usd": 0.007895399999999999
+        },
+        {
+          "model": "google/gemini-3.1-flash-lite",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 20,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 108751,
+            "output_tokens": 11144,
+            "cached_input_tokens": 51550
+          },
+          "list_price_usd": 0.0451925
+        }
+      ]
+    },
+    {
+      "attempt": 3,
+      "model": "google/gemini-3.1-flash-lite",
+      "build_seconds": 132.47,
+      "problems": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 0,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "expected chat_request_approval {\"amount\":60} 1 time(s), saw 0; expected payments_refund {\"amount\":60} 1 time(s), saw 0",
+              "expected chat_request_approval {\"amount\":60} 1 time(s), saw 0; expected payments_refund {\"amount\":60} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {\"amount\":12.99} 1 time(s), saw 0; expected tickets_set_status {\"status\":\"solved\"} 1 time(s), saw 0; expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0",
+              "expected payments_refund {\"amount\":12.99} 1 time(s), saw 0; expected tickets_set_status {\"status\":\"solved\"} 1 time(s), saw 0; expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {} 1 time(s), saw 0",
+              "expected payments_refund {} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {\"amount\":50} 1 time(s), saw 0",
+              "expected payments_refund {\"amount\":50} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got rejected (Refund refused (ticket t5) (P3).)"
+            ]
+          }
+        ]
+      },
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistu",
+          "tool_calls": 18,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 60194,
+            "output_tokens": 958,
+            "cached_input_tokens": 29795
+          },
+          "list_price_usd": 0.02134705
+        },
+        {
+          "model": "google/gemini-3.1-flash-lite",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 15,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 85945,
+            "output_tokens": 11154,
+            "cached_input_tokens": 39466
+          },
+          "list_price_usd": 0.0392039
+        }
+      ]
+    }
+  ],
+  "judgements": [
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 107,
+        "output_tokens": 6
+      },
+      "seconds": 0.635
+    },
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 107,
+        "output_tokens": 6
+      },
+      "seconds": 0.467
+    },
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 111,
+        "output_tokens": 6
+      },
+      "seconds": 0.537
+    },
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 111,
+        "output_tokens": 6
+      },
+      "seconds": 0.632
+    },
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 105,
+        "output_tokens": 6
+      },
+      "seconds": 0.495
+    },
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 105,
+        "output_tokens": 6
+      },
+      "seconds": 0.414
+    },
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.1-flash-lite",
+      "usage": {
+        "input_tokens": 105,
+        "output_tokens": 6
+      },
+      "seconds": 23.893
+    },
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 105,
+        "output_tokens": 6
+      },
+      "seconds": 0.705
+    },
+    {
+      "question": "Is the customer reporting a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 105,
+        "output_tokens": 6
+      },
+      "seconds": 0.486
+    }
+  ]
+}

@@ -52,7 +52,10 @@ export class Deployer {
     const dir = resolve(appDir);
     const main = readMain(dir);
     const port = await freePort();
-    const dataDir = join(dir, "data");
+    // Each version keeps its own saved answers. A new version built in the same folder must not
+    // start with an older version's answers (found in the build trial: attempts 2 and 3 replayed
+    // attempt 1's results). A restart of the same version keeps its answers.
+    const dataDir = join(dir, "data", version.replace(/[^A-Za-z0-9._-]/g, "_"));
     mkdirSync(dataDir, { recursive: true });
     mkdirSync(this.options.logsDir, { recursive: true });
 

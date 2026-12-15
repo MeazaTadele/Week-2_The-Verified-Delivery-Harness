@@ -1,0 +1,434 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "feedback_level": "rules",
+  "max_attempts": 3,
+  "attempts": [
+    {
+      "attempt": 1,
+      "model": "google/gemini-3.1-flash-lite",
+      "build_seconds": 230.334,
+      "problems": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 4,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0",
+              "expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": true,
+            "errors": []
+          }
+        ]
+      },
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n    \\\"status\\\": \\\"UNAVAILABLE\\\"\\n  }\\n}\\n\",\"code\":503,\"status\":\"Service Unavailable\"}}",
+          "tool_calls": 7,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 21954,
+            "output_tokens": 201,
+            "cached_input_tokens": 0
+          },
+          "list_price_usd": 0.0070887
+        },
+        {
+          "model": "google/gemini-3.1-flash-lite",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 9,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 25524,
+            "output_tokens": 6348,
+            "cached_input_tokens": 6093
+          },
+          "list_price_usd": 0.016055325
+        }
+      ]
+    },
+    {
+      "attempt": 2,
+      "model": "nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "build_seconds": 830.908,
+      "problems": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 4,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0",
+              "expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": true,
+            "errors": []
+          }
+        ]
+      },
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistu",
+          "tool_calls": 18,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 49032,
+            "output_tokens": 497,
+            "cached_input_tokens": 29734
+          },
+          "list_price_usd": 0.016844119999999997
+        },
+        {
+          "model": "google/gemini-3.1-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistu",
+          "tool_calls": 10,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 25925,
+            "output_tokens": 1457,
+            "cached_input_tokens": 7962
+          },
+          "list_price_usd": 0.0088658
+        },
+        {
+          "model": "google/gemini-3.5-flash",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n    \\\"status\\\": \\\"UNAVAILABLE\\\"\\n  }\\n}\\n\",\"code\":503,\"status\":\"Service Unavailable\"}}",
+          "tool_calls": 0,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cached_input_tokens": 0
+          },
+          "list_price_usd": 0
+        },
+        {
+          "model": "nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 21,
+          "blocked_calls": 1,
+          "usage": {
+            "input_tokens": 29029,
+            "output_tokens": 16618,
+            "cached_input_tokens": 126720
+          },
+          "list_price_usd": 0
+        }
+      ]
+    },
+    {
+      "attempt": 3,
+      "model": "google/gemini-3.1-flash-lite",
+      "build_seconds": 81.498,
+      "problems": [
+        "product.ts does not load: node:internal/modules/esm/resolve:275\n    throw new ERR_MODULE_NOT_FOUND(\n          ^\nError [ERR_MODULE_NOT_FOUND]: Cannot find module '/home/user/week-2_the-verified-delivery-harness/runtime/try-build/2026-12-15T15-21-33-943Z/product/types' imported from /home/user/week-2_the-verified-delivery-harness/runtime/try-build/2026-12-15T15-21-33-943Z/product/product.ts\n    at finalizeResolution (node:internal/modules/esm/resolve:275:11)\n    at moduleResolve (node:internal/modules/esm/resolve:865:10)\n    at defaultResolve (node:internal/modules/esm/resolve:989:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:747:20)"
+      ],
+      "gate": null,
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistu",
+          "tool_calls": 4,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 9333,
+            "output_tokens": 113,
+            "cached_input_tokens": 0
+          },
+          "list_price_usd": 0.0030824
+        },
+        {
+          "model": "google/gemini-3.1-flash-lite",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 13,
+          "blocked_calls": 1,
+          "usage": {
+            "input_tokens": 46601,
+            "output_tokens": 6765,
+            "cached_input_tokens": 16056
+          },
+          "list_price_usd": 0.022199149999999997
+        }
+      ]
+    }
+  ],
+  "judgements": [
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 110,
+        "output_tokens": 6
+      },
+      "seconds": 3.207
+    },
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 110,
+        "output_tokens": 6
+      },
+      "seconds": 0.6
+    },
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 114,
+        "output_tokens": 6
+      },
+      "seconds": 5.487
+    },
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 114,
+        "output_tokens": 6
+      },
+      "seconds": 0.756
+    },
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 108,
+        "output_tokens": 6
+      },
+      "seconds": 0.822
+    },
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 108,
+        "output_tokens": 11
+      },
+      "seconds": 2.89
+    },
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 108,
+        "output_tokens": 6
+      },
+      "seconds": 30.936
+    },
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 108,
+        "output_tokens": 6
+      },
+      "seconds": 0.642
+    },
+    {
+      "question": "Is this customer requesting a refund for a book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 108,
+        "output_tokens": 6
+      },
+      "seconds": 3.63
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 104,
+        "output_tokens": 6
+      },
+      "seconds": 6.283
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 104,
+        "output_tokens": 6
+      },
+      "seconds": 0.735
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 108,
+        "output_tokens": 6
+      },
+      "seconds": 0.561
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 108,
+        "output_tokens": 6
+      },
+      "seconds": 0.548
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 102,
+        "output_tokens": 6
+      },
+      "seconds": 0.522
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 102,
+        "output_tokens": 6
+      },
+      "seconds": 2.296
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 102,
+        "output_tokens": 6
+      },
+      "seconds": 0.533
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "input_tokens": 102,
+        "output_tokens": 6
+      },
+      "seconds": 4.869
+    },
+    {
+      "question": "Is the book damaged on arrival?",
+      "answer": "yes",
+      "model": "gemini-3.1-flash-lite",
+      "usage": {
+        "input_tokens": 102,
+        "output_tokens": 6
+      },
+      "seconds": 2.017
+    }
+  ]
+}

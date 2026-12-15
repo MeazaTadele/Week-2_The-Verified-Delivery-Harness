@@ -1,0 +1,10 @@
+{
+  "providers": {
+    "nvidia-free": {
+      "baseUrl": "https://integrate.api.nvidia.com/v1",
+      "api": "openai-completions",
+      "apiKey": "$NVIDIA_API_KEY",
+      "models": [{ "id": "nvidia/nemotron-3.5-lightning-30b-a3b", "reasoning": true }]
+    }
+  }
+}
