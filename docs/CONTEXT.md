@@ -64,4 +64,4 @@ From the Lead Tutor (see `docs/brief/clarifications.md`):
 3. Set up the GitHub organization and the GitHub App (Meaza does the clicks), and test that the App can create a repository and an issue.
 4. When the tutors publish the full contract, check the skeleton against it. Then register and run the contract check.
 
-The step-by-step plan and the checklist of what the harness must satisfy are kept outside the repository, as a page (Meaza's preference: only deliverables in the repository).
+The step-by-step plan and the checklist of what the harness must satisfy are kept outside the repository, as a private page on Meaza's claude.ai account: https://claude.ai/artifact/S5SDbUxNUmvFaXjGq5Mdt2 (Meaza's preference: only deliverables in the repository).
