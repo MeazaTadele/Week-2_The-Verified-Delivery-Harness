@@ -102,6 +102,14 @@ Copied word for word from Meaza's screenshot:
 
 **What it confirms for us:** point 3 matches D15 (Relay). Point 4 matches the fix in commit `14509dc` (P4 superseded, G5 resolved): a repeated webhook-id gets the first result. Point 1: Halden Trail is open, so the graded runs can start once the contract check passes.
 
+## 15 Dec 2026, evening: where the free contract-check run starts (Slack #all-tenx-support)
+
+A trainee asked: their relay endpoint (factory@1.0.0) is healthy and passes Check contract 9/9, but the endpoint's "Scenario or assignment" dropdown lists only "Halden Trail returns desk (3/3)", and Play shows no practice scenarios. How do they start the free factory-contract-check run without using a Halden attempt?
+
+A tutor answered (word for word): "You start it from **My agents → Endpoints**. Open your endpoint, start a run there, and pick **factory-contract-check**. This one is for your actual run"
+
+Our own read-only check the same evening (`my_agent_scenarios`): Meaza's account lists only the assignment `halden-trail` (3 of 3 attempts left) and **no practice scenarios**, the same as in the question. The answer does not say why the scenario is missing from the dropdown. **Unresolved:** until factory-contract-check appears in the dropdown, any run started there uses a Halden attempt.
+
 ## What this changes for us (our reading, not the tutors' words)
 
 - The front door verifies **Standard Webhooks** signatures (`webhook-id`, `webhook-timestamp`, `webhook-signature`), rejects timestamps more than 300 s off and repeated `webhook-id`s, and expects no bearer token.
