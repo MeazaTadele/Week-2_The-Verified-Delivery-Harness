@@ -297,9 +297,18 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 
 **Where it stops holding:** a practice run only shows what the app did, not whether it was right; the builder must still compare that with the mold itself. It costs more model calls per build. On the real Sim Hours world the sample deliveries must be made from the practice copy's own tickets, which is not built yet.
 
+## D20. The hidden checks run in a stand-in world (15 Dec 2026)
+
+**Meaza's choice:** a stand-in world, over running the checks on the real practice copy.
+
+**What it is (`src/stand-in-world.ts`):** a local copy of the client's services made from the real world's own published tool list. Each check says in data what the reading tools answer (for example the order, its price and delivery date) and, if needed, which calls fail (an outage). A tool that takes an `idempotency_key` counts as one that changes something (the contract says every such call takes one); those calls are recorded once per key, and the check compares them with what it expects.
+
+**Why:** the real world has no way to set up a check's situation or list what the app did (G34). The stand-in works for any client, Friday's included, lets every rule have a check, and keeps the checks' situations away from the builder.
+
+**Where it stops holding:** the stand-in only behaves as the check describes. A real service's own refusals (for example `payments_refund` refusing more than a line's remaining amount) or error formats are only there if the check writes them in (G35). The practice run (D19) on the real practice copy is what tests the app against the real services.
+
 ## Open decisions
 
-- How the hidden checks run against the real Sim Hours world, which has no way to set up a check's situation or list the app's actions (G34).
 
 - Which free model does each stage and discovery (D11).
 - Whether to add the Week 1 plugin to Pi (D12). Pi itself is pinned at 1.8.0, the current release, as a package dependency.
