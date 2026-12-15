@@ -282,6 +282,21 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 **Meaza's choice:** a separate bot account with its own token (she asked for the recommendation and the setup steps). Replaces the GitHub App in D6 for this week.
 
 **Why:** both options prove the repositories and commits were made by the harness, not by Meaza. The bot account takes about 10 minutes and needs almost no extra code; a GitHub App needs an organization, a private key and token-signing code to build, test and explain, with the interim due 16 Dec 20:00 UTC.
+- **P34. Some checks are shown to the builder as practice samples** (`splitVisible` in `src/examiner.ts`). About 30% of the checks, never a money check, and only where every rule still keeps a hidden check. The practice run (D19) sends these and shows the builder what its app did; the gate uses only the hidden ones.
+- **P35. Discovery and the mold writer use the builders' Gemini chain** (3.5 Flash-Lite, 3.1 Flash-Lite, 3.5 Flash, then NVIDIA Lightning; `src/harness.ts`). Models for discovery were still open (D11). Why: Flash-Lite answered discovery in about 45 s in the pipeline trial, and the chain moves on when a model is busy.
+- **P36. The examiner falls back when Groq refuses** (`src/harness.ts`): gpt-oss-120b on Groq (D9), then NVIDIA Nemotron 3 Ultra, then Gemini 3.5 Flash. Why: Groq's free tier allows 8,000 tokens a minute (G18), and Halden's tool list may be larger than that. Where it stops holding: the last link is the same family as the builders, so its checks are less of a second opinion (G37).
+- **P37. Whether a check moves money is also decided in code** (`isMoneyCheck` in `src/examiner.ts`). A check is money when the examiner says so, or when it expects or forbids a call to a tool that moves money or asks for an approval, or a call with an amount. Why: in the pipeline trial the examiner marked an approval check "not money", so it would have been shown to the builder and skipped Meaza's reading.
+- **P38. How the pipeline runs an order** (`src/pipeline.ts`, `src/harness.ts`):
+  - orders for the same product run one after another, so a change order waits for the build before it;
+  - the builder reads a stand-in world seeded only with the visible samples; the app under test uses a second stand-in that the builder never reaches;
+  - money checks wait up to 30 minutes for Meaza's approval (`npm run approve -- <product>`); an approval holds while the check's text is unchanged, so after a change order only new or changed money checks wait;
+  - up to 4 build attempts per order;
+  - the released code is copied to `runtime/releases/<product>/<version>/` and started from there, so a later build never touches the running version;
+  - without the bot's token the release is committed locally, because `report_change_live` refuses a call without `commit_sha` (found by `test/pipeline.test.ts`);
+  - the first release is `1.0.0`, each change adds one to the middle number (`1.1.0`, `1.2.0`);
+  - the relay handles up to 32 items side by side, so a slow delivery does not hold up a burst.
+- **P40. The examiner also writes 3 practice samples** (`src/examiner.ts`), separate situations from every check, shown to the builder (world_read and the practice run) and never used by the gate. Why: on a refund desk nearly every check moves money, so none could be shown (P34, P37); in the second pipeline trial the builder had no sample at all, misread the ticket data, and passed 0 of 7 checks (C9). The examiner is also told that a repeated event changes nothing a second time: one of its checks expected a status to be set twice.
+- **P39. The mold writer is told the contract's delivery kinds** (`CONTRACT_TRAFFIC` in `src/discovery.ts`). Why: in the first pipeline trial it invented kinds (`automated_refund`), so the app rejected every real `ticket.created` and failed all checks (C9).
 
 **How:** a classic token with only the `public_repo` scope, expiring after 30 days, kept in `.env` (`GITHUB_BOT_TOKEN`, `GITHUB_BOT_USER`). Product repositories are public. Setup steps: `docs/setup/github-bot.md`; check: `scripts/check-github-bot.ts`.
 
@@ -310,7 +325,7 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 ## Open decisions
 
 
-- Which free model does each stage and discovery (D11).
+- Which free model does discovery and the judge (D11): proposed P35 and P31, not decided.
 - Whether to add the Week 1 plugin to Pi (D12). Pi itself is pinned at 1.8.0, the current release, as a package dependency.
 - Where the hidden checks live (when they are written is D8).
 - A cut-off time for deciding a fallback for the interim run (the staff confirmed a model answering each delivery directly is allowed on Wednesday, but the harness must still build the Halden Trail repository before the final submission), if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
@@ -396,3 +411,14 @@ Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 
 - **What the three loop runs show together:** the same model on the same task scored anywhere from 0 to 4 of 5, and a later attempt was often worse than an earlier one. The free Flash-Lite models write a plausible app, but not reliably a correct one, and the gate (rightly) blocks the bad ones.
 - **Fourth loop run, with the practice run (D19): 4, 4, 4 of 5** (best kept: attempt 1). The practice run stopped the builder's own crashes. Two of the three misses were the judge failing a correct app while both free models were busy (fixed by P31); the third was the app answering `rejected` for a request it declined, where the check expected `handled` (P32).
 - **Fifth loop run: released on attempt 2, 5 of 5 checks passed** (money checks run twice each). Attempt 1 passed 4 of 5: one correct delivery crashed because a single judge call took longer than the app's 45-second limit (fixed after the run: each judge model call now has a 10 to 12-second timeout). Attempt 2: Gemini 3.5 Flash-Lite hit its per-minute limit, waited 65 s, hit it again, and 3.1 Flash-Lite built the app; the practice run showed no crashes and the gate released it. One run is not proof the loop releases reliably; it shows it can.
+
+### C9. The first run of the whole pipeline with real models (15 Dec 2026)
+
+**What happened:** the pipeline ran on the made-up practice client with the real free models and Pi (`scripts/try-pipeline.ts`). Discovery took 47 s and the examiner 4 s. Pi's first build passed none of the 4 hidden checks: the app answered every `ticket.created` with "Unknown delivery kind". The mold writer had invented the delivery kinds (`automated_refund`, `human_escalation`), because nobody had told it the contract's real kinds. The examiner also marked an approval check "not money".
+
+**How it was handled:** the mold writer now gets the contract's traffic notes (P39), and money is decided in code too (P37). The stopped run's log is in `records/pipeline-trial/2026-12-15T18-06-54-142Z-stopped.log`.
+
+**Second run:** with the real delivery kinds, the build still passed 0 of 7. Every check was a money check, so the builder saw no sample of the data and read the tickets wrongly (it routed every damaged book to a person). Handled by P40: the examiner now writes separate practice samples. Log: `records/pipeline-trial/2026-12-15T18-12-03-330Z-stopped.log`.
+
+**Lesson:** people describe their work, not the contract. Whatever the contract fixes must be given to the models by the harness, not left for them to guess.
+

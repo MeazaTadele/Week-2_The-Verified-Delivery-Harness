@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { connectWorld, type WorldClient } from "./world-client.ts";
 import { discover } from "./discovery.ts";
-import { examine, splitVisible, STAND_IN_FIXTURES } from "./examiner.ts";
+import { examine, markMoney, splitVisible, STAND_IN_FIXTURES } from "./examiner.ts";
 import { moneyReviewSheet, pendingApprovals } from "./check-review.ts";
 import { buildLoop, type GateOutcome, type RunningApp } from "./build-loop.ts";
 import { prepareProductDir, toolsMarkdown, deliveriesMarkdown } from "./builder.ts";
@@ -176,7 +176,15 @@ async function buildAndRelease(
     return { value: r, usage: r.usage, outcome: (r.cases.length ? "passed" : "failed") as "passed" | "failed", note: `${r.cases.length} checks kept, ${r.rejected.length} rejected` };
   });
   if (!exam.cases.length) throw new Error("the examiner wrote no usable checks");
-  const { visible, hidden } = splitVisible(exam.cases);
+  // Money is also decided in code (P37); the checks store is rewritten so the approval script and
+  // the gate read the same checks.
+  const marked = markMoney(exam.cases);
+  for (const c of marked) writeFileSync(join(checks, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
+  const split = splitVisible(marked);
+  const hidden = split.hidden;
+  // What the builder may see: the examiner's practice samples (never used by the gate, P40) and
+  // the few non-money checks split off as samples (P34).
+  const visible = [...exam.samples, ...split.visible];
   writeFileSync(join(checks, "split.json"), JSON.stringify({ visible: visible.map((c) => c.id), hidden: hidden.map((c) => c.id) }, null, 2) + "\n");
 
   // 4. Meaza approves the money checks (D13). An approval holds for a check as long as its text

@@ -87,7 +87,7 @@ const config: PipelineConfig = {
   models: {
     questioner: scripted([{ persona_id: "lena", question: "When do damaged books get a refund?" }, { done: true, why: "enough" }]),
     moldWriter: scripted([mold1, { mold: mold2, summary: "replies are signed" }]),
-    examiner: scripted([{ cases }, { cases }]),
+    examiner: scripted([{ cases, samples: [{ ...cases[1], id: "changed-mind-2" }] }, { cases }]),
   },
   modelNames: { discovery: "scripted", examiner: "scripted" },
   judgeUrl: "http://127.0.0.1:9", home: null, maxQuestions: 5, maxAttempts: 1, approvalWaitMs: 20_000,
@@ -98,7 +98,7 @@ const config: PipelineConfig = {
 const approver = setInterval(() => {
   for (const v of ["mold-v1", "mold-v2"]) {
     const dir = join(work, "checks", "copperleaf", v, "cases");
-    if (existsSync(dir)) approve(loadCases(dir), ["small-refund"], "test", join(work, "checks", "copperleaf", "approvals.json"));
+    if (existsSync(dir)) approve(loadCases(dir), ["small-refund", "not-damaged"], "test", join(work, "checks", "copperleaf", "approvals.json"));
   }
 }, 200);
 after(() => clearInterval(approver));
@@ -121,6 +121,10 @@ test("a new order runs to a live 1.0.0 and mark_build_complete", async () => {
   // The checks stay outside the product folder the builder works in.
   assert.ok(existsSync(join(work, "checks", "copperleaf", "mold-v1", "cases", "small-refund.json")));
   assert.ok(!existsSync(join(work, "products", "copperleaf", "code", "cases")));
+  // The examiner's practice sample is shown to the builder; the checks themselves are not.
+  const split = JSON.parse(readFileSync(join(work, "checks", "copperleaf", "mold-v1", "split.json"), "utf8"));
+  assert.deepEqual(split.visible, ["sample-changed-mind-2"]);
+  assert.deepEqual(split.hidden.sort(), ["not-damaged", "small-refund"]);
   // Every stage wrote a ledger line.
   const stages = readFileSync(join(work, "ledger", "copperleaf.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l).stage);
   for (const s of ["discovery", "examiner", "implement", "deploy"]) assert.ok(stages.includes(s), `no ${s} in ${stages}`);

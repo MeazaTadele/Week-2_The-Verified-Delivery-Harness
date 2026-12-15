@@ -1,0 +1,16 @@
+(node:5719) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[0s] order trial-1: discovering / discovery: asking the client's people
+[47s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)
+[47s] order trial-1: testing / examiner: writing the hidden checks
+[51s] order trial-1: testing / approval: waiting for Meaza to approve 3 money checks: read /home/user/week-2_the-verified-delivery-harness/runtime/try-pipeline/2026-12-15T18-06-54-142Z/checks/product-trial-1/mold-v1/MONEY_CHECKS.md, then run: npm run approve -- product-trial-1
+[53s] order trial-1: money checks approved
+[53s] order trial-1: building / build: building 1.0.0
+[53s] build: trying google/gemini-3.5-flash-lite
+[134s] attempt 1: built with google/gemini-3.5-flash-lite in 80.311s; problems: none
+[134s] attempt 1: practice run: no crashes, 2 sample miss(es)
+[134s] order trial-1: testing / gate: checking 1.0.0-try-1
+[135s] order trial-1: building / build: 1.0.0-try-1: block (failed: r1-after-limit, r1-boundary-14-days, r1-on-time-low-amount, r4-idempotent-duplicate)
+[135s] attempt 1: gate block (0/4 checks passed)
+[135s] build: trying google/gemini-3.5-flash-lite
+[178s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more

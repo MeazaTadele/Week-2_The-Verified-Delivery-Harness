@@ -1,0 +1,19 @@
+(node:6147) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[0s] order trial-1: discovering / discovery: asking the client's people
+[43s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)
+[43s] order trial-1: testing / examiner: writing the hidden checks
+[49s] order trial-1: testing / approval: waiting for Meaza to approve 7 money checks: read /home/user/week-2_the-verified-delivery-harness/runtime/try-pipeline/2026-12-15T18-12-03-330Z/checks/product-trial-1/mold-v1/MONEY_CHECKS.md, then run: npm run approve -- product-trial-1
+[51s] order trial-1: money checks approved
+[51s] order trial-1: building / build: building 1.0.0
+[51s] build: trying google/gemini-3.5-flash-lite
+[84s] build: google/gemini-3.5-flash-lite unavailable ({"error":{"message":"{\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high); next model
+[84s] build: trying google/gemini-3.1-flash-lite
+[119s] build: google/gemini-3.1-flash-lite hit a rate limit; waiting 65s and trying it once more
+[214s] attempt 1: built with google/gemini-3.1-flash-lite in 162.582s; problems: none
+[214s] attempt 1: practice run: no crashes
+[214s] order trial-1: testing / gate: checking 1.0.0-try-1
+[268s] order trial-1: building / build: 1.0.0-try-1: block (failed: r1-boundary-14days, r1-eligible-refund, r1-over-limit, r2-approval-granted, r2-approval-needed, r2-exact-50, r4-idempotent)
+[268s] attempt 1: gate block (0/7 checks passed)
+[268s] build: trying google/gemini-3.5-flash-lite
+[287s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more

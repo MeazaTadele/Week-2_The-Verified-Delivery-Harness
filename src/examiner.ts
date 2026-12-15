@@ -23,7 +23,7 @@ export type ExaminerInput = {
   storeDir: string; // the checks store for this product and mold version
 };
 
-export type ExaminerResult = { cases: CheckCase[]; rejected: { case: unknown; reason: string }[]; adjusted: { id: string; note: string }[]; usage: Usage };
+export type ExaminerResult = { cases: CheckCase[]; samples: CheckCase[]; rejected: { case: unknown; reason: string }[]; adjusted: { id: string; note: string }[]; usage: Usage };
 
 const EXAMINER_RULES = `You are an independent examiner. You write checks that decide whether an app follows its client's rules. You never see the app's code.
 Write at least one check per rule, including boundary cases (exactly on a limit, one cent or one day over), duplicate events, and anything where money moves.
@@ -34,10 +34,12 @@ Every check has exactly these fields: "id", "title" (one short sentence a person
 Match only what the rules decide: amounts, ids of the order, line and ticket, statuses, and rule ids cited in text. Never match "idempotency_key" (the app chooses its own keys). For text the app writes, use {"contains": "..."} with a rule id or a short key word, never a whole sentence.
 Statuses (the app's answer to the delivery): "handled" means the app finished its work, including declining politely, asking the customer for details or handing to a person; "deferred" means the app is waiting, for example for an approval; "rejected" means the delivery itself could not be processed. Use "expect_status" only where the rules make the status clear.
 Dates: every rule about days uses the delivery's virtual_now; set virtual_now and the dates in the fixtures so the day count is exactly what you are testing.
-Set "money": true when money moves. "rules" lists the rule ids the check covers. "id" uses lower case letters, digits and hyphens.
+A repeated delivery or a repeated event must change nothing a second time: expect each change once.
+Set "money": true when money moves or an approval is asked for. "rules" lists the rule ids the check covers. "id" uses lower case letters, digits and hyphens.
 Shape of one check:
 {"id":"exactly-on-limit","title":"Refund exactly on the limit needs no approval","rules":["R2"],"money":true,"fixtures":{...},"steps":[{"kind":"ticket.created","payload":{...},"virtual_now":"2026-01-01T10:00:00Z","expect_status":"handled"}],"expect":[{"tool":"...","match":{...},"times":1}]}
-Reply with JSON only: {"cases":[...]}`;
+Also write 3 practice samples in "samples", in the same shape. They are shown to the app's builder so it learns what the deliveries and the world's data look like, and they are never used to decide a release. Make each sample a different situation from every check (other ids, amounts and dates), and cover the main kinds of delivery.
+Reply with JSON only: {"cases":[...],"samples":[...]}`;
 
 export function inputPack(input: Omit<ExaminerInput, "examiner" | "storeDir">): string {
   const { mold } = input;
@@ -79,12 +81,31 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     ],
     { json: true },
   );
-  const raw = (parseJsonReply(reply.text) as { cases?: unknown[] }).cases ?? [];
+  const parsedReply = parseJsonReply(reply.text) as { cases?: unknown[]; samples?: unknown[] };
   const ruleIds = new Set(input.mold.rules.map((r) => r.id));
-
-  const cases: CheckCase[] = [];
   const rejected: ExaminerResult["rejected"] = [];
   const adjusted: ExaminerResult["adjusted"] = [];
+  const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, []);
+  // Samples may not reuse a check's id (P40).
+  const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+
+  rmSync(join(input.storeDir, "samples"), { recursive: true, force: true });
+  mkdirSync(join(input.storeDir, "samples"), { recursive: true });
+  for (const c of samples) writeFileSync(join(input.storeDir, "samples", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
+  rmSync(join(input.storeDir, "cases"), { recursive: true, force: true });
+  mkdirSync(join(input.storeDir, "cases"), { recursive: true });
+  for (const c of cases) writeFileSync(join(input.storeDir, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
+  writeFileSync(
+    join(input.storeDir, "examiner-output.json"),
+    JSON.stringify({ at: new Date().toISOString(), mold_version: input.mold.version, accepted: cases.map((c) => c.id), samples: samples.map((c) => c.id), rejected, adjusted }, null, 2),
+  );
+  return { cases, samples, rejected, adjusted, usage: reply.usage };
+}
+
+// Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
+// and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
+function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[]): CheckCase[] {
+  const cases: CheckCase[] = [];
   for (const candidate of raw) {
     const parsed = CheckCase.safeParse(candidate);
     if (!parsed.success) {
@@ -96,12 +117,10 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
       rejected.push({ case: candidate, reason: `cites rules not in the mold: ${unknownRules.join(", ")}` });
       continue;
     }
-    if (cases.some((c) => c.id === parsed.data.id)) {
+    if ([...taken, ...cases].some((c) => c.id === parsed.data.id)) {
       rejected.push({ case: candidate, reason: `duplicate id ${parsed.data.id}` });
       continue;
     }
-    // The app chooses its own idempotency keys, so a check cannot know them in advance.
-    // The harness removes such a match and records that it did (never silently).
     for (const e of parsed.data.expect) {
       if ("idempotency_key" in e.match) {
         delete e.match.idempotency_key;
@@ -110,15 +129,20 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     }
     cases.push(parsed.data);
   }
+  return cases;
+}
 
-  rmSync(join(input.storeDir, "cases"), { recursive: true, force: true });
-  mkdirSync(join(input.storeDir, "cases"), { recursive: true });
-  for (const c of cases) writeFileSync(join(input.storeDir, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
-  writeFileSync(
-    join(input.storeDir, "examiner-output.json"),
-    JSON.stringify({ at: new Date().toISOString(), mold_version: input.mold.version, accepted: cases.map((c) => c.id), rejected, adjusted }, null, 2),
-  );
-  return { cases, rejected, adjusted, usage: reply.usage };
+// Whether a check is about money is decided in code too, not only by the examiner (proposal P37):
+// in the first pipeline trial the examiner marked an approval check "not money", so it would have
+// been shown to the builder and skipped Meaza's reading. A check counts as money when the examiner
+// says so, or when it expects (or forbids) a call to a tool that moves money or asks to, or a call
+// with an amount.
+const MONEY_TOOL = /refund|credit|payment|pay_|approval|exchange|replacement|label|charge|payout/i;
+export function isMoneyCheck(c: CheckCase): boolean {
+  return c.money || c.expect.some((e) => MONEY_TOOL.test(e.tool) || "amount" in (e.match as Record<string, unknown>));
+}
+export function markMoney(cases: CheckCase[]): CheckCase[] {
+  return cases.map((c) => (isMoneyCheck(c) && !c.money ? { ...c, money: true } : c));
 }
 
 // Some checks are shown to the builder as practice samples (P34); the rest stay hidden for the gate.
