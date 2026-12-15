@@ -66,3 +66,4 @@ From the Lead Tutor (see `docs/brief/clarifications.md`):
 5. When the tutors publish the full contract, check everything against it. Then register and run the contract check.
 
 The step-by-step plan and the checklist of what the harness must satisfy are kept outside the repository, as a private page on Meaza's claude.ai account: https://claude.ai/artifact/S5SDbUxNUmvFaXjGq5Mdt2 (Meaza's preference: only deliverables in the repository).
+A plain-English study guide to each built part, with likely interview questions, is also kept there: https://claude.ai/artifact/SxsN8345cb1KBDqn6jn4gB
