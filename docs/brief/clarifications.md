@@ -66,6 +66,29 @@ Program staff answer:
 > 1. Yes. The limit is on starting runs (up to 3 per scenario), so a run that crashes before it closes still uses one. Mark the one you want graded; otherwise your last closed run counts.
 > 2. Yes. Answering directly is fine for Wednesday's run, but you'll still need the harness to build the Halden Trail repo before Final submission.
 
+## Announcement in `#all-week-2` (program staff, 15 Dec, 2:59 PM)
+
+> The Week 2 interim is live: the Halden Trail run, due Wednesday Dec 16 at 23:00 Addis time (20:00 UTC).
+>
+> Here's what to do:
+> 1. Register your harness in Sim Hours under My agents → Endpoints, with the contract factory and either HTTPS (a public https address) or Relay (no public address needed). Save the signing secret or relay key, because it's shown only once.
+> 2. Press Check health, then Check contract.
+> 3. Run the Factory contract check scenario. It calls every tool of your harness once and doesn't use a graded attempt.
+> 4. Open "TRP2 Week 2 Interim: The Halden Trail Run" on tenx and play Halden Trail from order to close. You get up to 3 runs. Mark the one you want graded, or your last closed run counts.
+> 5. After your run, Parrot interviews you: follow one delivery end to end, and say what happened in your harness when the change order arrived.
+>
+> The Week 2 brief has the Factory contract and the whole Halden Trail example solved, so start there. Friday's scenario opens Friday at 09:00 Addis time (06:00 UTC).
+
+## Thread in `#all-week-2` (asked 15 Dec, about 3:03 PM)
+
+A trainee asked for the data contracts: the tools' JSON schemas beyond the field names in the brief's table, and every other interaction between the MCP and Sim Hours.
+
+Lead Tutor:
+
+> The full contract is now in Sim Hours: Practice → Help → **Factory contract v1 & schema guide** (simhours.10academy.org/practice/help/factory-contract). It has the transport and signing, every harness tool's input and output, the world tools including the full `mark_build_complete` release JSON, the delivery payloads, the webhook envelopes for `approval.decided` and `refund.settled`, the Relay transport and the grading axes. For the exact JSON Schema of each tool, call `tools/list` on `world.mcp_url` with the `factory_token` (build tools and the practice services) or the `app_token` (live services) from `submit_order`. The `factory-contract-check` scenario is also live, so you can test your harness end to end from My agents → Endpoints before your graded run.
+
+The contract page itself is not yet saved here word for word (only a small screenshot was available). Until it is, treat any detail quoted from it as to be checked.
+
 ## What this changes for us (our reading, not the tutors' words)
 
 - The front door verifies **Standard Webhooks** signatures (`webhook-id`, `webhook-timestamp`, `webhook-signature`), rejects timestamps more than 300 s off and repeated `webhook-id`s, and expects no bearer token.
@@ -79,4 +102,5 @@ Program staff answer:
 - **Runs:** a run that crashes still uses one of the 3. So the contract check (unlimited) should be passed before the first real run.
 - **Evidence:** attach files to submissions; the grader cannot open links inside documents.
 - **GitHub identity:** a GitHub App, or a separate bot account with its own token, but never the personal account.
-- **Not available yet:** Harness registration, the contract check, the Halden Trail scenario, and the full contract with JSON schemas. The Halden Trail worked example will change; do not build on the $8 label, the exchange and replacement steps, or the holiday window until it does.
+- **Released 15 Dec afternoon:** harness registration (My agents → Endpoints), Check health, Check contract, the `factory-contract-check` scenario (no graded attempt used), the Halden Trail interim run, and the full contract page. The items below marked not available are now out.
+- **Not available yet (before 15 Dec afternoon):** Harness registration, the contract check, the Halden Trail scenario, and the full contract with JSON schemas. The Halden Trail worked example will change; do not build on the $8 label, the exchange and replacement steps, or the holiday window until it does.
