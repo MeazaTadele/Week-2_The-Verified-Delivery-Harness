@@ -11,6 +11,7 @@ export type ModelRef = {
   api_key_env: string; // NAME of the environment variable holding the key (never the key itself)
   model: string;
   max_output_tokens?: number; // some providers stop early by default (Groq's 20b stopped at 2048)
+  timeout_ms?: number; // default 180 s; the judge needs answers well inside a delivery's deadline
 };
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -32,7 +33,7 @@ export function openAiCompatible(ref: ModelRef): ChatFn {
         ...(ref.max_output_tokens ? { max_tokens: ref.max_output_tokens } : {}),
         ...(options.json ? { response_format: { type: "json_object" } } : {}),
       }),
-      signal: AbortSignal.timeout(180_000),
+      signal: AbortSignal.timeout(ref.timeout_ms ?? 180_000),
     });
     const body = (await response.json()) as {
       choices?: { message?: { content?: string } }[];

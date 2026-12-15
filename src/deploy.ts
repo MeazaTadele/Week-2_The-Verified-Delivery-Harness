@@ -26,6 +26,7 @@ export type RunningVersion = {
   version: string;
   dir: string;
   url: string;
+  dataDir: string; // the version's own saved answers and world-call log
   child: ChildProcess;
 };
 
@@ -72,7 +73,7 @@ export class Deployer {
     child.stdout?.pipe(log);
     child.stderr?.pipe(log);
 
-    const running: RunningVersion = { productId, version, dir, url: `http://127.0.0.1:${port}`, child };
+    const running: RunningVersion = { productId, version, dir, url: `http://127.0.0.1:${port}`, dataDir, child };
     this.running.set(`${productId}/${version}`, running);
 
     if (!(await this.waitHealthy(running))) {

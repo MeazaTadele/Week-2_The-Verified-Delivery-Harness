@@ -27,7 +27,27 @@ export function pickOption(reply: string, options: string[]): string | null {
   return exact.length === 1 ? exact[0] : null;
 }
 
-export function startJudge(options: { chat: ChatFn & { lastModel?: () => string }; onJudgement?: (j: Judgement) => void }): Promise<{ url: string; server: Server }> {
+// When every model in the chain is busy, the judge waits and tries the chain again (P31), but only
+// within a time budget, so the app still answers its delivery before the deadline. In the trial a
+// correct app lost a check because both free models were busy for a moment and the judge gave up.
+const RETRY_WAITS_MS = [2_000, 6_000];
+const TIME_BUDGET_MS = 35_000; // the template gives the judge 45 s
+
+export function startJudge(options: { chat: ChatFn & { lastModel?: () => string }; onJudgement?: (j: Judgement) => void; retryWaitsMs?: number[]; timeBudgetMs?: number }): Promise<{ url: string; server: Server }> {
+  const waits = options.retryWaitsMs ?? RETRY_WAITS_MS;
+  const budget = options.timeBudgetMs ?? TIME_BUDGET_MS;
+  const askChain: ChatFn = async (messages, chatOptions) => {
+    const started = Date.now();
+    for (let round = 0; ; round++) {
+      try {
+        return await options.chat(messages, chatOptions);
+      } catch (error) {
+        const wait = waits[round];
+        if (wait === undefined || Date.now() - started + wait > budget) throw error;
+        await new Promise((r) => setTimeout(r, wait));
+      }
+    }
+  };
   const server = createServer(async (req, res) => {
     const send = (status: number, data: unknown) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -47,7 +67,7 @@ export function startJudge(options: { chat: ChatFn & { lastModel?: () => string 
       let usage: Usage = { input_tokens: 0, output_tokens: 0 };
       let answer: string | null = null;
       for (let attempt = 0; attempt < 2 && answer === null; attempt++) {
-        const reply = await options.chat([{ role: "system", content: SYSTEM }, { role: "user", content: user }], { json: true });
+        const reply = await askChain([{ role: "system", content: SYSTEM }, { role: "user", content: user }], { json: true });
         usage = { input_tokens: usage.input_tokens + reply.usage.input_tokens, output_tokens: usage.output_tokens + reply.usage.output_tokens };
         answer = pickOption(reply.text, choices);
       }

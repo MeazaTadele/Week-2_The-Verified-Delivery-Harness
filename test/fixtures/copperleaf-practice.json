@@ -1,0 +1,21 @@
+{
+  "note": "Sample data for the builder's practice run. Deliberately not the situation of any hidden check (G31): different ids, amounts and dates.",
+  "fixtures": {
+    "orders": [
+      { "order_id": "po-101", "customer_email": "sample.one@example.test", "delivered_on": "2026-12-08", "lines": [{ "line_id": "l1", "item": "Atlas", "price_paid": 18.5, "refunded": 0 }] },
+      { "order_id": "po-102", "customer_email": "sample.two@example.test", "delivered_on": "2026-12-06", "lines": [{ "line_id": "l1", "item": "Box set", "price_paid": 85, "refunded": 0 }] },
+      { "order_id": "po-103", "customer_email": "sample.three@example.test", "delivered_on": "2026-11-20", "lines": [{ "line_id": "l1", "item": "Novel", "price_paid": 12, "refunded": 0 }] }
+    ],
+    "tickets": [
+      { "ticket_id": "pt-101", "customer_email": "sample.one@example.test", "order_id": "po-101", "body": "The cover was torn when it arrived.", "status": "new" },
+      { "ticket_id": "pt-102", "customer_email": "sample.two@example.test", "order_id": "po-102", "body": "Two of the books came with water damage.", "status": "new" },
+      { "ticket_id": "pt-103", "customer_email": "sample.three@example.test", "order_id": "po-103", "body": "Pages are falling out, it came like that.", "status": "new" }
+    ]
+  },
+  "deliveries": [
+    { "kind": "ticket.created", "payload": { "ticket_id": "pt-101" }, "virtual_now": "2026-12-13T10:00:00Z", "note": "sample ticket 1" },
+    { "kind": "ticket.created", "payload": { "ticket_id": "pt-102" }, "virtual_now": "2026-12-13T10:05:00Z", "note": "sample ticket 2" },
+    { "kind": "approval.decided", "payload": { "ticket_id": "pt-102", "approved": true }, "virtual_now": "2026-12-13T10:30:00Z", "note": "a decision on sample ticket 2" },
+    { "kind": "ticket.created", "payload": { "ticket_id": "pt-103" }, "virtual_now": "2026-12-13T10:10:00Z", "note": "sample ticket 3" }
+  ]
+}

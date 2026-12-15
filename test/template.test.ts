@@ -109,3 +109,13 @@ test("a duplicate approval event with a new webhook id acts once", async () => {
   assert.deepEqual(second.body, first.body);
   assert.equal(actions.length, 2); // the reply from before, and one refund
 });
+
+test("the template logs each world call with its request id (for the practice run)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const calls = readFileSync(join(app.dataDir, "calls.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const mine = calls.filter((c) => c.request_id === "req-1");
+  assert.ok(mine.length >= 1);
+  assert.equal(mine[0].ok, true);
+  assert.equal(typeof mine[0].tool, "string");
+});

@@ -1,0 +1,114 @@
+// The build loop (P25, P29, P30): build → practice run → gate, up to maxAttempts times.
+//
+//   1. Pi builds (or fixes) the app.                         src/builder.ts
+//   2. The app is started and sent sample deliveries on the
+//      practice copy. A crash or failed call goes straight
+//      back to the builder, without spending a gate run.    src/practice-run.ts
+//   3. The gate runs the hidden checks.                      src/gate.ts
+//   4. If the gate blocks, the builder gets the failed RULES
+//      (never the checks) plus the practice report.          src/feedback.ts
+//
+// The best attempt so far (most checks passed) is kept. The next attempt starts from the best
+// version, not from a worse last one, and the loop ends with the best version in the folder.
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { build, type BuildResult } from "./builder.ts";
+import { gateFeedback, type FeedbackLevel } from "./feedback.ts";
+import { practiceMarkdown, practiceProblems, practiceRun, type PracticeDelivery, type PracticeLine } from "./practice-run.ts";
+import type { CaseResult } from "./gate.ts";
+
+export type GateOutcome = { verdict: string; passed: number; total: number; failed: CaseResult[]; cases: CaseResult[] };
+export type RunningApp = { url: string; dataDir: string; stop: () => void };
+
+export type AttemptRecord = {
+  attempt: number; version: string; model: string; build_seconds: number; build: BuildResult["runs"];
+  problems: string[]; practice: PracticeLine[]; practice_problems: string[];
+  gate: { verdict: string; passed: number; total: number; cases: { id: string; rules: string[]; passed: boolean; errors: string[] }[] } | null;
+  kept_as_best: boolean;
+};
+
+// The files the agent may change: only these are saved and restored as "the best version".
+const PRODUCT_FILES = ["product.ts", "product"];
+
+export async function buildLoop(options: {
+  dir: string; agentDir: string; maxAttempts: number; versionPrefix: string;
+  worldRead?: { url: string; token: string };
+  practice: PracticeDelivery[];
+  beforePractice?: () => Promise<void>; // e.g. restore the practice copy's sample data
+  deploy: (version: string) => Promise<RunningApp>;
+  gate: (app: RunningApp, version: string) => Promise<GateOutcome>;
+  feedbackLevel?: FeedbackLevel; chain?: string[]; log?: (m: string) => void;
+}): Promise<{ attempts: AttemptRecord[]; best: AttemptRecord | null; released: boolean }> {
+  const log = options.log ?? (() => {});
+  const bestDir = join(options.dir, "..", "best-version");
+  const attempts: AttemptRecord[] = [];
+  let best: AttemptRecord | null = null;
+  let feedback: string | undefined;
+  let bestFailed: CaseResult[] = [];
+
+  for (let n = 1; n <= options.maxAttempts; n++) {
+    const version = `${options.versionPrefix}-${n}`;
+    const t0 = Date.now();
+    const result = await build({ dir: options.dir, agentDir: options.agentDir, feedback, chain: options.chain, worldRead: options.worldRead, log });
+    const record: AttemptRecord = {
+      attempt: n, version, model: result.model, build_seconds: (Date.now() - t0) / 1000, build: result.runs,
+      problems: result.problems, practice: [], practice_problems: [], gate: null, kept_as_best: false,
+    };
+    attempts.push(record);
+    log(`attempt ${n}: built with ${result.model} in ${record.build_seconds}s; problems: ${result.problems.join("; ") || "none"}`);
+    if (result.model === "none") break; // every model busy: another try now would fail the same way
+
+    if (result.problems.length) {
+      // The builder fixes the code it just wrote (feedback is about that code), so nothing is restored here.
+      feedback = ["# What failed on the last attempt", "", "The app did not load:", "", ...result.problems.map((p) => `- ${p}`), ""].join("\n");
+      continue;
+    }
+
+    const app = await options.deploy(version);
+    try {
+      await options.beforePractice?.();
+      record.practice = await practiceRun({ appUrl: app.url, dataDir: app.dataDir, deliveries: options.practice, tag: version });
+      record.practice_problems = practiceProblems(record.practice);
+      log(`attempt ${n}: practice run: ${record.practice_problems.length ? record.practice_problems.length + " problem(s)" : "no crashes"}`);
+      if (record.practice_problems.length) {
+        // A crash is fixed first; the gate is not run on an app that crashes on sample data.
+        feedback = ["# What failed on the last attempt", "", "Your app crashed or a world call failed on sample data. Fix these first:", "",
+          ...record.practice_problems.map((p) => `- ${p}`), "", practiceMarkdown(record.practice)].join("\n");
+        continue;
+      }
+      const gate = await options.gate(app, version);
+      record.gate = { verdict: gate.verdict, passed: gate.passed, total: gate.total, cases: gate.cases.map((c) => ({ id: c.id, rules: c.rules, passed: c.passed, errors: c.errors.map((e) => e.slice(0, 300)) })) };
+      log(`attempt ${n}: gate ${gate.verdict} (${gate.passed}/${gate.total} checks passed)`);
+      if (!best || gate.passed > (best.gate?.passed ?? -1)) {
+        saveBest(options.dir, bestDir);
+        if (best) best.kept_as_best = false;
+        record.kept_as_best = true;
+        best = record;
+        bestFailed = gate.failed;
+      }
+      if (gate.verdict === "release") return { attempts, best, released: true };
+      // Build on the best version so far: if this attempt was worse, the next one starts from the
+      // better code, and the feedback describes that code (its failed rules and its practice run).
+      restoreBest(bestDir, options.dir, best);
+      feedback = gateFeedback(bestFailed, options.feedbackLevel ?? "rules") + "\n" + practiceMarkdown(best!.practice);
+    } finally {
+      app.stop();
+    }
+  }
+  restoreBest(bestDir, options.dir, best);
+  return { attempts, best, released: false };
+}
+
+function saveBest(dir: string, bestDir: string): void {
+  rmSync(bestDir, { recursive: true, force: true });
+  mkdirSync(bestDir, { recursive: true });
+  for (const f of PRODUCT_FILES) if (existsSync(join(dir, f))) cpSync(join(dir, f), join(bestDir, f), { recursive: true });
+}
+
+function restoreBest(bestDir: string, dir: string, best: AttemptRecord | null): void {
+  if (!best || !existsSync(bestDir)) return;
+  for (const f of PRODUCT_FILES) {
+    rmSync(join(dir, f), { recursive: true, force: true });
+    if (existsSync(join(bestDir, f))) cpSync(join(bestDir, f), join(dir, f), { recursive: true });
+  }
+}

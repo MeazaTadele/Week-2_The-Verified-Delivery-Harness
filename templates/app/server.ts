@@ -34,9 +34,28 @@ if (existsSync(RESULTS)) {
 }
 const working = new Map<string, Promise<Result>>();
 
-function context(now: string): Context {
+// Every world call the app makes, with its answer cut short, for the harness's practice run
+// (it shows the builder what really happened) and for the delivery records.
+const CALLS = join(DATA, "calls.jsonl");
+async function loggedCall(requestId: string, name: string, args: Record<string, unknown> = {}): Promise<any> {
+  const entry: Record<string, unknown> = { request_id: requestId, tool: name, args };
+  try {
+    const result = await world.call(name, args);
+    entry.ok = true;
+    entry.result = JSON.stringify(result ?? null).slice(0, 1500);
+    return result;
+  } catch (error) {
+    entry.ok = false;
+    entry.error = (error as Error).message.slice(0, 500);
+    throw error;
+  } finally {
+    appendFileSync(CALLS, JSON.stringify(entry) + "\n");
+  }
+}
+
+function context(now: string, requestId: string): Context {
   return {
-    tool: (name, args) => world.call(name, args),
+    tool: (name, args) => loggedCall(requestId, name, args),
     key: (...parts) => createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 32),
     now,
     judge: async (question, text, options) => {
@@ -62,7 +81,7 @@ async function once(id: string, delivery: Delivery): Promise<Result> {
   if (known) return known;
   let work = working.get(id);
   if (!work) {
-    work = handle(delivery, context(delivery.virtual_now));
+    work = handle(delivery, context(delivery.virtual_now, delivery.request_id));
     working.set(id, work);
   }
   try {

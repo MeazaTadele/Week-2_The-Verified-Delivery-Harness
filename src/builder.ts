@@ -157,7 +157,7 @@ export const BUILD_PROMPT =
 
 // 429 / RESOURCE_EXHAUSTED / "exceeded your current quota": a rate limit worth waiting for.
 // 503 "high demand" is not: the model is busy for everyone, so the chain moves on at once.
-export function isPerMinuteQuota(error: string | undefined): boolean {
+export function isPerMinuteQuota(error: string | null | undefined): boolean {
   return /\b429\b|RESOURCE_EXHAUSTED|exceeded your current quota|rate.?limit/i.test(error ?? "");
 }
 

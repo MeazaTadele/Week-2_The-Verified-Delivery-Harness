@@ -13,13 +13,14 @@ import { startPracticeWorld } from "../src/practice-world/world.ts";
 import { copperleaf } from "../src/practice-world/scenario.ts";
 import { connectWorld } from "../src/world-client.ts";
 import { moldMarkdown, type Mold } from "../src/mold.ts";
-import { build, prepareProductDir, toolsMarkdown, deliveriesMarkdown } from "../src/builder.ts";
+import { prepareProductDir, toolsMarkdown, deliveriesMarkdown } from "../src/builder.ts";
 import { startJudge, type Judgement } from "../src/judge.ts";
-import { geminiNative, chain } from "../src/llm.ts";
+import { geminiNative, chain, openAiCompatible } from "../src/llm.ts";
 import { readFileSync } from "node:fs";
 import { loadCases } from "../src/checks/case.ts";
-import { runGate, type CaseResult } from "../src/gate.ts";
-import { gateFeedback, type FeedbackLevel } from "../src/feedback.ts";
+import { runGate } from "../src/gate.ts";
+import { type FeedbackLevel } from "../src/feedback.ts";
+import { buildLoop } from "../src/build-loop.ts";
 import { Deployer } from "../src/deploy.ts";
 import { Store } from "../src/store.ts";
 import { Traffic } from "../src/traffic.ts";
@@ -54,58 +55,48 @@ const w = await connectWorld("http://localhost:18801/mcp", "f");
 const tools = await w.tools();
 await w.close();
 
-// Sample data in the practice copy, so the agent can look at real shapes with world_read.
-const sample = JSON.parse(readFileSync(join(ROOT, "test/fixtures/copperleaf-checks/approval-then-refund.json"), "utf8")).fixtures;
-await fetch("http://localhost:18801/admin/seed?copy=practice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sample) });
-const examples = `\nSample data on the practice copy: ticket \`${sample.tickets[0].ticket_id}\`, order \`${sample.orders[0].order_id}\`.\n`;
+// Sample data on the practice copy, for world_read and the practice run. Not any check's situation (G31).
+const practice = JSON.parse(readFileSync(join(ROOT, "test/fixtures/copperleaf-practice.json"), "utf8"));
+const seedPractice = () => fetch("http://localhost:18801/admin/seed?copy=practice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(practice.fixtures) }).then(() => {});
+await seedPractice();
+const examples = `\nSample data on the practice copy: tickets ${practice.fixtures.tickets.map((t: { ticket_id: string }) => `\`${t.ticket_id}\``).join(", ")}; orders ${practice.fixtures.orders.map((o: { order_id: string }) => `\`${o.order_id}\``).join(", ")}.\n`;
 prepareProductDir(productDir, { mold: moldMarkdown(mold), worldTools: toolsMarkdown(tools), deliveries: deliveriesMarkdown(mold.delivery_kinds) + examples });
-// Build → gate → (if blocked) tell the builder which rules failed → build again, up to MAX_ATTEMPTS.
-const MAX_ATTEMPTS = Number(process.env.MAX_ATTEMPTS ?? 3);
+
 const LEVEL = (process.argv[2] === "full" ? "full" : "rules") as FeedbackLevel;
 const judgements: Judgement[] = [];
 const judge = await startJudge({
-  chat: chain([{ name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 1024) }, { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 1024) }]),
+  // The judge's models are still an open decision; for the trial, the builder's chain order with NVIDIA last (P31).
+  chat: chain([
+    { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 1024) },
+    { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 1024) },
+    { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: "https://integrate.api.nvidia.com/v1", api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 1024, timeout_ms: 20_000 }) },
+  ]),
   onJudgement: (j) => judgements.push(j),
 });
-type Attempt = { attempt: number; model: string; build_seconds: number; runs: unknown[]; problems: string[]; gate: { verdict: string; passed: number; total: number; cases: unknown[] } | null };
-const attempts: Attempt[] = [];
-let feedback: string | undefined;
-for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-  const t0 = Date.now();
-  const result = await build({ dir: productDir, agentDir: join(work, "pi-agent"), feedback, worldRead: { url: "http://localhost:18801/mcp", token: "f" }, log: console.log });
-  const buildSeconds = (Date.now() - t0) / 1000;
-  writeFileSync(join(work, `transcript-${attempt}.jsonl`), result.runs.map((r) => r.transcript).join(""));
-  console.log(`attempt ${attempt}: built with ${result.model} in ${buildSeconds}s; problems: ${result.problems.join("; ") || "none"}`);
-  const entry: Attempt = {
-    attempt, model: result.model, build_seconds: buildSeconds, problems: result.problems, gate: null,
-    runs: result.runs.map((r) => ({ model: r.model, exit: r.exitCode, unavailable: r.unavailable, error: r.error?.slice(0, 300) ?? null, tool_calls: r.toolCalls, blocked_calls: r.blockedCalls, usage: r.usage, list_price_usd: r.listPriceUsd })),
-  };
-  attempts.push(entry);
-  if (result.model === "none") break; // every model busy: trying again now would fail the same way
-  let failed: CaseResult[] = [];
-  if (!result.problems.length) {
-    const deployer = new Deployer(new Store(join(work, `store-${attempt}`)), new Traffic(), { logsDir: join(work, "logs"), healthTimeoutMs: 15_000, drainTimeoutMs: 1000 });
-    try {
-      // (The gate resets and reseeds the practice world before every case, so attempts cannot affect each other.)
-      const app = await deployer.start("copperleaf", `try-${attempt}`, productDir, { WORLD_MCP_URL: "http://localhost:18801/mcp", APP_TOKEN: "f", APP_VERSION: `try-${attempt}`, JUDGE_URL: judge.url });
-      const record = await runGate({
-        product_id: "copperleaf", version: `try-${attempt}`, cases: loadCases(join(ROOT, "test/fixtures/copperleaf-checks")), ruleIds: mold.rules.map((r) => r.id),
-        appUrl: app.url, worldUrl: "http://localhost:18801", generatedDir: join(work, `generated-${attempt}`), recordsDir: join(work, "gate"), moneyRepeats: 2,
-      });
-      const passed = record.cases.filter((c) => c.passed).length;
-      entry.gate = { verdict: record.verdict, passed, total: record.cases.length, cases: record.cases.map((c) => ({ id: c.id, rules: c.rules, passed: c.passed, errors: c.errors.map((e) => e.slice(0, 300)) })) };
-      console.log(`attempt ${attempt}: gate ${record.verdict} (${passed}/${record.cases.length} checks passed)`);
-      for (const c of record.cases) if (!c.passed) console.log(`  failed ${c.id} (${c.rules.join(", ")}): ${c.errors[0]?.slice(0, 200)}`);
-      if (record.verdict === "release") break;
-      failed = record.cases.filter((c) => !c.passed);
-    } finally {
-      deployer.stopAll();
-    }
-  }
-  feedback = failed.length
-    ? gateFeedback(failed, LEVEL)
-    : `# What failed on the last attempt\n\nThe app did not start or did not load:\n\n${result.problems.map((p) => `- ${p}`).join("\n")}\n`;
-}
+const deployer = new Deployer(new Store(join(work, "store")), new Traffic(), { logsDir: join(work, "logs"), healthTimeoutMs: 15_000, drainTimeoutMs: 1000 });
+const loop = await buildLoop({
+  dir: productDir, agentDir: join(work, "pi-agent"), maxAttempts: Number(process.env.MAX_ATTEMPTS ?? 3), versionPrefix: "try",
+  worldRead: { url: "http://localhost:18801/mcp", token: "f" },
+  practice: practice.deliveries,
+  // The gate resets the practice world for each check, so the sample data is put back before each practice run.
+  beforePractice: async () => { await fetch("http://localhost:18801/admin/reset?copy=practice", { method: "POST" }); await seedPractice(); },
+  deploy: async (version) => {
+    const app = await deployer.start("copperleaf", version, productDir, { WORLD_MCP_URL: "http://localhost:18801/mcp", APP_TOKEN: "f", APP_VERSION: version, JUDGE_URL: judge.url });
+    return { url: app.url, dataDir: app.dataDir, stop: () => deployer.stop("copperleaf", version) };
+  },
+  gate: async (app, version) => {
+    const record = await runGate({
+      product_id: "copperleaf", version, cases: loadCases(join(ROOT, "test/fixtures/copperleaf-checks")), ruleIds: mold.rules.map((r) => r.id),
+      appUrl: app.url, worldUrl: "http://localhost:18801", generatedDir: join(work, `generated-${version}`), recordsDir: join(work, "gate"), moneyRepeats: 2,
+    });
+    for (const c of record.cases) if (!c.passed) console.log(`  failed ${c.id} (${c.rules.join(", ")}): ${c.errors[0]?.slice(0, 200)}`);
+    const failed = record.cases.filter((c) => !c.passed);
+    return { verdict: record.verdict, passed: record.cases.length - failed.length, total: record.cases.length, failed, cases: record.cases };
+  },
+  feedbackLevel: LEVEL, log: console.log,
+});
+deployer.stopAll();
+console.log(`result: ${loop.released ? "released" : "not released"}; best attempt ${loop.best?.attempt ?? "none"} (${loop.best?.gate?.passed ?? 0}/${loop.best?.gate?.total ?? 0})`);
 world.close();
 judge.server.close();
 
@@ -113,7 +104,12 @@ mkdirSync(join(ROOT, "records/build-trial"), { recursive: true });
 writeFileSync(join(ROOT, "records/build-trial", `${stamp}.json`), JSON.stringify({
   product: "copperleaf (made-up practice client)",
   feedback_level: LEVEL,
-  max_attempts: MAX_ATTEMPTS,
-  attempts,
+  released: loop.released,
+  best_attempt: loop.best?.attempt ?? null,
+  attempts: loop.attempts.map((a) => ({
+    ...a,
+    build: a.build.map((r) => ({ model: r.model, exit: r.exitCode, unavailable: r.unavailable, error: r.error?.slice(0, 300) ?? null, tool_calls: r.toolCalls, blocked_calls: r.blockedCalls, usage: r.usage, list_price_usd: r.listPriceUsd })),
+    practice: a.practice.map((l) => ({ request_id: l.request_id, kind: l.delivery.kind, http_status: l.http_status, answer: l.answer, error: l.error, calls: l.calls.map((c) => ({ tool: c.tool, ok: c.ok, error: c.error })) })),
+  })),
   judgements: judgements.map((j) => ({ question: j.question, answer: j.answer, model: j.model, usage: j.usage, seconds: j.seconds })),
 }, null, 2) + "\n");
