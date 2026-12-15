@@ -211,11 +211,20 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 | opencode-zen | deepseek-v4.1-flash-free | 2 | 0 | 0 | - | - | http_error 429; http_error 429 |
 | opencode-zen | mimo-v2.6-flash-free | 2 | 0 | 0 | - | - | http_error 429; http_error 429 |
 | opencode-zen | big-pickle | 2 | 0 | 0 | - | - | http_error 429; http_error 429 |
-| gemini | gemini-3.5-flash-lite | 2 | 2 | 2 | 12, 12 | 13.5, 2.8 | - |
-| gemini | gemini-3.5-flash | 2 | 2 | 2 | 12, 12 | 107.9, 13 | - |
-| gemini | gemini-3.8-flash | 2 | 0 | 0 | - | - | http_error 503; network_or_timeout |
+| gemini | gemini-3.5-flash-lite | 4 | 3 | 3 | 12, 12, 12 | 13.5, 2.8, 5.1 | http_error 503 |
+| gemini | gemini-3.5-flash | 4 | 4 | 4 | 12, 12, 12, 12 | 107.9, 13, 21.1, 20.8 | - |
+| gemini | gemini-3.8-flash | 4 | 0 | 0 | - | - | http_error 503; network_or_timeout; http_error 503; network_or_timeout |
+| gemini | gemini-3.1-flash-lite | 2 | 2 | 2 | 12, 12 | 3.2, 1.6 | - |
+| gemini | gemini-3-flash-preview | 2 | 1 | 1 | 12 | 19.6 | no_code 200 |
+| gemini | gemini-3.6-flash | 2 | 1 | 1 | 12 | 18.5 | network_or_timeout |
+| gemini | gemini-4-hydrogen | 2 | 1 | 1 | 12 | 11.4 | http_error 503 |
+
+**Second round, Gemini only (15 Dec, about 14:30 UTC):** every Gemini text model was first called once with "reply ok". Answered: 3.5 Flash-Lite, 3.1 Flash-Lite, 3 Flash preview, 3.6 Flash, 4 Hydrogen, and the alias flash-lite-latest. Busy (503 "high demand"): flash-latest, 3.7 Flash, 3.8 Flash. Refused for quota (429; the free tier likely gives these 0 calls): pro-latest, 3.1 Pro preview, 4 Carbon, 4 Neon. Not offered to new users (404): 2.5 Pro, 2.5 Flash, 2.5 Flash-Lite, 4 Argon. The models that answered then took the coding trial (rows above, 2 more calls each).
+
+**Gemini daily limits:** Google's rate-limit page no longer prints the free tier per model; it says to look in AI Studio after logging in, and limits count per project, resetting at midnight Pacific time. Other sites report about 500 calls a day for Flash-Lite and about 20 for Flash, and 0 for Pro; they disagree and are not Google's own figures. Meaza can read her project's exact numbers in AI Studio.
 
 **What it shows:**
+- Every Gemini answer that came back with code got all 12 cases right (all Gemini rows). Gemini's problem is not wrong code but busy servers: even 3.5 Flash-Lite answered 503 once.
 - Only Gemini 3.5 Flash-Lite and Gemini 3.5 Flash got all 12 cases right on every call. Flash-Lite was also fast (2.8 s and 13.5 s).
 - Nemotron 3.5 Lightning and Groq's qwen3.8-27b each got 12/12 once and far fewer (4 and 2) once: the same model, same task, very different code. This is why the gate must run the checks on every build and send failures back for another try.
 - Nemotron 3 Ultra and Kimi K3.1 answered well when they answered, but slowly (113-127 s) or not at all (timeout, 503 "queue full").

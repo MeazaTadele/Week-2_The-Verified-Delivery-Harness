@@ -39,6 +39,11 @@ const MODELS: [Provider, string][] = [
   [P.gemini, "gemini-3.5-flash-lite"],
   [P.gemini, "gemini-3.5-flash"],
   [P.gemini, "gemini-3.8-flash"],
+  // Added 15 Dec after a one-call check of every Gemini text model: these answered.
+  [P.gemini, "gemini-3.1-flash-lite"],
+  [P.gemini, "gemini-3-flash-preview"],
+  [P.gemini, "gemini-3.6-flash"],
+  [P.gemini, "gemini-4-hydrogen"],
   [P.groq, "qwen/qwen3.8-27b"],
   [P.openrouter, "z-ai/glm-5.3:free"],
   [P.zen, "deepseek-v4.1-flash-free"],
