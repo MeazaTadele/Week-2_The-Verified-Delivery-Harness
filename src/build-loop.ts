@@ -14,7 +14,7 @@ import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { build, type BuildResult } from "./builder.ts";
 import { gateFeedback, type FeedbackLevel } from "./feedback.ts";
-import { practiceMarkdown, practiceProblems, practiceRun, type PracticeDelivery, type PracticeLine } from "./practice-run.ts";
+import { type PracticeLine, type PracticeReport } from "./practice-run.ts";
 import type { CaseResult } from "./gate.ts";
 
 export type GateOutcome = { verdict: string; passed: number; total: number; failed: CaseResult[]; cases: CaseResult[] };
@@ -22,7 +22,7 @@ export type RunningApp = { url: string; dataDir: string; stop: () => void };
 
 export type AttemptRecord = {
   attempt: number; version: string; model: string; build_seconds: number; build: BuildResult["runs"];
-  problems: string[]; practice: PracticeLine[]; practice_problems: string[];
+  problems: string[]; practice: PracticeLine[]; practice_problems: string[]; practice_misses: string[];
   gate: { verdict: string; passed: number; total: number; cases: { id: string; rules: string[]; passed: boolean; errors: string[] }[] } | null;
   kept_as_best: boolean;
 };
@@ -33,8 +33,7 @@ const PRODUCT_FILES = ["product.ts", "product"];
 export async function buildLoop(options: {
   dir: string; agentDir: string; maxAttempts: number; versionPrefix: string;
   worldRead?: { url: string; token: string };
-  practice: PracticeDelivery[];
-  beforePractice?: () => Promise<void>; // e.g. restore the practice copy's sample data
+  practice: (app: RunningApp, tag: string) => Promise<PracticeReport>; // practiceFromDeliveries or practiceFromSamples
   deploy: (version: string) => Promise<RunningApp>;
   gate: (app: RunningApp, version: string) => Promise<GateOutcome>;
   feedbackLevel?: FeedbackLevel; chain?: string[]; log?: (m: string) => void;
@@ -45,6 +44,7 @@ export async function buildLoop(options: {
   let best: AttemptRecord | null = null;
   let feedback: string | undefined;
   let bestFailed: CaseResult[] = [];
+  const reports = new Map<number, string>(); // attempt -> its practice report, for feedback
 
   for (let n = 1; n <= options.maxAttempts; n++) {
     const version = `${options.versionPrefix}-${n}`;
@@ -52,7 +52,7 @@ export async function buildLoop(options: {
     const result = await build({ dir: options.dir, agentDir: options.agentDir, feedback, chain: options.chain, worldRead: options.worldRead, log });
     const record: AttemptRecord = {
       attempt: n, version, model: result.model, build_seconds: (Date.now() - t0) / 1000, build: result.runs,
-      problems: result.problems, practice: [], practice_problems: [], gate: null, kept_as_best: false,
+      problems: result.problems, practice: [], practice_problems: [], practice_misses: [], gate: null, kept_as_best: false,
     };
     attempts.push(record);
     log(`attempt ${n}: built with ${result.model} in ${record.build_seconds}s; problems: ${result.problems.join("; ") || "none"}`);
@@ -66,14 +66,16 @@ export async function buildLoop(options: {
 
     const app = await options.deploy(version);
     try {
-      await options.beforePractice?.();
-      record.practice = await practiceRun({ appUrl: app.url, dataDir: app.dataDir, deliveries: options.practice, tag: version });
-      record.practice_problems = practiceProblems(record.practice);
-      log(`attempt ${n}: practice run: ${record.practice_problems.length ? record.practice_problems.length + " problem(s)" : "no crashes"}`);
-      if (record.practice_problems.length) {
+      const report = await options.practice(app, version);
+      record.practice = report.lines;
+      record.practice_problems = report.crashes;
+      record.practice_misses = report.misses;
+      reports.set(n, report.markdown);
+      log(`attempt ${n}: practice run: ${report.crashes.length ? report.crashes.length + " crash(es)" : "no crashes"}${report.misses.length ? `, ${report.misses.length} sample miss(es)` : ""}`);
+      if (report.crashes.length) {
         // A crash is fixed first; the gate is not run on an app that crashes on sample data.
-        feedback = ["# What failed on the last attempt", "", "Your app crashed or a world call failed on sample data. Fix these first:", "",
-          ...record.practice_problems.map((p) => `- ${p}`), "", practiceMarkdown(record.practice)].join("\n");
+        feedback = ["# What failed on the last attempt", "", "Your app crashed or a world call failed during practice. Fix these first:", "",
+          ...report.crashes.map((p) => `- ${p}`), "", report.markdown].join("\n");
         continue;
       }
       const gate = await options.gate(app, version);
@@ -90,7 +92,7 @@ export async function buildLoop(options: {
       // Build on the best version so far: if this attempt was worse, the next one starts from the
       // better code, and the feedback describes that code (its failed rules and its practice run).
       restoreBest(bestDir, options.dir, best);
-      feedback = gateFeedback(bestFailed, options.feedbackLevel ?? "rules") + "\n" + practiceMarkdown(best!.practice);
+      feedback = gateFeedback(bestFailed, options.feedbackLevel ?? "rules") + "\n" + (reports.get(best!.attempt) ?? "");
     } finally {
       app.stop();
     }

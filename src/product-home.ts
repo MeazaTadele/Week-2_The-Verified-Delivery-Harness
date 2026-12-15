@@ -90,7 +90,7 @@ export class ProductHome {
     // The token travels as a header for this one push only, through git's environment settings
     // (not the command line, which other programs on the machine can see).
     const basic = Buffer.from(`${options.bot.login}:${this.options.token}`).toString("base64");
-    const authEnv = this.gitBase.startsWith("https://")
+    const authEnv: Record<string, string> = this.gitBase.startsWith("https://")
       ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "http.extraHeader", GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}` }
       : {};
     git(["push", "-q", remote, `HEAD:refs/heads/${branch}`], [], authEnv);

@@ -21,6 +21,7 @@ import { loadCases } from "../src/checks/case.ts";
 import { runGate } from "../src/gate.ts";
 import { type FeedbackLevel } from "../src/feedback.ts";
 import { buildLoop } from "../src/build-loop.ts";
+import { practiceFromDeliveries } from "../src/practice-run.ts";
 import { Deployer } from "../src/deploy.ts";
 import { Store } from "../src/store.ts";
 import { Traffic } from "../src/traffic.ts";
@@ -78,9 +79,11 @@ const deployer = new Deployer(new Store(join(work, "store")), new Traffic(), { l
 const loop = await buildLoop({
   dir: productDir, agentDir: join(work, "pi-agent"), maxAttempts: Number(process.env.MAX_ATTEMPTS ?? 3), versionPrefix: "try",
   worldRead: { url: "http://localhost:18801/mcp", token: "f" },
-  practice: practice.deliveries,
   // The gate resets the practice world for each check, so the sample data is put back before each practice run.
-  beforePractice: async () => { await fetch("http://localhost:18801/admin/reset?copy=practice", { method: "POST" }); await seedPractice(); },
+  practice: (app, tag) => practiceFromDeliveries({
+    appUrl: app.url, dataDir: app.dataDir, deliveries: practice.deliveries, tag,
+    before: async () => { await fetch("http://localhost:18801/admin/reset?copy=practice", { method: "POST" }); await seedPractice(); },
+  }),
   deploy: async (version) => {
     const app = await deployer.start("copperleaf", version, productDir, { WORLD_MCP_URL: "http://localhost:18801/mcp", APP_TOKEN: "f", APP_VERSION: version, JUDGE_URL: judge.url });
     return { url: app.url, dataDir: app.dataDir, stop: () => deployer.stop("copperleaf", version) };

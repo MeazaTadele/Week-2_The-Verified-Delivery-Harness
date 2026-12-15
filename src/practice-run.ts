@@ -74,3 +74,51 @@ export function practiceMarkdown(lines: PracticeLine[]): string {
   }
   return out.join("\n");
 }
+
+// The practice report the build loop needs, whatever the practice was made of.
+//   crashes   the app failed, gave no valid status, or a world call failed: fixed before any gate run
+//   misses    a visible sample's expected result was not met: told to the builder in full
+export type PracticeReport = { lines: PracticeLine[]; crashes: string[]; misses: string[]; markdown: string };
+
+// Practice from plain sample deliveries (the practice copy's own data).
+export async function practiceFromDeliveries(options: { appUrl: string; dataDir: string; deliveries: PracticeDelivery[]; tag: string; before?: () => Promise<void> }): Promise<PracticeReport> {
+  await options.before?.();
+  const lines = await practiceRun(options);
+  return { lines, crashes: practiceProblems(lines), misses: [], markdown: practiceMarkdown(lines) };
+}
+
+// Practice from VISIBLE sample checks (P34) in the stand-in world: each sample sets up its own
+// situation, and the builder is shown what was expected and what its app did. These samples are
+// not part of the hidden checks the gate runs.
+export async function practiceFromSamples(options: {
+  appUrl: string; dataDir: string; tag: string;
+  samples: import("./checks/case.ts").CheckCase[];
+  world: import("./checks/runner.ts").WorldAdapter;
+}): Promise<PracticeReport> {
+  const { differences } = await import("./checks/case.ts");
+  const lines: PracticeLine[] = [];
+  const misses: string[] = [];
+  const sections: string[] = [];
+  for (const sample of options.samples) {
+    await options.world.reset();
+    await options.world.seed(sample.fixtures);
+    const tag = `${options.tag}-${sample.id}`;
+    const mine = await practiceRun({ appUrl: options.appUrl, dataDir: options.dataDir, tag, deliveries: sample.steps.map((s) => ({ kind: s.kind, payload: s.payload, virtual_now: s.virtual_now, note: sample.title })) });
+    lines.push(...mine);
+    const problems: string[] = [];
+    sample.steps.forEach((s, i) => {
+      const got = mine[i]?.answer?.status;
+      if (s.expect_status && got !== s.expect_status) problems.push(`step ${i + 1}: expected status ${s.expect_status}, the app answered ${got ?? "nothing"}`);
+    });
+    problems.push(...differences(sample, await options.world.actions()));
+    for (const p of problems) misses.push(`${sample.id} (${sample.rules.join(", ")}): ${p}`);
+    sections.push(
+      `## Sample ${sample.id}: ${sample.title} (rules ${sample.rules.join(", ")})`, "",
+      "What the world answers in this sample:", "", "```json", JSON.stringify(sample.fixtures), "```", "",
+      "What should happen:", "", ...sample.expect.map((e) => `- \`${e.tool}\` ${JSON.stringify(e.match)} ${e.times} time(s)`), "",
+      problems.length ? `**Not met:**\n${problems.map((p) => `- ${p}`).join("\n")}` : "Met.", "",
+    );
+  }
+  const markdown = ["# Practice samples", "", "These samples are for you to learn from; they are not the hidden checks.", "", ...sections, practiceMarkdown(lines)].join("\n");
+  return { lines, crashes: practiceProblems(lines), misses, markdown };
+}
