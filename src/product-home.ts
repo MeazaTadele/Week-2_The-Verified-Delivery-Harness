@@ -1,0 +1,105 @@
+// The product home (brief item 3, D18): one GitHub repository per product, made by the harness's
+// own bot account, with issues; every commit names its issue and the run that made it.
+//
+// The token is read from GITHUB_BOT_TOKEN and never written to disk: git receives it as an
+// HTTP header for one command only (not in the remote URL, not in .git/config).
+import { execFileSync } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+export type Bot = { login: string; id: number };
+export type HomeOptions = {
+  token: string;
+  apiBase?: string; // https://api.github.com (a fake one in tests)
+  gitBase?: string; // https://github.com (a local folder in tests)
+  userAgent?: string;
+};
+
+export class ProductHome {
+  private api: string;
+  private gitBase: string;
+  private options: HomeOptions;
+  constructor(options: HomeOptions) {
+    this.options = options;
+    this.api = options.apiBase ?? "https://api.github.com";
+    this.gitBase = options.gitBase ?? "https://github.com";
+  }
+
+  private async call(method: string, path: string, body?: unknown): Promise<any> {
+    const response = await fetch(`${this.api}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${this.options.token}`,
+        accept: "application/vnd.github+json",
+        "user-agent": this.options.userAgent ?? "delivery-harness",
+        ...(body ? { "content-type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`GitHub ${method} ${path}: ${response.status} ${text.slice(0, 200)}`);
+    return text ? JSON.parse(text) : null;
+  }
+
+  async bot(): Promise<Bot> {
+    const user = await this.call("GET", "/user");
+    return { login: user.login, id: user.id };
+  }
+
+  // Creates the repository, or reuses it when it already exists (a retried order must not fail).
+  async ensureRepo(name: string, description: string): Promise<{ full_name: string; html_url: string; created: boolean }> {
+    const bot = await this.bot();
+    try {
+      const repo = await this.call("GET", `/repos/${bot.login}/${name}`);
+      return { full_name: repo.full_name, html_url: repo.html_url, created: false };
+    } catch (error) {
+      if (!/: 404 /.test((error as Error).message)) throw error;
+    }
+    const repo = await this.call("POST", "/user/repos", { name, description, private: false, has_issues: true, auto_init: false });
+    return { full_name: repo.full_name, html_url: repo.html_url, created: true };
+  }
+
+  async openIssue(fullName: string, title: string, body: string): Promise<{ number: number; html_url: string }> {
+    const issue = await this.call("POST", `/repos/${fullName}/issues`, { title, body });
+    return { number: issue.number, html_url: issue.html_url };
+  }
+
+  async closeIssue(fullName: string, number: number, comment: string): Promise<void> {
+    await this.call("POST", `/repos/${fullName}/issues/${number}/comments`, { body: comment });
+    await this.call("PATCH", `/repos/${fullName}/issues/${number}`, { state: "closed" });
+  }
+
+  // Commits everything in the product folder as the bot and pushes it. The message names the
+  // issue and the run (brief item 3). Returns the commit's full sha.
+  async commitAndPush(options: { dir: string; fullName: string; bot: Bot; issue: number; runId: string; summary: string; branch?: string }): Promise<string> {
+    const { dir } = options;
+    const branch = options.branch ?? "main";
+    const git = (args: string[], extra: string[] = [], env: Record<string, string> = {}) =>
+      execFileSync("git", [...extra, ...args], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } }).trim();
+    if (!existsSync(join(dir, ".git"))) git(["init", "-q", "-b", branch]);
+    // What never goes into a product repository: saved answers, call logs, the build's scratch files.
+    writeFileSync(join(dir, ".gitignore"), ["data/", "node_modules/", "FEEDBACK.md", ".env", ""].join("\n"));
+    const author = [
+      "-c", `user.name=${options.bot.login}`,
+      "-c", `user.email=${options.bot.id}+${options.bot.login}@users.noreply.github.com`,
+    ];
+    git(["add", "-A"]);
+    const message = `${options.summary}\n\nIssue: #${options.issue}\nRun: ${options.runId}\nMade by the delivery harness.`;
+    git(["commit", "-q", "--allow-empty", "-m", message], author);
+    const remote = `${this.gitBase}/${options.fullName}.git`;
+    // The token travels as a header for this one push only, through git's environment settings
+    // (not the command line, which other programs on the machine can see).
+    const basic = Buffer.from(`${options.bot.login}:${this.options.token}`).toString("base64");
+    const authEnv = this.gitBase.startsWith("https://")
+      ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "http.extraHeader", GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}` }
+      : {};
+    git(["push", "-q", remote, `HEAD:refs/heads/${branch}`], [], authEnv);
+    return git(["rev-parse", "HEAD"]);
+  }
+}
+
+// A repository name from the client's name, e.g. "Halden Trail" -> "halden-trail-app".
+export function repoName(clientName: string, suffix = "app"): string {
+  const slug = clientName.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  return `${slug || "product"}-${suffix}`;
+}

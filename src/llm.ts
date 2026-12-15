@@ -71,7 +71,7 @@ export function parseJsonReply(text: string): unknown {
 // Gemini through Google's own endpoint (generateContent). The key comes from GEMINI_API_KEY and is
 // sent as x-goog-api-key. Used for the Gemini chain (D17) because it works the same on the laptop
 // and in the cloud session (where a proxy adds the key on this endpoint only).
-export function geminiNative(model: string, maxOutputTokens = 8192): ChatFn {
+export function geminiNative(model: string, maxOutputTokens = 8192, timeoutMs = 120_000): ChatFn {
   return async (messages, options = {}) => {
     const key = process.env.GEMINI_API_KEY;
     const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
@@ -83,7 +83,7 @@ export function geminiNative(model: string, maxOutputTokens = 8192): ChatFn {
         contents: messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
         generationConfig: { maxOutputTokens, temperature: 0, ...(options.json ? { responseMimeType: "application/json" } : {}) },
       }),
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const body = (await response.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];

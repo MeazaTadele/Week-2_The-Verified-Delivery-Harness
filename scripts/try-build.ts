@@ -66,10 +66,11 @@ const LEVEL = (process.argv[2] === "full" ? "full" : "rules") as FeedbackLevel;
 const judgements: Judgement[] = [];
 const judge = await startJudge({
   // The judge's models are still an open decision; for the trial, the builder's chain order with NVIDIA last (P31).
+  // Each call has a short timeout (10 s, 10 s, 12 s) so one slow model cannot use up the app's 45 s.
   chat: chain([
-    { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 1024) },
-    { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 1024) },
-    { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: "https://integrate.api.nvidia.com/v1", api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 1024, timeout_ms: 20_000 }) },
+    { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 1024, 10_000) },
+    { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 1024, 10_000) },
+    { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: "https://integrate.api.nvidia.com/v1", api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 1024, timeout_ms: 12_000 }) },
   ]),
   onJudgement: (j) => judgements.push(j),
 });
