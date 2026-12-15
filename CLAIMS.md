@@ -12,7 +12,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 
 | # | Found | Gap | Why it matters |
 |---|---|---|---|
-| G1 | 15 Dec 2026 | Only the front door exists. Orders are accepted and stay `queued`; nothing is discovered, built, checked or deployed. | No product can be built yet. |
+| G1 | 15 Dec 2026 (updated) | The parts exist one by one (front door, deploy, ledger, budget guard, discovery, examiner, gate, mutation testing), but nothing joins them yet. An order still stays `queued`. The stage loop (agents writing code) is not built: it waits for Meaza's choice of coding agent and models. | No product can be built end to end yet. |
 | G2 | 15 Dec 2026 | `describe` returns empty `harnesses` and `models`. | Filled in once the stage table (D7) names a coding agent and models. |
 | G3 | 15 Dec 2026 | How the front door passes a delivery to an app version (`POST {url}/deliver`) is our own guess. The tutors will publish the app's webhooks and health checks. | May need to change when the full contract is published. |
 | G4 | 15 Dec 2026 | Approval decisions reaching the app as signed webhooks (tutor's answer) are not handled. `inbound_url` and `inbound_secret` are kept from the order but not used. | Approvals cannot complete until this is built. |
@@ -20,6 +20,17 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G6 | 15 Dec 2026 | Seen `webhook-id`s and deliveries still being worked on are kept in memory only. After a restart, a message replayed within 300 s would be accepted once more (a repeated `request_id` is still caught, because finished deliveries are on disk). | Small window; only after a restart. |
 | G7 | 15 Dec 2026 | The delivery deadline comes from a setting, not from the scenario. | Must be set to the scenario's deadline (120 s for Halden Trail) before a run. |
 | G8 | 15 Dec 2026 | No limit on how many requests are handled at once. | A large burst could slow every answer down. |
+| G9 | 15 Dec 2026 | An app version is limited to reading its own folder and writing its own `data/` folder, and cannot start other programs (Node's permission model). Its network is **not** limited: it could call any address. | "Only the access it needs" (D5) holds for files and programs, not yet for the network. |
+| G10 | 15 Dec 2026 | If the harness restarts, the app processes it started are gone, but `live.json` still names their old addresses. | After a restart, deliveries would fail until each live version is started again. Nothing restarts them yet. |
+| G11 | 15 Dec 2026 | The checks run against our own made-up practice world (`src/practice-world/`). The adapter that resets and seeds the real Sim Hours practice services is not written; we do not yet know if they let us create test orders at all. | Checks cannot run on Halden Trail until that adapter exists. |
+| G12 | 15 Dec 2026 | Inside the gate, the app under test uses the factory token on the practice copy, because that is the copy the harness may reset. | Fine for testing; the live app must get the app token. Worth checking once the real tokens are known. |
+| G13 | 15 Dec 2026 | Apps call world tools with a raw `tools/call` request, without MCP's opening handshake. This works on our practice world; it is untested on real Sim Hours. | If Sim Hours requires the handshake, apps must do it. |
+| G14 | 15 Dec 2026 | Mutation testing on the practice app: changing the approval limit from 50 to 51 was **not** caught. No check covers amounts between $50.01 and $51. Record: `test/gate.test.ts` run output (made on the fly, not yet saved to a file). | A real weakness of that check set, and a sign that boundary checks need one cent above every limit. |
+| G15 | 15 Dec 2026 | Model prices are not in the ledger yet, so model stages record their cost as unknown (`null`), never as a guess. | Cost per stage cannot be reported until prices are added from a source. |
+| G16 | 15 Dec 2026 | When a version is switched out, the old one is given a fixed time to finish its in-flight deliveries and is then stopped, even if one is still running. | A very slow delivery during a switch could be cut off. |
+| G17 | 15 Dec 2026 | Examiner trial (`records/examiner-trial/`, summarised by `scripts/summarise-examiner-trial.ts`): many examiner-written checks fail against an app that is correct. Most expect reply wording the rules never set, some expect the wrong status (forgetting that a refund above $50 also needs approval), a few expect read calls that are never recorded. | Examiner checks cannot be trusted as they come. How the gate treats them is an open decision (see `DECISIONS.md`). |
+| G18 | 15 Dec 2026 | Groq's free tier allowed about one examiner call per minute in the trial; calls in between were refused (HTTP 429). The model client does not wait and retry yet. | A real run would fail on the first refusal. |
+| G19 | 15 Dec 2026 | Node's built-in `fetch` ignores the proxy settings unless `NODE_USE_ENV_PROXY=1` is set (found in the cloud session). | Only matters where a proxy is used; noted so it is not rediscovered. |
 
 ## Note to a client
 

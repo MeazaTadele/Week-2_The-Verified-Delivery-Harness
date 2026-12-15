@@ -102,6 +102,22 @@ These were needed to write working code. Each is a proposal until Meaza confirms
 - **P5. Provisional app interface:** the front door passes a delivery to an app version as `POST {url}/deliver` with JSON. Until the tutors publish the app's webhooks and health checks.
 - **P6. Small defaults:** a new product's id is `product-<order_id>`; port 8787; the data folder `runtime/` (not committed, since orders hold the world's tokens).
 
+## Proposed while Meaza was away (15 Dec 2026): not yet confirmed by Meaza
+
+Meaza asked for the parts already decided to be built while she was away, with every choice marked as a proposal. Each can be changed.
+
+- **P7. App contract.** An app version is a folder with `package.json` (`main` names the file to run). It must answer `GET /health` and `POST /deliver`. It gets only these settings: `PORT`, `APP_DATA_DIR`, `NODE_ENV`, and what the harness passes (the world's address and token). Alternative: let each app choose its own shape (harder to deploy and check).
+- **P8. Release order.** Start the new version, wait until `/health` answers, switch traffic to it, then let the old version finish what it has (up to a time limit) and stop it. Alternative: stop the old one first (simpler, but deliveries are refused during the gap).
+- **P9. A practice world of our own** (`src/practice-world/`, made-up client "Copperleaf Books") so every part can be tested before Sim Hours opens. It is never used for scoring and is not Halden Trail. Alternative: wait for Sim Hours.
+- **P10. Check-case format** (`src/checks/case.ts`): fixtures, steps, expect (tool, matching arguments, how many times). Amounts match to the cent; text matches with "contains".
+- **P11. Gate rule.** Release only if every check passes. Rules with no check are listed in the gate record but do not block. Alternative: also block when a rule has no check.
+- **P12. Money checks run 3 times** (pass^k with k = 3). Alternative: another k.
+- **P13. Mutation testing.** Operators: `>` ↔ `>=`, `<` ↔ `<=`, `===` → `!==`, `&&` → `||`, a number n → n+1. A mutant that does not even start counts as caught, and is labelled "did not start". Alternative: other operators, more mutants.
+- **P14. Budget guard.** A spending limit per run and a kill switch (a `KILL` file in the run's data folder stops all work). The limit's size is not chosen.
+- **P15. Records folders.** The ledger in `ledger/<product>.jsonl`, discovery conversations in `conversations/<product>.jsonl`, gate and mutation records in `records/`. The checks store's place is still open.
+- **P16. Discovery limit.** At most the brief's 60 questions per order; the harness can stop earlier. Every mold item cites an answer, the request, or is marked **DEFAULT** with its reason; a mold that cites a question never asked is refused.
+- **P17. Examiner guidance.** The examiner is told the full shape of a check, the meaning of each status, to match only what the rules decide, to never match an idempotency key, and to never expect a read call. If it still matches an idempotency key, the harness removes that match and records that it did.
+
 ## Open decisions
 
 - Which `gpt-oss` size the examiner uses (see D9).
@@ -109,6 +125,7 @@ These were needed to write working code. Each is a proposal until Meaza confirms
 - Models for each stage and for discovery (free tiers only).
 - Where the hidden checks live (when they are written is D8).
 - A cut-off time for deciding a fallback for the interim run, if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
+- **How the gate treats examiner checks** (from the examiner trial, gap G17). Options: (a) a person reads and approves each check before it can gate (safest, slowest; the brief asks which checks a person should read); (b) first run the checks against the scenario's worked examples (E1–E10 for Halden Trail) and drop or fix any check that disagrees with the expected result; (c) checks about wording only warn, while checks about money, status and approvals block; (d) a mix.
 - Whether to commit the Slack screenshots themselves (they show classmates' names, and this repository is public). For now only a transcription of the tutor's answers is saved.
 
 ## Challenges
@@ -124,3 +141,11 @@ These were needed to write working code. Each is a proposal until Meaza confirms
 **How it was handled:** the tests now make a fresh random secret each time they run, so no secret-shaped text is stored in the repository. The old fake values stay in the git history; since they protect nothing, rewriting the public history was not needed (Meaza's call). The alert can be closed on GitHub as "used in tests".
 
 **Lesson:** never put anything that looks like a real credential in a committed file, even a fake one; generate it at run time.
+
+### C2. The examiner's first checks were wrong in ways the code had to learn about (15 Dec 2026)
+
+**What happened:** the first trial run failed with "Invalid API Key": Node's `fetch` ignored the session's proxy until `NODE_USE_ENV_PROXY=1` was set. Then every check was refused because the examiner's instructions never said a check needs a `title`. Then every check failed against the correct practice app: they demanded exact idempotency keys and exact reply sentences. The trial's own made-up rules were also numbered R1–R4 while the practice app cites P1–P3, a mistake in the trial, not the examiner. Groq's free tier also refused calls made less than a minute apart.
+
+**How it was handled:** the instructions now spell out a check's full shape, the meaning of each status, and what not to match; the harness removes idempotency-key matches and records it; the trial uses the same rule numbers as the app, waits a minute between calls, and saves its results to `records/examiner-trial/`. What is left (wording, wrong status, read calls) is recorded as gap G17, and how the gate should treat such checks is an open decision for Meaza.
+
+**Lesson:** a check written by a model has to be checked itself, against something whose answer is already known.

@@ -60,8 +60,9 @@ From the Lead Tutor (see `docs/brief/clarifications.md`):
 ## Where to start
 
 1. **Built (15 Dec 2026):** Front door skeleton: MCP over Streamable HTTP with `describe`, `submit_order`, `order_status` and `deliver`; Standard Webhooks signature check; same `order_id` / `request_id` / `webhook-id` protection; a log of every delivery. This does not depend on anything that is still missing. Code in `src/`, tests in `test/`, how to run it in `README.md`, gaps in `CLAIMS.md`, choices to confirm in `DECISIONS.md` (P1–P6).
-2. Run it on the laptop behind a tunnel and test it from outside, with a local test that signs calls the same way Sim Hours will.
-3. Set up the GitHub organization and the GitHub App (Meaza does the clicks), and test that the App can create a repository and an issue.
-4. When the tutors publish the full contract, check the skeleton against it. Then register and run the contract check.
+2. **Built while Meaza was away (15 Dec 2026), each part tested on its own, not yet joined together:** deploy manager with blue-green switch (`src/deploy.ts`, `src/traffic.ts`); ledger and budget guard (`src/ledger.ts`, `src/guard.ts`); a made-up practice world for testing (`src/practice-world/`); checks as data, the test generator, the gate and mutation testing (`src/checks/`, `src/gate.ts`, `src/mutation.ts`); discovery and the mold (`src/discovery.ts`, `src/mold.ts`); the examiner (`src/examiner.ts`) and its trial (`scripts/examiner-trial.ts`, results in `records/examiner-trial/`). All choices made here are proposals P7–P17 in `DECISIONS.md`. The design is in `DESIGN.md`. Gaps G9–G19 are in `CLAIMS.md`.
+3. **Needs Meaza:** confirm or change P1–P17; decide the open decisions (coding agent, models, examiner size, checks location, how the gate treats examiner checks); run it on the laptop behind a tunnel; set up the GitHub organization and App.
+4. **Not built, on purpose:** the stage loop (agents writing code), because it depends on the coding-agent and model decisions; the adapter for the real Sim Hours practice services; approval webhooks.
+5. When the tutors publish the full contract, check everything against it. Then register and run the contract check.
 
 The step-by-step plan and the checklist of what the harness must satisfy are kept outside the repository, as a private page on Meaza's claude.ai account: https://claude.ai/artifact/S5SDbUxNUmvFaXjGq5Mdt2 (Meaza's preference: only deliverables in the repository).
