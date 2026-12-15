@@ -1,0 +1,235 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "feedback_level": "rules",
+  "max_attempts": 3,
+  "attempts": [
+    {
+      "attempt": 1,
+      "model": "google/gemini-3.1-flash-lite",
+      "build_seconds": 229.047,
+      "problems": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 0,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status deferred, got undefined ()",
+              "step 1 (ticket.created): expected status deferred, got undefined ()"
+            ]
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1",
+              "P5"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got undefined ()",
+              "step 1 (ticket.created): expected status handled, got undefined ()"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {} 1 time(s), saw 0",
+              "expected payments_refund {} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got undefined ()",
+              "step 1 (ticket.created): expected status handled, got undefined ()"
+            ]
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got rejected (Outside 14-day window.)"
+            ]
+          }
+        ]
+      },
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n    \\\"status\\\": \\\"UNAVAILABLE\\\"\\n  }\\n}\\n\",\"code\":503,\"status\":\"Service Unavailable\"}}",
+          "tool_calls": 9,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 39065,
+            "output_tokens": 2125,
+            "cached_input_tokens": 6003
+          },
+          "list_price_usd": 0.01721209
+        },
+        {
+          "model": "google/gemini-3.1-flash-lite",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 16,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 54827,
+            "output_tokens": 8205,
+            "cached_input_tokens": 60651
+          },
+          "list_price_usd": 0.027530525
+        }
+      ]
+    },
+    {
+      "attempt": 2,
+      "model": "google/gemini-3.5-flash-lite",
+      "build_seconds": 157.291,
+      "problems": [
+        "template file AGENTS.md was changed; it has been put back"
+      ],
+      "gate": null,
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 15,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 60674,
+            "output_tokens": 1119,
+            "cached_input_tokens": 36185
+          },
+          "list_price_usd": 0.022085249999999994
+        }
+      ]
+    },
+    {
+      "attempt": 3,
+      "model": "google/gemini-3.1-flash-lite",
+      "build_seconds": 138.035,
+      "problems": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 0,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status deferred, got rejected (Ticket out of date, not refunded (P3).)",
+              "step 1 (ticket.created): expected status deferred, got rejected (Ticket out of date, not refunded (P3).)"
+            ]
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1",
+              "P5"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got rejected (Ticket out of date, not refunded (P3).)",
+              "step 1 (ticket.created): expected status handled, got rejected (Ticket out of date, not refunded (P3).)"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {} 1 time(s), saw 0",
+              "expected payments_refund {} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got rejected (Ticket out of date, not refunded (P3).)",
+              "step 1 (ticket.created): expected status handled, got rejected (Ticket out of date, not refunded (P3).)"
+            ]
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got rejected (Ticket out of date, not refunded (P3).)"
+            ]
+          }
+        ]
+      },
+      "runs": [
+        {
+          "model": "google/gemini-3.5-flash-lite",
+          "exit": 0,
+          "unavailable": true,
+          "error": "{\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n    \\\"status\\\": \\\"UNAVAILABLE\\\"\\n  }\\n}\\n\",\"code\":503,\"status\":\"Service Unavailable\"}}",
+          "tool_calls": 2,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 3909,
+            "output_tokens": 54,
+            "cached_input_tokens": 0
+          },
+          "list_price_usd": 0.0013076999999999997
+        },
+        {
+          "model": "google/gemini-3.1-flash-lite",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 11,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 24279,
+            "output_tokens": 5675,
+            "cached_input_tokens": 12070
+          },
+          "list_price_usd": 0.014884
+        }
+      ]
+    }
+  ],
+  "judgements": []
+}

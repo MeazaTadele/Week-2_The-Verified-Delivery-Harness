@@ -43,6 +43,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G29 | 15 Dec 2026 | The app's judgement calls use a free model (P26). The same customer message can be judged differently on two calls, and the model may be busy. | A judgement can differ between a request and its repeat (the consistency score), and a busy chain makes the delivery fail rather than guess. |
 | G30 | 15 Dec 2026 | Pi reports a cost for each call at the model's list price. On the free tier the real cost is $0. | The ledger must record tokens and say the price is the list price, not money spent. |
 | G31 | 15 Dec 2026 | `world_read` lets the builder read the practice copy, which shares data with the checks' situations when the checks seed it. | During a gate run the builder is not running, but if both ran at once the builder could see a check's seeded order. The pipeline must not run them at the same time. |
+| G32 | 15 Dec 2026 | No trial build has yet passed every check. Across three build-gate-feedback runs on the made-up Copperleaf client, the best attempt passed 4 of 5, and attempts on the same model ranged from 0 to 4 (`records/build-trial/`). | The harness cannot yet show it builds a releasable app on free models. Until it can, the interim depends on fixing this. |
 
 ## Note to a client
 

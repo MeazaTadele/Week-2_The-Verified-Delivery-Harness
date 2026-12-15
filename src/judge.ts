@@ -38,7 +38,10 @@ export function startJudge(options: { chat: ChatFn & { lastModel?: () => string 
     for await (const chunk of req) raw += chunk;
     try {
       const { question, text, options: choices } = JSON.parse(raw) as { question: string; text: string; options: string[] };
-      if (typeof question !== "string" || !Array.isArray(choices) || choices.length < 2) return send(400, { error: "question and at least two options are needed" });
+      if (typeof question !== "string" || !Array.isArray(choices) || choices.length < 1) return send(400, { error: "a question and at least one option are needed" });
+      // One option has only one possible answer: no model call (a one-line order in the build trial
+      // asked "which item is damaged?" with one option, and the judge's old 400 crashed the app).
+      if (choices.length === 1) return send(200, { answer: choices[0] });
       const t0 = Date.now();
       const user = `Question: ${question}\nOptions: ${JSON.stringify(choices)}\n<text>\n${String(text ?? "").slice(0, 8000)}\n</text>`;
       let usage: Usage = { input_tokens: 0, output_tokens: 0 };
