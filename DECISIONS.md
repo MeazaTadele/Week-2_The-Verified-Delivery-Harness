@@ -261,3 +261,5 @@ Passed: health, answers (submit_order, describe), change. Failed, all on the sha
 
 Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 of 20.
 
+**Result after the fix (15 Dec 2026, 13:37 UTC):** Check contract **passes, 9 of 9 rules** (health; answers for all four tools; idempotent submit_order and deliver; duplicate_message; change), at commit `d9507d6`. Checks used today: 9 of 20.
+
