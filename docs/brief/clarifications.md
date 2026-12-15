@@ -87,7 +87,7 @@ Lead Tutor:
 
 > The full contract is now in Sim Hours: Practice → Help → **Factory contract v1 & schema guide** (simhours.10academy.org/practice/help/factory-contract). It has the transport and signing, every harness tool's input and output, the world tools including the full `mark_build_complete` release JSON, the delivery payloads, the webhook envelopes for `approval.decided` and `refund.settled`, the Relay transport and the grading axes. For the exact JSON Schema of each tool, call `tools/list` on `world.mcp_url` with the `factory_token` (build tools and the practice services) or the `app_token` (live services) from `submit_order`. The `factory-contract-check` scenario is also live, so you can test your harness end to end from My agents → Endpoints before your graded run.
 
-The contract page itself is not yet saved here word for word (only a small screenshot was available). Until it is, treat any detail quoted from it as to be checked.
+The contract page is saved word for word in `factory-contract.md` (pasted by Meaza, 15 Dec 2026).
 
 ## What this changes for us (our reading, not the tutors' words)
 

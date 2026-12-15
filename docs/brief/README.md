@@ -13,3 +13,4 @@ The text of the TRP2 Week 2 challenge on Tenx ("TRP2 Week 2: The Dark Factory"),
 The tutors said the Halden Trail worked example will be updated before the scenario opens. When it is, save the new text here and note the date.
 
 Do not edit these files except to add missing sections or newer versions. They are the reference the work is checked against.
+- `factory-contract.md`: the Factory contract v1 & schema guide from Sim Hours' help pages, word for word. The authority on the contract.
