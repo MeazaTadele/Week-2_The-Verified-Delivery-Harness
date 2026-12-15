@@ -130,6 +130,16 @@ Every decision in this project is Meaza's. Each entry says what was chosen, the 
 
 **How each works:** proposals P19 and P20 below, to confirm.
 
+## D15. How the harness connects to Sim Hours: Relay (15 Dec 2026)
+
+**Chosen:** the Relay transport. The harness on Meaza's laptop connects out to Sim Hours (`/api/mcp/relay`, with the relay key) and loops: ask for the next item, acknowledge it, handle it (a tool call, a health check, a webhook or a probe), reply. No public address and no tunnel.
+
+**Meaza's words:** "Relay transport".
+
+**Options she had:** Relay (recommended by Sim Hours for laptops; no tunnel, no changing address; new code for the loop) or HTTPS behind a tunnel (the front door already speaks it; needs a tunnel program, and a quick tunnel's address changes on every restart).
+
+**What this changes:** replaces the tunnel part of D4 (the harness still runs on the laptop). Over the relay nothing is signed with Standard Webhooks; the relay key authenticates. The HTTPS front door and its signature checker stay in the code (the signature method is still used for the app's webhooks, and HTTPS stays a fallback). Over relay, `mark_build_complete` omits `webhook_url` and `endpoints`, and webhooks arrive as relay items of kind `webhook`.
+
 ## Inputs from the tutors (14–15 Dec 2026)
 
 The Lead Tutor's answers in Slack are saved in `docs/brief/clarifications.md`. Facts in them that bound our choices:
@@ -184,7 +194,6 @@ Meaza asked for the parts already decided to be built while she was away, with e
 - Which free model does each stage and discovery (D11).
 - Which Pi version to pin, and whether to add the Week 1 plugin (D12).
 - Where the hidden checks live (when they are written is D8).
-- **Laptop tunnel or Relay** (new option, 15 Dec announcement): register with the HTTPS transport behind a tunnel (D4), or with the Relay transport, where the harness connects out to Sim Hours and needs no public address. How Relay works is not published yet.
 - A cut-off time for deciding a fallback for the interim run (the staff confirmed a model answering each delivery directly is allowed on Wednesday, but the harness must still build the Halden Trail repository before the final submission), if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
 - Whether to commit the Slack screenshots themselves (they show classmates' names, and this repository is public). For now only a transcription of the tutor's answers is saved.
 
