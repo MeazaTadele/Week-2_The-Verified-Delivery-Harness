@@ -16,6 +16,7 @@
 //   DELIVER_DEADLINE_SECONDS  the scenario's deadline per delivery (default 60)
 //   HARNESS_REPO_URL          the harness repository, reported by describe
 
+import { pathToFileURL } from "node:url";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -113,7 +114,8 @@ export function startServer(options: ServerOptions): { server: Server; store: St
 }
 
 // Started directly (npm start): read the settings and listen.
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL makes this work on Windows too (C:\... becomes file:///C:/...).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const secret = process.env.SIMHOURS_WEBHOOK_SECRET;
   if (!secret) {
     console.error("SIMHOURS_WEBHOOK_SECRET is not set. For a local test, make one with: node scripts/new-secret.ts");

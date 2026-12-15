@@ -222,3 +222,18 @@ Meaza asked for the parts already decided to be built while she was away, with e
 **How it was handled:** the instructions now spell out a check's full shape, the meaning of each status, and what not to match; the harness removes idempotency-key matches and records it; the trial uses the same rule numbers as the app, waits a minute between calls, and saves its results to `records/examiner-trial/`. What is left (wording, wrong status, read calls) is recorded as gap G17, and how the gate should treat such checks is an open decision for Meaza.
 
 **Lesson:** a check written by a model has to be checked itself, against something whose answer is already known.
+
+### C3. The relay printed nothing and Check health timed out (15 Dec 2026)
+
+**What happened:** on Meaza's Windows laptop, `npm run relay` started and ended without a word, and Sim Hours' Check health answered `endpoint_timeout` after 5 seconds.
+
+**Cause:** the code decided "am I the file being run?" by comparing `import.meta.url` with `file://` + the path of the file. That works on Linux (`file:///home/...`) but not on Windows, where the path is `C:\...` and the URL is `file:///C:/...`. So the start-up code never ran. The tests did not catch it because they run on Linux and import the code instead of starting it.
+
+**Fix:** compare with `pathToFileURL(process.argv[1]).href`, which gives the right URL on both systems. Fixed in `src/relay.ts`, `src/server.ts` and `scripts/call.ts`. The relay now also prints "connecting to Sim Hours…" first, so a silent exit is easy to spot.
+
+**Lesson:** test the start command on the machine it will run on, not only the code.
+
+### C4. The relay key was shown in a screenshot (15 Dec 2026)
+
+The registration screenshot shared in the working session showed the full relay key. A key seen outside `.env` must be treated as exposed, so Meaza rotates it (Rotate relay key) and puts only the new one in `.env`. The key is not written anywhere in this repository.
+

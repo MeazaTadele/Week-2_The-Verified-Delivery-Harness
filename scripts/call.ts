@@ -9,6 +9,7 @@
 // Example:
 //   node scripts/call.ts http://localhost:8787/mcp describe
 
+import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -39,7 +40,8 @@ export async function callTool(url: string, secret: string, tool: string, args: 
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL makes this work on Windows too (C:\... becomes file:///C:/...).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [url, tool, json] = process.argv.slice(2);
   const secret = process.env.SIMHOURS_WEBHOOK_SECRET;
   if (!url || !tool || !secret) {

@@ -17,6 +17,7 @@
 //   SIMHOURS_RELAY_URL   default https://simhours.10academy.org/api/mcp/relay
 //   DATA_DIR, DELIVER_DEADLINE_SECONDS, HARNESS_REPO_URL as for the HTTPS server
 
+import { pathToFileURL } from "node:url";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -160,7 +161,8 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
 }
 
 // Started directly (npm run relay): read the settings and connect.
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL makes this work on Windows too (C:\... becomes file:///C:/...).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const key = process.env.SIMHOURS_RELAY_KEY;
   if (!key) {
     console.error("SIMHOURS_RELAY_KEY is not set. Put the swrelay.v1.… key Sim Hours showed at registration in .env.");
@@ -184,6 +186,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.log(`order ${order.order_id} queued (pipeline not built yet)`);
     },
   });
+  console.log("relay: connecting to Sim Hours…");
   await startRelay({
     url: process.env.SIMHOURS_RELAY_URL ?? "https://simhours.10academy.org/api/mcp/relay",
     key,
