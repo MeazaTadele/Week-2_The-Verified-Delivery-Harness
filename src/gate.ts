@@ -5,7 +5,8 @@
 //   3. a case passes only if every attempt passes (money cases have several attempts);
 //   4. write a gate record: every case, every attempt, which rules have no check, the verdict.
 //
-// Verdict (PROPOSAL, to confirm with Meaza): release only if every case passed every attempt.
+// Verdict: release only if every case passed every attempt (proposal P11), and, when an
+// approvals file is given, every money check has Meaza's approval of its current text (D13).
 // Rules with no check are listed in the record but do not block the release.
 
 import { spawn } from "node:child_process";
@@ -13,6 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CheckCase } from "./checks/case.ts";
 import { generateTests } from "./checks/generate.ts";
+import { pendingApprovals } from "./check-review.ts";
 
 const REPORTER = new URL("./checks/reporter.ts", import.meta.url).pathname;
 
@@ -27,6 +29,7 @@ export type GateInput = {
   recordsDir: string; // where gate records are written
   moneyRepeats: number;
   label?: string; // e.g. "mutant-3", written into the record's file name
+  approvalsFile?: string; // if given, money checks must be approved by a person (D13)
 };
 
 export type CaseResult = { id: string; rules: string[]; money: boolean; attempts: boolean[]; passed: boolean; errors: string[] };
@@ -39,6 +42,7 @@ export type GateRecord = {
   money_repeats: number;
   cases: CaseResult[];
   rules_without_check: string[];
+  waiting_for_approval: string[];
   passed: boolean;
   verdict: "release" | "block";
   reason: string;
@@ -100,6 +104,8 @@ export async function runGate(input: GateInput): Promise<GateRecord> {
   const rulesWithoutCheck = input.ruleIds.filter((r) => !covered.has(r));
   const passed = cases.length > 0 && cases.every((c) => c.passed);
   const failedIds = cases.filter((c) => !c.passed).map((c) => c.id);
+  const waiting = input.approvalsFile ? pendingApprovals(input.cases, input.approvalsFile) : [];
+  const release = passed && waiting.length === 0;
 
   const record: GateRecord = {
     product_id: input.product_id,
@@ -109,11 +115,14 @@ export async function runGate(input: GateInput): Promise<GateRecord> {
     money_repeats: input.moneyRepeats,
     cases,
     rules_without_check: rulesWithoutCheck,
+    waiting_for_approval: waiting,
     passed,
-    verdict: passed ? "release" : "block",
-    reason: passed
+    verdict: release ? "release" : "block",
+    reason: release
       ? `all ${cases.length} checks passed every attempt`
-      : cases.length === 0
+      : passed
+        ? `checks passed, but these money checks wait for a person's approval: ${waiting.join(", ")}`
+        : cases.length === 0
         ? "no checks to run"
         : `failed: ${failedIds.join(", ")}`,
   };

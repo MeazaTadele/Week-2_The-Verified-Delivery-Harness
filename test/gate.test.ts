@@ -70,6 +70,21 @@ test("the gate releases a correct app, and records rules with no check", async (
   assert.equal(readdirSync(join(work, "gate-records")).length, 1);
 });
 
+test("the gate blocks a passing version until a person approves its money checks", async () => {
+  const app = await deployer.start("copperleaf", "v-approval", APP, APP_ENV);
+  const approvalsFile = join(work, "approvals.json");
+  const waiting = await runGate({ ...gateInput(app.url), approvalsFile, label: "approval-1" });
+  assert.equal(waiting.passed, true);
+  assert.equal(waiting.verdict, "block");
+  assert.ok(waiting.waiting_for_approval.length > 0);
+
+  const { approve } = await import("../src/check-review.ts");
+  approve(CASES, waiting.waiting_for_approval, "Meaza", approvalsFile);
+  const approved = await runGate({ ...gateInput(app.url), approvalsFile, label: "approval-2" });
+  assert.equal(approved.verdict, "release");
+  deployer.stop("copperleaf", "v-approval");
+});
+
 test("planted bugs: the record shows which ones the checks caught", async () => {
   assert.ok(findMutants(APP).length > 10);
   const record = await runMutationTesting({

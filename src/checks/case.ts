@@ -60,7 +60,7 @@ export function loadCases(dir: string): CheckCase[] {
     });
 }
 
-function valueMatches(expected: unknown, actual: unknown): boolean {
+export function valueMatches(expected: unknown, actual: unknown): boolean {
   if (typeof expected === "number") return typeof actual === "number" && Math.abs(expected - actual) < 0.005;
   if (expected && typeof expected === "object" && "contains" in expected) {
     return typeof actual === "string" && actual.toLowerCase().includes(String(expected.contains).toLowerCase());

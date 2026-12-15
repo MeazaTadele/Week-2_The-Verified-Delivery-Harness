@@ -38,9 +38,9 @@ A simple stage table (D7): each stage (analyse, plan, implement, evaluate) names
 - **Who writes them:** an examiner on a different model from the builders (D9: gpt-oss on Groq; size open). It is given the mold's rules, the world's tools and examples. It is never given code.
 - **What form:** checks are data (D10, P10). Each says the world's starting data, the deliveries to send, and what the app must have done afterwards. Our own generator turns them into test files.
 - **Where they live:** a folder the building agents are never given. Exactly where is **open**.
-- **The gate:** runs every check against the new version in the practice world and releases only if all pass (P11). Checks that move money run 3 times (P12). The record lists any rule with no check.
+- **The gate:** runs every check against the new version in the practice world and releases only if all pass (P11) and every money check is approved (D13). Checks that move money run 3 times (P12). The record lists any rule with no check.
 - **Are the checks any good?** Mutation testing (P13) plants one small bug at a time in a copy of the app and records which checks caught it. On the practice app it found a real hole: nothing covers amounts just above $50 (G14).
-- **Known weakness:** the examiner trial shows its checks are often wrong as written (G17). How the gate treats them is an open decision.
+- **Checking the checks (D13, `src/check-review.ts`):** the examiner trial showed its checks are often wrong as written (G17). So before they may gate, the examiner is quizzed on the worked examples (it gets the situation, not the answer); its checks on any rule it got wrong are dropped with the reason; the worked examples are added as checks; and every money check waits for Meaza's approval of its exact text. Limits: G20 to G22.
 
 ## 5. Deployment and the traffic channel (built)
 

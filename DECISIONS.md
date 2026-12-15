@@ -106,6 +106,18 @@ Every decision in this project is Meaza's. Each entry says what was chosen, the 
 
 **Known from Week 1 (worth remembering):** Pi never retries a Gemini 429 whose message contains "billing" (observed 8 Dec 2026), so the harness must handle that refusal itself. In Week 1 Pi ran only inside a container; how the harness runs it is still to design. Which Pi version to pin is open (Week 1's pinned version would keep the plugin compatible).
 
+## D13. How the gate treats the examiner's checks (15 Dec 2026)
+
+**Chosen:** test the examiner's checks on worked examples whose answers are known, drop the ones that disagree, and Meaza reads and approves every check that moves money before it can gate. Every remaining check blocks a release if it fails.
+
+**Meaza's words:** "Use that gate rule" (after asking for a recommendation: "idk what do you recommed").
+
+**Options she had:** (a) test checks on worked examples first, then all block; (b) Meaza approves every check; (c) wording checks only warn, money and approval checks block. The recommendation combined (a) with her reading the money checks.
+
+**Why:** the examiner trial showed many examiner checks are wrong as written; testing them on known answers catches that with facts, and the riskiest checks get a person's eyes (the brief asks which checks a person should read).
+
+**Where it stops holding:** Friday's client may give few worked examples, so the quiz catches less and Meaza's reading matters more. Meaza must be available to approve money checks before a release.
+
 ## Inputs from the tutors (14–15 Dec 2026)
 
 The Lead Tutor's answers in Slack are saved in `docs/brief/clarifications.md`. Facts in them that bound our choices:
@@ -142,13 +154,16 @@ Meaza asked for the parts already decided to be built while she was away, with e
 - **P16. Discovery limit.** At most the brief's 60 questions per order; the harness can stop earlier. Every mold item cites an answer, the request, or is marked **DEFAULT** with its reason; a mold that cites a question never asked is refused.
 - **P17. Examiner guidance.** The examiner is told the full shape of a check, the meaning of each status, to match only what the rules decide, to never match an idempotency key, and to never expect a read call. If it still matches an idempotency key, the harness removes that match and records that it did.
 
+## Proposed while building D13 (15 Dec 2026): not yet confirmed by Meaza
+
+- **P18. How "testing a check on a worked example" works** (`src/check-review.ts`). There is no correct app to run the checks against, so the examiner is quizzed instead: it gets each worked example's situation without the answer and says what the app must do; the harness compares that with the known answer (amounts to the cent). Where it gets an example wrong, its other checks on that example's rules are dropped, with the reason recorded. The worked examples are added as checks. A money check's approval is tied to a fingerprint of its exact text, so a changed check needs approving again; the gate lists the checks still waiting. Alternative: compare each examiner check directly with the example covering the same situation (harder: two checks rarely describe exactly the same situation).
+
 ## Open decisions
 
 - Which free model does each stage and discovery (D11).
 - Which Pi version to pin, and whether to add the Week 1 plugin (D12).
 - Where the hidden checks live (when they are written is D8).
 - A cut-off time for deciding a fallback for the interim run, if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
-- **How the gate treats examiner checks** (from the examiner trial, gap G17). Options: (a) a person reads and approves each check before it can gate (safest, slowest; the brief asks which checks a person should read); (b) first run the checks against the scenario's worked examples (E1–E10 for Halden Trail) and drop or fix any check that disagrees with the expected result; (c) checks about wording only warn, while checks about money, status and approvals block; (d) a mix.
 - Whether to commit the Slack screenshots themselves (they show classmates' names, and this repository is public). For now only a transcription of the tutor's answers is saved.
 
 ## Challenges
