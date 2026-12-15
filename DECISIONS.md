@@ -231,6 +231,8 @@ Meaza asked for the parts already decided to be built while she was away, with e
 
 **Fix:** compare with `pathToFileURL(process.argv[1]).href`, which gives the right URL on both systems. Fixed in `src/relay.ts`, `src/server.ts` and `scripts/call.ts`. The relay now also prints "connecting to Sim Hours…" first, so a silent exit is easy to spot.
 
+**Second try (same day):** still silent on the laptop. Likely second cause: the terminal path was typed as `desktop` while the real folder is `Desktop`, and Node resolves the file to its real name, so the two paths still differed. Fix: `src/is-main.ts` resolves both paths to the real file and, on Windows, compares them without regard to case. Tested here by starting the relay through a differently named path.
+
 **Lesson:** test the start command on the machine it will run on, not only the code.
 
 ### C4. The relay key was shown in a screenshot (15 Dec 2026)
