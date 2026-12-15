@@ -3,7 +3,7 @@
   "order": {
     "state": "failed",
     "stage": "examiner",
-    "note": "openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_01m9bbe612e78ts9mx2wnxxtpp` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
+    "note": "openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_[removed]` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
   },
   "world_record": {
     "questions": [
@@ -106,7 +106,7 @@
     "[0s] order trial-1: discovering / discovery: asking the client's people",
     "[171s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)",
     "[171s] order trial-1: testing / examiner: writing the hidden checks",
-    "[171s] order trial-1: failed / examiner: openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_01m9bbe612e78ts9mx2wnxxtpp` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
-    "[174s] order: {\"state\":\"failed\",\"stage\":\"examiner\",\"note\":\"openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_01m9bbe612e78ts9mx2wnxxtpp` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\"}"
+    "[171s] order trial-1: failed / examiner: openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_[removed]` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+    "[174s] order: {\"state\":\"failed\",\"stage\":\"examiner\",\"note\":\"openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_[removed]` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\"}"
   ]
 }

@@ -40,7 +40,7 @@ export function openAiCompatible(ref: ModelRef): ChatFn {
       usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
       error?: { message?: string };
     };
-    if (!response.ok) throw new Error(`${ref.model}: HTTP ${response.status} ${body.error?.message ?? ""}`);
+    if (!response.ok) throw new Error(`${ref.model}: HTTP ${response.status} ${redact(body.error?.message ?? "")}`);
     return {
       text: body.choices?.[0]?.message?.content ?? "",
       usage: {
@@ -102,7 +102,7 @@ export function geminiNative(model: string, maxOutputTokens = 8192, timeoutMs = 
       usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number; thoughtsTokenCount?: number };
       error?: { message?: string };
     };
-    if (!response.ok) throw new Error(`${model}: HTTP ${response.status} ${body.error?.message ?? ""}`);
+    if (!response.ok) throw new Error(`${model}: HTTP ${response.status} ${redact(body.error?.message ?? "")}`);
     return {
       text: (body.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join(""),
       usage: {
@@ -133,4 +133,10 @@ export function chain(links: { name: string; chat: ChatFn }[]): ChatFn & { lastM
   }) as ChatFn & { lastModel: () => string };
   fn.lastModel = () => last;
   return fn;
+}
+
+// Provider error messages can name the account (for example Groq's "organization org_…").
+// That is not a secret key, but it does not belong in records that get committed.
+export function redact(text: string): string {
+  return text.replace(/\borg_[A-Za-z0-9]+/g, "org_[removed]");
 }
