@@ -52,9 +52,24 @@ Every decision in this project is Meaza's. Each entry says what was chosen, the 
 
 **Why:** the brief's own example; repositories and issues show clearly as made by the harness (the "Build and traceability" row gives a 1 if a person made them); tokens are short-lived and limited. An organization because community reports say a GitHub App cannot create repositories in a personal account (reports disagree; not verified, to be tested).
 
+## D7. How stages are routed (15 Dec 2026)
+
+**Chosen:** a simple routing table: each stage (discovery, examiner, analyse, plan, implement, evaluate) is given a coding agent and a model, with a reason for each line. When the ledger shows a problem, one line changes and the change is recorded with its reason and measured effect.
+
+**Options:** a simple per-stage table; the Week 1 plugin as it is (only if the coding agent is Pi); an improved Week 1 router (step down early, cheap helpers, no switch back to Gemini after another provider's tool calls, and learning from the gate's pass or fail).
+
+**Why:** quickest way to get the whole path working for the interim; fully meets the "Routing and cost" row, which asks for each routing change with a reason and a measured effect. Improving the Week 1 router stays possible later.
+
+## D8. When the checks are written (15 Dec 2026)
+
+**Chosen:** after discovery has produced the mold and before the builder writes any code. The harness hands an examiner model, separate from the builder, everything it needs to write the checks. On a change order, the examiner updates the checks from the changed mold before the builder builds the change.
+
+**Meaza's preference for the examiner:** a GPT model, so it differs from the builder. Which one is still open (see below).
+
 ## Open decisions
 
-- How stages are routed (a simple per-stage table, the Week 1 plugin, or an improved Week 1 router).
+- Which GPT model is the examiner. On 15 Dec 2026, Groq listed `openai/gpt-oss-120b` and `openai/gpt-oss-20b`; OpenRouter listed the same models but no free variant of them. Groq's free-tier limits not yet checked.
+- What form the examiner's checks take (data the harness's own gate runner executes, or code the examiner writes).
 - Which coding agent the harness drives to write the apps.
 - Models for each stage, for discovery and for the examiner (free tiers only).
 - Where the hidden checks live, and when in the pipeline they are written.
