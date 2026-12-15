@@ -163,6 +163,15 @@ export function isPerMinuteQuota(error: string | null | undefined): boolean {
 
 export type BuildResult = { model: string; runs: PiRun[]; problems: string[] };
 
+// A model that is still out of quota after the wait is skipped for a while (P41): in the third
+// pipeline trial Gemini 3.5 Flash-Lite had used its daily quota, and every attempt lost 65 s
+// waiting for it. Kept in memory: a restarted harness tries every model again.
+const SKIP_AFTER_QUOTA_MS = 30 * 60_000;
+const skipUntil = new Map<string, number>();
+export function skippedModels(now = Date.now()): string[] {
+  return [...skipUntil].filter(([, until]) => until > now).map(([model]) => model);
+}
+
 // Tries the chain in order until a model is available, then checks the result.
 // One build = one model that answered; feedback from failed checks goes in FEEDBACK.md before the call.
 export async function build(options: { dir: string; agentDir: string; feedback?: string; chain?: string[]; timeoutMs?: number; quotaWaitMs?: number; worldRead?: { url: string; token: string }; log?: (m: string) => void }): Promise<BuildResult> {
@@ -172,6 +181,10 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
   const prompt = BUILD_PROMPT + (options.feedback ? " FEEDBACK.md lists what failed on the last attempt: fix that first." : "");
   const runs: PiRun[] = [];
   for (const model of options.chain ?? BUILDER_CHAIN) {
+    if ((skipUntil.get(model) ?? 0) > Date.now()) {
+      log(`build: skipping ${model} (out of quota earlier; tried again after ${new Date(skipUntil.get(model)!).toISOString()})`);
+      continue;
+    }
     log(`build: trying ${model}`);
     let run = await runPi({ dir: options.dir, prompt, model, agentDir: options.agentDir, timeoutMs: options.timeoutMs ?? 15 * 60_000, worldRead: options.worldRead });
     runs.push(run);
@@ -183,6 +196,7 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
       await new Promise((r) => setTimeout(r, waitMs));
       run = await runPi({ dir: options.dir, prompt, model, agentDir: options.agentDir, timeoutMs: options.timeoutMs ?? 15 * 60_000, worldRead: options.worldRead });
       runs.push(run);
+      if (run.unavailable && isPerMinuteQuota(run.error)) skipUntil.set(model, Date.now() + SKIP_AFTER_QUOTA_MS);
     }
     if (run.unavailable) {
       log(`build: ${model} unavailable (${(run.error ?? "").slice(0, 120)}); next model`);

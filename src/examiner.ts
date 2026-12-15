@@ -7,6 +7,7 @@
 // with the reason, never silently dropped. Valid cases are written to the checks store,
 // a folder the building agents are never given (where exactly it lives is still open).
 
+import { isChangingTool, type PublishedTool } from "./stand-in-world.ts";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { CheckCase } from "./checks/case.ts";
@@ -85,9 +86,10 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
   const ruleIds = new Set(input.mold.rules.map((r) => r.id));
   const rejected: ExaminerResult["rejected"] = [];
   const adjusted: ExaminerResult["adjusted"] = [];
-  const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, []);
+  const reading = new Set(input.tools.filter((t) => !isChangingTool(t as PublishedTool)).map((t) => t.name));
+  const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading);
   // Samples may not reuse a check's id (P40).
-  const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+  const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
 
   rmSync(join(input.storeDir, "samples"), { recursive: true, force: true });
   mkdirSync(join(input.storeDir, "samples"), { recursive: true });
@@ -104,7 +106,7 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
 
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
-function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[]): CheckCase[] {
+function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>): CheckCase[] {
   const cases: CheckCase[] = [];
   for (const candidate of raw) {
     const parsed = CheckCase.safeParse(candidate);
@@ -115,6 +117,14 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
     const unknownRules = parsed.data.rules.filter((r) => !ruleIds.has(r));
     if (unknownRules.length) {
       rejected.push({ case: candidate, reason: `cites rules not in the mold: ${unknownRules.join(", ")}` });
+      continue;
+    }
+    // In the stand-in format, a check must say what at least one reading tool answers: without that
+    // data the app cannot act at all (P42; in the third pipeline trial the examiner wrote samples
+    // with no data, so the app's first read failed).
+    const responses = (parsed.data.fixtures as { responses?: { tool?: string }[] }).responses;
+    if (responses && reading.size && !responses.some((r) => reading.has(String(r.tool)))) {
+      rejected.push({ case: candidate, reason: "its fixtures give no answer for any reading tool, so the app has no data to act on" });
       continue;
     }
     if ([...taken, ...cases].some((c) => c.id === parsed.data.id)) {
