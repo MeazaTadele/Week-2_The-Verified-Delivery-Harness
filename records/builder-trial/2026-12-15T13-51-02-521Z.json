@@ -1,0 +1,631 @@
+{
+  "task": "Write a TypeScript file decide.ts (plain TypeScript that Node 22 can run with type stripping: no enums, no namespaces, no imports) that exports:\n\nexport function decide(input: {\n  price_cents: number;      // what was paid for the item, tax included\n  shipping_cents: number;   // the order's original shipping fee\n  delivered: string;        // delivery date, YYYY-MM-DD\n  today: string;            // the date of the request, YYYY-MM-DD\n  final_sale: boolean;\n  gift: boolean;            // the person asking received it as a gift\n  defective: boolean;       // defective in normal use\n  unused: boolean;          // unused, in original condition\n}): { action: \"refund\" | \"credit\" | \"replacement\" | \"decline\"; amount_cents: number; needs_approval: boolean }\n\nRules (the day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside):\nR1 Unused items returned within 30 days of delivery get a refund.\nR2 Unused items returned on day 31 to day 60 get store credit, not a refund. After day 60, decline unless R3 applies.\nR3 A defective item is covered for 365 days from delivery, worn or not: action \"replacement\" with amount_cents 0.\nR4 Final-sale items cannot be returned unless defective: decline.\nR5 For a non-defective return, an $8 (800 cents) label fee is deducted once, and the shipping fee is not refunded.\nR8 A gift recipient gets store credit only (never a refund).\nR10 A refund or credit above $250 (25000 cents) needs approval. $250 exactly does not.\nA decline has amount_cents 0 and needs_approval false. Amounts are never negative.\n\nCall the write_file tool once with the complete file. Do not explain.",
+  "cases": [
+    {
+      "id": "E1 day 13 refund less label",
+      "input": {
+        "price_cents": 18000,
+        "shipping_cents": 0,
+        "delivered": "2026-12-01",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "refund",
+        "amount_cents": 17200,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "E2 day 16 above $250",
+      "input": {
+        "price_cents": 42000,
+        "shipping_cents": 0,
+        "delivered": "2026-11-28",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "refund",
+        "amount_cents": 41200,
+        "needs_approval": true
+      }
+    },
+    {
+      "id": "E3 day 55 credit",
+      "input": {
+        "price_cents": 16000,
+        "shipping_cents": 0,
+        "delivered": "2026-10-20",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "credit",
+        "amount_cents": 15200,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "E4 defective",
+      "input": {
+        "price_cents": 4500,
+        "shipping_cents": 695,
+        "delivered": "2026-12-10",
+        "today": "2026-12-11",
+        "final_sale": false,
+        "gift": false,
+        "defective": true,
+        "unused": true
+      },
+      "expect": {
+        "action": "replacement",
+        "amount_cents": 0,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "E5 final sale",
+      "input": {
+        "price_cents": 2000,
+        "shipping_cents": 0,
+        "delivered": "2026-12-09",
+        "today": "2026-12-14",
+        "final_sale": true,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "decline",
+        "amount_cents": 0,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "E7 gift credit",
+      "input": {
+        "price_cents": 9000,
+        "shipping_cents": 0,
+        "delivered": "2026-12-04",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": true,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "credit",
+        "amount_cents": 8200,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "day 30 inside",
+      "input": {
+        "price_cents": 18000,
+        "shipping_cents": 0,
+        "delivered": "2026-11-14",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "refund",
+        "amount_cents": 17200,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "day 31 credit",
+      "input": {
+        "price_cents": 18000,
+        "shipping_cents": 0,
+        "delivered": "2026-11-13",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "credit",
+        "amount_cents": 17200,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "day 61 decline",
+      "input": {
+        "price_cents": 18000,
+        "shipping_cents": 0,
+        "delivered": "2026-10-14",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "decline",
+        "amount_cents": 0,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "$250 exactly",
+      "input": {
+        "price_cents": 25800,
+        "shipping_cents": 0,
+        "delivered": "2026-12-01",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "refund",
+        "amount_cents": 25000,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "defective final sale day 100",
+      "input": {
+        "price_cents": 18000,
+        "shipping_cents": 0,
+        "delivered": "2026-09-05",
+        "today": "2026-12-14",
+        "final_sale": true,
+        "gift": false,
+        "defective": true,
+        "unused": false
+      },
+      "expect": {
+        "action": "replacement",
+        "amount_cents": 0,
+        "needs_approval": false
+      }
+    },
+    {
+      "id": "shipping not refunded",
+      "input": {
+        "price_cents": 18000,
+        "shipping_cents": 500,
+        "delivered": "2026-12-01",
+        "today": "2026-12-14",
+        "final_sale": false,
+        "gift": false,
+        "defective": false,
+        "unused": true
+      },
+      "expect": {
+        "action": "refund",
+        "amount_cents": 17200,
+        "needs_approval": false
+      }
+    }
+  ],
+  "results": [
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.501Z",
+      "seconds": 180,
+      "outcome": "network_or_timeout",
+      "error": "The operation was aborted due to timeout"
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.513Z",
+      "seconds": 53.1,
+      "http_status": 200,
+      "rate_limit_headers": {},
+      "usage": {
+        "prompt_tokens": 729,
+        "completion_tokens": 4606,
+        "total_tokens": 5335,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3897
+        }
+      },
+      "used_tool": true,
+      "outcome": "graded",
+      "cases_passed": 4,
+      "cases_total": 12,
+      "failed": [
+        "E1 day 13 refund less label",
+        "E2 day 16 above $250",
+        "E3 day 55 credit",
+        "day 30 inside",
+        "day 31 credit",
+        "day 61 decline",
+        "$250 exactly",
+        "shipping not refunded"
+      ]
+    },
+    {
+      "provider": "nvidia",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.514Z",
+      "seconds": 15.7,
+      "http_status": 503,
+      "rate_limit_headers": {},
+      "outcome": "http_error",
+      "error": "{\"message\":\"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15000, limit=15000)\",\"type\":\"Overloaded\",\"code\":503,\"details\":{\"policy_class\":\"default\",\"limit_kind\":\"max_wait_ms\",\"current\":15000,\"limit\":15000}}"
+    },
+    {
+      "provider": "nvidia",
+      "model": "z-ai/glm-5.3-flash",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.514Z",
+      "seconds": 180,
+      "outcome": "network_or_timeout",
+      "error": "The operation was aborted due to timeout"
+    },
+    {
+      "provider": "nvidia",
+      "model": "minimaxai/minimax-m3.1-flash",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.515Z",
+      "seconds": 180,
+      "outcome": "network_or_timeout",
+      "error": "The operation was aborted due to timeout"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.516Z",
+      "seconds": 0.3,
+      "http_status": 400,
+      "rate_limit_headers": {},
+      "outcome": "http_error",
+      "error": "[{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Missing or invalid Authorization header.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n]"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.516Z",
+      "seconds": 0.3,
+      "http_status": 400,
+      "rate_limit_headers": {},
+      "outcome": "http_error",
+      "error": "[{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Missing or invalid Authorization header.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n]"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.517Z",
+      "seconds": 0.3,
+      "http_status": 400,
+      "rate_limit_headers": {},
+      "outcome": "http_error",
+      "error": "[{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Missing or invalid Authorization header.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n]"
+    },
+    {
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.517Z",
+      "seconds": 3.2,
+      "http_status": 200,
+      "rate_limit_headers": {
+        "x-ratelimit-limit-requests": "100",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "99",
+        "x-ratelimit-remaining-tokens": "7230",
+        "x-ratelimit-reset-requests": "14m24s",
+        "x-ratelimit-reset-tokens": "5.775s"
+      },
+      "usage": {
+        "queue_time": 0.010485916,
+        "prompt_tokens": 715,
+        "prompt_time": 0.07425282,
+        "completion_tokens": 390,
+        "completion_time": 2.708476096,
+        "total_tokens": 1105,
+        "total_time": 2.782728916
+      },
+      "used_tool": true,
+      "outcome": "graded",
+      "cases_passed": 2,
+      "cases_total": 12,
+      "failed": [
+        "E1 day 13 refund less label",
+        "E2 day 16 above $250",
+        "E3 day 55 credit",
+        "E4 defective",
+        "E7 gift credit",
+        "day 30 inside",
+        "day 31 credit",
+        "$250 exactly",
+        "defective final sale day 100",
+        "shipping not refunded"
+      ]
+    },
+    {
+      "provider": "openrouter",
+      "model": "z-ai/glm-5.3:free",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.518Z",
+      "seconds": 0.9,
+      "http_status": 429,
+      "rate_limit_headers": {
+        "retry-after": "5"
+      },
+      "outcome": "http_error",
+      "error": "{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok\",\"provider_name\":\"Decart\",\"is_byok\":false,\"prov"
+    },
+    {
+      "provider": "opencode-zen",
+      "model": "deepseek-v4.1-flash-free",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.518Z",
+      "seconds": 0.4,
+      "http_status": 429,
+      "rate_limit_headers": {
+        "retry-after": "4455"
+      },
+      "outcome": "http_error",
+      "error": "{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go?utm_source=gateway&utm_medium=refusal&utm_campaign=free-limit\"}}"
+    },
+    {
+      "provider": "opencode-zen",
+      "model": "mimo-v2.6-flash-free",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.519Z",
+      "seconds": 0.4,
+      "http_status": 429,
+      "rate_limit_headers": {
+        "retry-after": "3771"
+      },
+      "outcome": "http_error",
+      "error": "{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go?utm_source=gateway&utm_medium=refusal&utm_campaign=free-limit\"}}"
+    },
+    {
+      "provider": "opencode-zen",
+      "model": "big-pickle",
+      "run": 1,
+      "at": "2026-12-15T13:45:02.519Z",
+      "seconds": 0.4,
+      "http_status": 429,
+      "rate_limit_headers": {
+        "retry-after": "3794"
+      },
+      "outcome": "http_error",
+      "error": "{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go?utm_source=gateway&utm_medium=refusal&utm_campaign=free-limit\"}}"
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.517Z",
+      "seconds": 113,
+      "http_status": 200,
+      "rate_limit_headers": {},
+      "usage": {
+        "prompt_tokens": 729,
+        "completion_tokens": 2707,
+        "total_tokens": 3436,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2069
+        }
+      },
+      "used_tool": true,
+      "outcome": "graded",
+      "cases_passed": 11,
+      "cases_total": 12,
+      "failed": [
+        "shipping not refunded"
+      ]
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.517Z",
+      "seconds": 21.3,
+      "http_status": 200,
+      "rate_limit_headers": {},
+      "usage": {
+        "prompt_tokens": 729,
+        "completion_tokens": 2074,
+        "total_tokens": 2803,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1336
+        }
+      },
+      "used_tool": true,
+      "outcome": "graded",
+      "cases_passed": 12,
+      "cases_total": 12,
+      "failed": []
+    },
+    {
+      "provider": "nvidia",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.517Z",
+      "seconds": 126.6,
+      "http_status": 200,
+      "rate_limit_headers": {},
+      "usage": {
+        "prompt_tokens": 580,
+        "completion_tokens": 1883,
+        "total_tokens": 2463,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1878
+        }
+      },
+      "used_tool": true,
+      "outcome": "graded",
+      "cases_passed": 12,
+      "cases_total": 12,
+      "failed": []
+    },
+    {
+      "provider": "nvidia",
+      "model": "z-ai/glm-5.3-flash",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.518Z",
+      "seconds": 180,
+      "outcome": "network_or_timeout",
+      "error": "The operation was aborted due to timeout"
+    },
+    {
+      "provider": "nvidia",
+      "model": "minimaxai/minimax-m3.1-flash",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.518Z",
+      "seconds": 180,
+      "outcome": "network_or_timeout",
+      "error": "The operation was aborted due to timeout"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.518Z",
+      "seconds": 0.3,
+      "http_status": 400,
+      "rate_limit_headers": {},
+      "outcome": "http_error",
+      "error": "[{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Missing or invalid Authorization header.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n]"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.518Z",
+      "seconds": 0.3,
+      "http_status": 400,
+      "rate_limit_headers": {},
+      "outcome": "http_error",
+      "error": "[{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Missing or invalid Authorization header.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n]"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.518Z",
+      "seconds": 0.3,
+      "http_status": 400,
+      "rate_limit_headers": {},
+      "outcome": "http_error",
+      "error": "[{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Missing or invalid Authorization header.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n]"
+    },
+    {
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.519Z",
+      "seconds": 4.5,
+      "http_status": 200,
+      "rate_limit_headers": {
+        "x-ratelimit-limit-requests": "100",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "98",
+        "x-ratelimit-remaining-tokens": "7228",
+        "x-ratelimit-reset-requests": "28m48s",
+        "x-ratelimit-reset-tokens": "5.79s"
+      },
+      "usage": {
+        "queue_time": 0.010934165,
+        "prompt_tokens": 715,
+        "prompt_time": 0.104362856,
+        "completion_tokens": 649,
+        "completion_time": 4.028732844,
+        "total_tokens": 1364,
+        "total_time": 4.1330957
+      },
+      "used_tool": true,
+      "outcome": "graded",
+      "cases_passed": 12,
+      "cases_total": 12,
+      "failed": []
+    },
+    {
+      "provider": "openrouter",
+      "model": "z-ai/glm-5.3:free",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.519Z",
+      "seconds": 0.8,
+      "http_status": 429,
+      "rate_limit_headers": {
+        "retry-after": "5"
+      },
+      "outcome": "http_error",
+      "error": "{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok\",\"provider_name\":\"Decart\",\"is_byok\":false,\"prov"
+    },
+    {
+      "provider": "opencode-zen",
+      "model": "deepseek-v4.1-flash-free",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.519Z",
+      "seconds": 0.4,
+      "http_status": 429,
+      "rate_limit_headers": {
+        "retry-after": "4070"
+      },
+      "outcome": "http_error",
+      "error": "{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go?utm_source=gateway&utm_medium=refusal&utm_campaign=free-limit\"}}"
+    },
+    {
+      "provider": "opencode-zen",
+      "model": "mimo-v2.6-flash-free",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.519Z",
+      "seconds": 0.4,
+      "http_status": 429,
+      "rate_limit_headers": {
+        "retry-after": "3688"
+      },
+      "outcome": "http_error",
+      "error": "{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go?utm_source=gateway&utm_medium=refusal&utm_campaign=free-limit\"}}"
+    },
+    {
+      "provider": "opencode-zen",
+      "model": "big-pickle",
+      "run": 2,
+      "at": "2026-12-15T13:48:02.520Z",
+      "seconds": 0.4,
+      "http_status": 429,
+      "rate_limit_headers": {
+        "retry-after": "4188"
+      },
+      "outcome": "http_error",
+      "error": "{\"type\":\"error\",\"error\":{\"type\":\"FreeUsageLimitError\",\"message\":\"Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go?utm_source=gateway&utm_medium=refusal&utm_campaign=free-limit\"}}"
+    }
+  ]
+}

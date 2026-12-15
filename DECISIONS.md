@@ -193,6 +193,36 @@ Meaza asked for the parts already decided to be built while she was away, with e
 - **P21. Relay code reads several possible shapes for an inbox item** (the tool name under `tool`, `name`, `call.name` or `request.params.name`; arguments under `arguments`, `args`, `call.arguments` or `request.params.arguments`). The contract page does not show an item's fields, and the relay refuses any call without a key, so the format could not be seen before registration. Every item is logged raw so the code can be fixed to the real format after the first connection. See G23.
 - **P22. The relay runs 2 polls at a time** (the contract allows up to 4), and caches each reply by `message_id`, so an item offered again after 30 s gets the same reply without running the tool twice.
 
+## Builder trial: which free models can write app code (15 Dec 2026)
+
+Information for the open decision on models per stage, **not a decision**. Script: `scripts/builder-trial.ts`; records: `records/builder-trial/`; this table is printed by `scripts/summarise-builder-trial.ts`.
+
+**The task:** every model got the same request: write `decide.ts`, a refund-decision function from seven Halden-style rules (R1-R5, R8, R10), and hand it back through a `write_file` tool call, the way a coding agent edits files. The code was then run against 12 hidden cases (the brief's E1-E5 and E7, plus edges: day 30, day 31, day 61, $250 exactly, a defective final-sale item, shipping not refunded). 2 calls per model, at about 13:45-13:56 UTC.
+
+| Provider | Model | Calls | Came back with code | All 12 cases right | Cases right per graded call | Seconds per graded call | Other outcomes |
+|---|---|---|---|---|---|---|---|
+| nvidia | nvidia/nemotron-3-ultra-550b-a55b | 2 | 1 | 0 | 11 | 113 | network_or_timeout |
+| nvidia | nvidia/nemotron-3.5-lightning-30b-a3b | 2 | 2 | 1 | 4, 12 | 53.1, 21.3 | - |
+| nvidia | moonshotai/kimi-k3.1-pro | 2 | 1 | 1 | 12 | 126.6 | http_error 503 |
+| nvidia | z-ai/glm-5.3-flash | 2 | 0 | 0 | - | - | network_or_timeout; network_or_timeout |
+| nvidia | minimaxai/minimax-m3.1-flash | 2 | 0 | 0 | - | - | network_or_timeout; network_or_timeout |
+| groq | qwen/qwen3.8-27b | 2 | 2 | 1 | 2, 12 | 3.2, 4.5 | - |
+| openrouter | z-ai/glm-5.3:free | 2 | 0 | 0 | - | - | http_error 429; http_error 429 |
+| opencode-zen | deepseek-v4.1-flash-free | 2 | 0 | 0 | - | - | http_error 429; http_error 429 |
+| opencode-zen | mimo-v2.6-flash-free | 2 | 0 | 0 | - | - | http_error 429; http_error 429 |
+| opencode-zen | big-pickle | 2 | 0 | 0 | - | - | http_error 429; http_error 429 |
+| gemini | gemini-3.5-flash-lite | 2 | 2 | 2 | 12, 12 | 13.5, 2.8 | - |
+| gemini | gemini-3.5-flash | 2 | 2 | 2 | 12, 12 | 107.9, 13 | - |
+| gemini | gemini-3.8-flash | 2 | 0 | 0 | - | - | http_error 503; network_or_timeout |
+
+**What it shows:**
+- Only Gemini 3.5 Flash-Lite and Gemini 3.5 Flash got all 12 cases right on every call. Flash-Lite was also fast (2.8 s and 13.5 s).
+- Nemotron 3.5 Lightning and Groq's qwen3.8-27b each got 12/12 once and far fewer (4 and 2) once: the same model, same task, very different code. This is why the gate must run the checks on every build and send failures back for another try.
+- Nemotron 3 Ultra and Kimi K3.1 answered well when they answered, but slowly (113-127 s) or not at all (timeout, 503 "queue full").
+- GLM 5.3, MiniMax M3.1 and Gemini 3.8 Flash did not answer in time or were overloaded. OpenRouter's free GLM and OpenCode Zen's free models refused with 429 (free limit reached): not usable here.
+
+**Limits of this trial:** one small function, not a whole app; 2 calls per model; one time of day (busy queues change by the hour); Gemini was called through Google's own endpoint because the cloud session's proxy adds the key only there. It says which models can write correct rule code, not how many calls a full build needs.
+
 ## Open decisions
 
 - Which free model does each stage and discovery (D11).
