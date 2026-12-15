@@ -126,7 +126,7 @@ export function chain(links: { name: string; chat: ChatFn }[]): ChatFn & { lastM
         return result;
       } catch (error) {
         lastError = error;
-        if (!/\b(413|429|500|502|503|504)\b|Request too large|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message))) throw error;
+        if (!/\b(413|429|500|502|503|504)\b|Request too large|Failed to generate JSON|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message))) throw error;
       }
     }
     throw lastError;

@@ -1,0 +1,107 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "order": {
+    "state": "failed",
+    "stage": "examiner",
+    "note": "openai/gpt-oss-120b: HTTP 400 Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details."
+  },
+  "world_record": {
+    "questions": [
+      {
+        "persona_id": "lena",
+        "question": "Lena, what makes a damaged-in-post request refundable under your policy? Please include: how long after delivery the claim must arrive, any proof you require (photos etc.), any order-value or refund-amount cap, and the situations that must never be auto-refunded.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, what proof do you require for a damage claim — photos of the book, the packaging, or both? And if a customer sends no proof, or photos that are unclear/not of the damage, should the software refund anyway, chase the customer for better evidence, or hand it to a person?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, on the 14-day rule: is a claim that arrives exactly 14 days after delivery day in, or out? And what is the clock read against — the carrier's delivery scan time, the day you logged the ticket, or something else — and in whose timezone?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, which refunds must wait for a human to approve before the money moves? Please name the threshold (order value, refund amount, customer's past claims, book title, etc.), who approves it, what they should do if it's declined, and whether the customer is told about the delay.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, when an order has several books and only one arrived damaged: does the software refund just that book's price, and does \"full refund\" include shipping and tax? Also, is the $50 approval threshold measured on the total refund amount or on the original order value?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, when the software 'checks the order' before refunding, what must be true of it? For example: order fully paid, marked delivered, not already refunded, found in the system at all, and is there a limit on how many claims one customer may make in a period? And if the order is missing, already refunded, or already has a claim, should the software refund, say no, or hand it over?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, after the software posts a refund over $50 to #approvals: how long should it wait for your sign-off before it stops and hands the ticket over? If you decline, what should the customer be told and what ticket status should it get? Also: if the damaged-book customer is you, or an order already had one refund, does that change anything?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, on the systems side: which queue/system do these damaged-book tickets arrive in, and what field on the ticket identifies the order and the customer? And where do we read the delivery date from — carrier scan, order record, or elsewhere — is it date-only or date+time, in which timezone? That clock decides the 14-day rule.",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, failure and duplicates: if payments_refund errors or times out, how many retries, spaced how far apart, and when do we stop and hand the ticket over? Also: if the same ticket is updated twice, or a second ticket arrives for the same order, how should we avoid refunding twice?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, on that idempotency_key: what exactly should it be built from — the ticket ID, the order ID, or order ID plus the damaged line item? And should we reuse a stored key for a second, separate ticket about the same order, so the customer can't be refunded twice, or is each new ticket meant to get a fresh key and be judged on its own?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, how will you judge this success once it's live? Name the numbers: e.g. share of tickets the software resolves with no human, max time from ticket to refund, zero double-refunds, how many go to #approvals per week. And what result or incident would make you switch the automation back off?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, for tickets the software hands over: which tickets_set_status value should it use, who/what should it be assigned to, and do we tickets_reply to the customer before or after handing over? For approvals: what exactly should the chat_request_approval message to #approvals contain (order ID, original order value, refund amount, evidence link), and is Lena's reply in #approvals the only signal we watch?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, for anything the software cannot refund: which team or person should it hand the ticket to, and which ticket status should it be set to? Should the customer get your \"we can't refund this\" reply before or after the handover? And should every blocked case (order not found, duplicate claim, refund error, no approval) go to that same place?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, in payments_get_order, which field holds the delivery date, and is it date-only or date+time in one timezone? If it's missing or blank, what should the software do — treat the claim as outside the 14 days, or stop and hand the ticket over without deciding? And which tickets_set_status value means 'a human owns this'?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, purely technical: in tickets_get, which field holds the order number and which holds the delivery date, and what exact values does tickets_set_status accept? I need the real field names and the status string for 'a human owns this' so the software never guesses. And does payments_refund need an amount, or does it infer it from the order?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, understood — I'll stop asking you for policy. Purely so I can stop guessing: in test mode, is there a sample ticket and matching order I can pull with tickets_get / payments_get_order right now? Give me one ticket ID and one order ID and I'll read the real field names and status values myself instead of taking up your time.",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, what tells you a book is genuinely 'damaged in the post'? Do you trust the customer's wording alone, or must photos be attached? And what about the messy ones people file as damage — water damage, crushed corners, a missing book, a wrong title sent, or damage that looks like the customer caused it — refund those or hand them over?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      }
+    ],
+    "releases": [],
+    "changes": []
+  },
+  "minutes": 2.4004833333333333,
+  "log": [
+    "[0s] order trial-1: discovering / discovery: asking the client's people",
+    "[125s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)",
+    "[125s] order trial-1: testing / examiner: writing the hidden checks",
+    "[142s] order trial-1: failed / examiner: openai/gpt-oss-120b: HTTP 400 Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.",
+    "[144s] order: {\"state\":\"failed\",\"stage\":\"examiner\",\"note\":\"openai/gpt-oss-120b: HTTP 400 Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.\"}"
+  ]
+}

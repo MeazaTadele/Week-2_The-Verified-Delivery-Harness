@@ -110,9 +110,10 @@ export async function runPi(options: { dir: string; prompt: string; model: strin
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
+    let err = "";
     let timedOut = false;
     child.stdout.on("data", (d) => (out += d));
-    child.stderr.on("data", () => {}); // warnings only
+    child.stderr.on("data", (d) => (err += d)); // mostly warnings; kept to explain a failed start
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill();
@@ -120,6 +121,13 @@ export async function runPi(options: { dir: string; prompt: string; model: strin
     child.on("close", (code) => {
       clearTimeout(timer);
       const read = readPiEvents(out);
+      // Pi can quit before calling the model (for example "No API key found for nvidia-free").
+      // Without this, that looked like a build with no problems (pipeline trial 11).
+      if (!read.error && code !== 0 && !timedOut) {
+        const reason = err.split("\n").map((l) => l.trim()).filter((l) => l && !/Warning|trace-warnings/.test(l))[0] ?? `Pi exited with code ${code}`;
+        read.error = `Pi did not run: ${reason}`;
+        read.unavailable = true; // try the next model in the chain
+      }
       resolve({ model: options.model, exitCode: code, timedOut, transcript: out, ...read, error: read.error ?? (timedOut ? "timed out" : null), unavailable: read.unavailable || (timedOut && read.toolCalls === 0) });
     });
   });
@@ -145,6 +153,9 @@ export async function verifyProduct(dir: string): Promise<string[]> {
       problems.push(`template file ${f} was changed; it has been put back`);
       copyFileSync(join(TEMPLATE_DIR, f), join(dir, f));
     }
+  }
+  if (existsSync(join(dir, "product.ts")) && hash(join(dir, "product.ts")) === hash(join(TEMPLATE_DIR, "product.ts"))) {
+    problems.push("product.ts is still the template placeholder: the agent wrote no product logic");
   }
   const loaded = await new Promise<string>((resolve) => {
     const child = spawn(process.execPath, ["--input-type=module", "-e", "const m = await import('./product.ts'); if (typeof m.handle !== 'function') { console.error('product.ts does not export a function handle'); process.exit(2); }"], { cwd: dir, stdio: ["ignore", "ignore", "pipe"] });

@@ -435,3 +435,15 @@ Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 
 
 **Lesson:** people describe their work, not the contract. Whatever the contract fixes must be given to the models by the harness, not left for them to guess.
 
+### C10. Pi never ran, and the builder called it a clean build (pipeline trials 10-11)
+
+**Trial 10:** Groq's examiner model accepted the request but answered HTTP 400 "Failed to generate JSON", which ended the order. Fix: that error also moves the chain to the next model (with P48).
+
+**Trial 11:** discovery and the examiner worked for the first time (9 checks, 9 money checks approved). Then every build attempt passed 0 of 9 checks, and every check got the same answer: "This product has not been built yet", the template's placeholder. Pi had quit at once with "No API key found for nvidia-free": in this cloud session the key is added by the network proxy, so the environment variable Pi reads was empty. The builder only read Pi's normal output, saw no error there, and reported "problems: none".
+
+**Fixes:**
+- If Pi exits with an error, the builder records Pi's own message ("Pi did not run: ...") and tries the next model.
+- If product.ts is still the template placeholder after a build, that is reported as a problem.
+- Cloud trials give Pi a placeholder key name, which the proxy replaces. On the laptop, .env must hold NVIDIA_API_KEY and GEMINI_API_KEY (names in .env.example).
+
+**Lesson:** a step that reports "no problems" must also prove it did something. Here "the product file changed" is that proof.
