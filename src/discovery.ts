@@ -52,9 +52,32 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
   const logFile = join(input.conversationsDir, `${order.product_id}.jsonl`);
   let usage = NO_USAGE;
 
-  const view = (await world.call("view")) as { brief?: string; people?: { persona_id: string; name?: string; role?: string }[] };
+  // view: the contract lists people as {id, display_name, role, suggested_questions}; older
+  // shapes (persona_id, name) are accepted too.
+  const view = (await world.call("view")) as { brief?: unknown; people?: Record<string, unknown>[] };
   const tools = await world.tools();
-  const people = view.people ?? [];
+  const people = (view.people ?? []).map((p) => ({
+    persona_id: String(p.id ?? p.persona_id ?? ""),
+    name: String(p.display_name ?? p.name ?? ""),
+    role: String(p.role ?? ""),
+    suggested: Array.isArray(p.suggested_questions) ? (p.suggested_questions as unknown[]).map(String) : [],
+  })).filter((p) => p.persona_id);
+  const brief = typeof view.brief === "string" ? view.brief : JSON.stringify(view.brief ?? "(none)");
+  // Published policy pages are read in full (they are part of what the client wrote down).
+  const policies: string[] = [];
+  if (tools.some((t) => t.name === "policy_list") && tools.some((t) => t.name === "policy_read")) {
+    try {
+      const listed = (await world.call("policy_list")) as unknown;
+      const entries = (Array.isArray(listed) ? listed : ((listed as Record<string, unknown>)?.pages ?? (listed as Record<string, unknown>)?.policies ?? [])) as Record<string, unknown>[];
+      for (const entry of entries.slice(0, 10)) {
+        const id = entry.id ?? entry.page_id ?? entry.slug ?? entry.name;
+        const page = await world.call("policy_read", { [entry.id !== undefined ? "id" : entry.page_id !== undefined ? "page_id" : entry.slug !== undefined ? "slug" : "name"]: id });
+        policies.push(typeof page === "string" ? page : JSON.stringify(page));
+      }
+    } catch (error) {
+      policies.push(`(policy pages could not be read: ${(error as Error).message.slice(0, 200)})`);
+    }
+  }
   const conversation: QA[] = [];
   const limit = Math.min(input.maxQuestions, WORLD_QUESTION_LIMIT);
 
@@ -62,14 +85,16 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
     [
       `Client: ${order.client_name}`,
       `Request: ${order.request_text}`,
-      `Brief: ${view.brief ?? "(none)"}`,
-      `People: ${people.map((p) => `${p.persona_id} (${p.name ?? ""}, ${p.role ?? ""})`).join("; ")}`,
+      `Brief: ${brief}`,
+      ...(policies.length ? [`Published policy pages:`, ...policies] : []),
+      `People: ${people.map((p) => `${p.persona_id} (${p.name}, ${p.role})${p.suggested.length ? `; suggested questions: ${p.suggested.join(" | ")}` : ""}`).join("\n")}`,
       `The world's tools: ${tools.map((t) => t.name).join(", ")}`,
       `Questions and answers so far:`,
       ...conversation.map((q) => `${q.n}. [${q.persona_id}] Q: ${q.question}\n   A: ${q.answer}`),
     ].join("\n");
 
-  while (conversation.length < limit) {
+  let unusable = 0; // replies that named nobody or asked nothing: stop after a few, never loop forever
+  while (conversation.length < limit && unusable < 3) {
     guard.mayContinue(order.run_id);
     const reply = await input.questioner([
       { role: "system", content: QUESTIONER_RULES },
@@ -78,25 +103,35 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
     usage = addUsage(usage, reply.usage);
     const next = parseJsonReply(reply.text) as { done?: boolean; persona_id?: string; question?: string };
     if (next.done) break;
-    if (!next.persona_id || !next.question || !people.some((p) => p.persona_id === next.persona_id)) continue;
+    if (!next.persona_id || !next.question || !people.some((p) => p.persona_id === next.persona_id)) {
+      unusable++;
+      continue;
+    }
 
     const question = next.question.slice(0, 500);
-    const { answer } = (await world.call("ask_person", { persona_id: next.persona_id, question })) as { answer: string };
+    const raw = await world.call("ask_person", { persona_id: next.persona_id, question });
+    const answer = typeof raw === "string" ? raw : String((raw as Record<string, unknown>)?.answer ?? JSON.stringify(raw));
     const qa: QA = { n: conversation.length + 1, persona_id: next.persona_id, question, answer };
     conversation.push(qa);
     appendFileSync(logFile, JSON.stringify({ order_id: order.order_id, run_id: order.run_id, at: new Date().toISOString(), ...qa }) + "\n");
   }
 
-  guard.mayContinue(order.run_id);
-  const written = await input.moldWriter([
-    { role: "system", content: MOLD_RULES },
-    { role: "user", content: context() },
-  ], { json: true });
-  usage = addUsage(usage, written.usage);
-
-  const draft = parseJsonReply(written.text) as Record<string, unknown>;
-  const mold = Mold.parse({ ...draft, product_id: order.product_id, version: 1, client_name: order.client_name });
-  const problems = moldProblems(mold, conversation);
-  if (problems.length) throw new Error(`the mold is not trustworthy: ${problems.join("; ")}`);
+  // The mold is written, checked, and if a citation is wrong, written once more with the problems named.
+  let mold: Mold | null = null;
+  let problems: string[] = [];
+  for (let attempt = 0; attempt < 2 && !mold; attempt++) {
+    guard.mayContinue(order.run_id);
+    const written = await input.moldWriter([
+      { role: "system", content: MOLD_RULES },
+      { role: "user", content: context() + (problems.length ? `\n\nYour last mold had these problems; fix them: ${problems.join("; ")}` : "") },
+    ], { json: true });
+    usage = addUsage(usage, written.usage);
+    const draft = parseJsonReply(written.text) as Record<string, unknown>;
+    const parsed = Mold.safeParse({ ...draft, product_id: order.product_id, version: 1, client_name: order.client_name });
+    if (!parsed.success) { problems = [parsed.error.message.slice(0, 500)]; continue; }
+    problems = moldProblems(parsed.data, conversation);
+    if (!problems.length) mold = parsed.data;
+  }
+  if (!mold) throw new Error(`the mold is not trustworthy: ${problems.join("; ")}`);
   return { mold, conversation, usage };
 }
