@@ -12,6 +12,8 @@ Every decision in this project is Meaza's. Each entry says what was chosen, the 
 
 **Risk accepted:** C is the most work before the interim deadline (Wednesday 20:00 UTC).
 
+**Confirmed again (15 Dec 2026, after the staff's announcement):** the staff said a model answering each delivery directly is allowed on Wednesday and can still score 5 on Results, and that the harness must build the Halden Trail repository before the final submission either way. Meaza kept C. Her words: "Agents build it".
+
 ## D2. Language (15 Dec 2026)
 
 **Chosen:** TypeScript on Node, the same as Week 1.
