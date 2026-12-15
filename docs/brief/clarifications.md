@@ -89,6 +89,19 @@ Lead Tutor:
 
 The contract page is saved word for word in `factory-contract.md` (pasted by Meaza, 15 Dec 2026).
 
+## Lead tutor announcement, #all-announcement, 15 Dec 2026 (15:35)
+
+Copied word for word from Meaza's screenshot:
+
+> @channel, some updates below
+>
+> 1. The Halden Trail scenario is open
+> 2. The full contract and the tool schemas are in Practice → Help → Factory contract v1 & schema guide (simhours.10academy.org/practice/help/factory-contract).
+> 3. You don't need a public https address. Register with the Relay transport and your harness connects out to Sim Hours.
+> 4. A retry of deliver or submit_order re-sends the same webhook-id with a new timestamp and signature. Don't reject it. Treat it as a duplicate, don't act twice, and return the first result.
+
+**What it confirms for us:** point 3 matches D15 (Relay). Point 4 matches the fix in commit `14509dc` (P4 superseded, G5 resolved): a repeated webhook-id gets the first result. Point 1: Halden Trail is open, so the graded runs can start once the contract check passes.
+
 ## What this changes for us (our reading, not the tutors' words)
 
 - The front door verifies **Standard Webhooks** signatures (`webhook-id`, `webhook-timestamp`, `webhook-signature`), rejects timestamps more than 300 s off and repeated `webhook-id`s, and expects no bearer token.
