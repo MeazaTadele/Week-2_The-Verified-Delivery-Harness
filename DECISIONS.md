@@ -239,3 +239,13 @@ Meaza asked for the parts already decided to be built while she was away, with e
 
 The registration screenshot shared in the working session showed the full relay key. A key seen outside `.env` must be treated as exposed, so Meaza rotates it (Rotate relay key) and puts only the new one in `.env`. The key is not written anywhere in this repository.
 
+### C5. The endpoint was registered under the wrong contract (15 Dec 2026)
+
+**What happened:** Check contract failed on tools called `start`, `echo` and `change`, which our harness does not have. Reading the endpoint (read-only, no check spent) showed it was registered with the contract **`contract-check@1.0.0`** (Sim Hours' tiny self-test contract: describe, start, echo, change) instead of **`factory@1.0.0`** (the Factory front door: describe, submit_order, order_status, deliver). `describe` passed because both contracts have it.
+
+**Why it matters:** a Halden Trail run started from that endpoint would have called the wrong tools and could have wasted one of the 3 graded runs.
+
+**Fix:** a contract cannot be changed on an existing endpoint, so a new endpoint is registered with the **Factory front door** contract (limit: 3 endpoints). The old endpoint is disabled, which also deletes its relay key (the one shown in a screenshot, C4).
+
+**Checks spent so far today:** 6 of 20. From now on: read the endpoint first (free), and only press Check contract once Check health passes on the right contract.
+
