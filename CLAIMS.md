@@ -60,6 +60,11 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G46 | 15 Dec 2026 | The built app calls `ask_person` to hand a ticket over. That is a discovery tool; the app's token cannot use it in the shift. The app also sets the ticket to with_person, so the handoff still happens. | A wasted failing call per handoff; the builder is not told which tools the app's token may use. **Fixed (P53):** the harness tools are no longer listed to the builder or the stand-in. |
 | G47 | 15 Dec 2026 | The examiner asks for all checks in one request. Gemini answers it in seconds, but NVIDIA's thinking models cannot finish within NVIDIA's 300-second limit, so if every Gemini model is out of quota or busy the examiner fails. Splitting the request (option discussed in C12) is not built. | An order fails at the examiner on a day Gemini is unavailable. |
 | G48 | 15 Dec 2026 | Gemini Flash-Lite writes few checks (5 for 15 rules, each covering several). The second try (P55) raises coverage but does not guarantee a check per rule; the gate records rules with no check. | A weaker gate than with a larger examiner model. |
+| G49 | 15 Dec 2026 | A change order is slow. In trial 14 it had not gone live 22 minutes after it arrived (two build attempts of 4 to 7 minutes each, plus the examiner); the Halden shift lasts about 20 minutes. The pipeline also waits for Meaza to approve money checks on a change. Not fixed | trial 14 log; records/reviews/2026-12-15-rubric-check.md (V1, V2) |
+| G50 | 15 Dec 2026 | The practice run counts a sample's missing read data as an app crash, and tells the builder to fix it. Not fixed | trial 14, 1.1.0 attempt 2 FEEDBACK.md (V4) |
+| G51 | 15 Dec 2026 | Examiner checks can use too little data (a one-word customer message, an order with no lines); a correct app then fails them and a build attempt is spent. The agreement filter does not catch this | trial 14 cases (V3) |
+| G52 | 15 Dec 2026 | RELEASES.md, RESULTS.md, ledger/, conversations/ and deliveries/ are not written yet; the data is under runtime/ only | records/reviews/2026-12-15-rubric-check.md (V8) |
+| G53 | 15 Dec 2026 | No full trial has run against Halden Trail itself; all ran on our own Copperleaf client | same file (R1) |
 
 ## Note to a client
 
