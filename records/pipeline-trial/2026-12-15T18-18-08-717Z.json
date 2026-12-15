@@ -1,0 +1,99 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "order": {
+    "state": "failed",
+    "stage": "build",
+    "note": "no build passed the gate in 4 attempts"
+  },
+  "world_record": {
+    "questions": [
+      {
+        "persona_id": "lena",
+        "question": "Hi Lena, to start defining our refund policy, what is the exact maximum book value eligible for an automatic refund without human approval?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Hi Lena, what happens if a refund request is submitted on day 14 versus day 15? Is day 14 included in the eligible window, and what precise rule applies at the exact 14-day boundary?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Hi Lena, if a customer files a refund request exactly at midnight ending day 14, is that accepted? Also, what rules apply to books requested on day 15 onwards?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Hi Lena, if a customer requests multiple refunds for the same order due to postal damage, how should our software handle duplicate or repeated refund claims for a single order?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Hi Lena, how do you measure the success of this refund automation software? What metrics or outcomes matter most to you?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Hi Omar, how should the software handle temporary API failures or timeouts when calling the payments_refund or chat_request_approval tools? Are there specific retry limits or error handling rules we must follow?",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only. Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Hi Omar, what is the specific format or source for the idempotency_key we should use for each refund request to ensure we don't process duplicates?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Hi Omar, what specific value or string format should we use to construct the idempotency_key for each refund request?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, what is the unique identifier available in the ticket data that we should use as the base for the idempotency_key to ensure it is unique per refund request?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar, when using the payments_refund tool, what specific field from the ticket or order data should be used to generate the idempotency_key to ensure it is unique per refund request?",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only. Every refund takes an idempotency_key. The same key twice refunds once."
+      }
+    ],
+    "releases": [],
+    "changes": []
+  },
+  "minutes": 8.052916666666667,
+  "log": [
+    "[0s] order trial-1: discovering / discovery: asking the client's people",
+    "[32s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)",
+    "[32s] order trial-1: testing / examiner: writing the hidden checks",
+    "[42s] order trial-1: testing / approval: waiting for Meaza to approve 4 money checks: read /home/user/week-2_the-verified-delivery-harness/runtime/try-pipeline/2026-12-15T18-18-08-717Z/checks/product-trial-1/mold-v1/MONEY_CHECKS.md, then run: npm run approve -- product-trial-1",
+    "[44s] order trial-1: money checks approved",
+    "[44s] order trial-1: building / build: building 1.0.0",
+    "[44s] build: trying google/gemini-3.5-flash-lite",
+    "[44s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more",
+    "[117s] build: google/gemini-3.5-flash-lite unavailable ({\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please c); next model",
+    "[117s] build: trying google/gemini-3.1-flash-lite",
+    "[146s] attempt 1: built with google/gemini-3.1-flash-lite in 102.413s; problems: none",
+    "[147s] attempt 1: practice run: 8 crash(es), 9 sample miss(es)",
+    "[147s] build: trying google/gemini-3.5-flash-lite",
+    "[147s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more",
+    "[213s] build: google/gemini-3.5-flash-lite unavailable ({\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please c); next model",
+    "[213s] build: trying google/gemini-3.1-flash-lite",
+    "[248s] attempt 2: built with google/gemini-3.1-flash-lite in 101.449s; problems: none",
+    "[248s] attempt 2: practice run: 2 crash(es), 4 sample miss(es)",
+    "[248s] build: trying google/gemini-3.5-flash-lite",
+    "[249s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more",
+    "[315s] build: google/gemini-3.5-flash-lite unavailable ({\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please c); next model",
+    "[315s] build: trying google/gemini-3.1-flash-lite",
+    "[355s] attempt 3: built with google/gemini-3.1-flash-lite in 106.843s; problems: none",
+    "[355s] attempt 3: practice run: 2 crash(es), 5 sample miss(es)",
+    "[355s] build: trying google/gemini-3.5-flash-lite",
+    "[356s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more",
+    "[422s] build: google/gemini-3.5-flash-lite unavailable ({\"error\":{\"message\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n    \\\"message\\\": \\\"You exceeded your current quota, please c); next model",
+    "[422s] build: trying google/gemini-3.1-flash-lite",
+    "[482s] attempt 4: built with google/gemini-3.1-flash-lite in 126.633s; problems: none",
+    "[482s] attempt 4: practice run: 4 crash(es), 5 sample miss(es)",
+    "[482s] order trial-1: failed / build: no build passed the gate in 4 attempts",
+    "[483s] order: {\"state\":\"failed\",\"stage\":\"build\",\"note\":\"no build passed the gate in 4 attempts\"}"
+  ]
+}

@@ -1,0 +1,34 @@
+(node:7396) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[0s] order trial-1: discovering / discovery: asking the client's people
+[32s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)
+[32s] order trial-1: testing / examiner: writing the hidden checks
+[42s] order trial-1: testing / approval: waiting for Meaza to approve 4 money checks: read /home/user/week-2_the-verified-delivery-harness/runtime/try-pipeline/2026-12-15T18-18-08-717Z/checks/product-trial-1/mold-v1/MONEY_CHECKS.md, then run: npm run approve -- product-trial-1
+[44s] order trial-1: money checks approved
+[44s] order trial-1: building / build: building 1.0.0
+[44s] build: trying google/gemini-3.5-flash-lite
+[44s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more
+[117s] build: google/gemini-3.5-flash-lite unavailable ({"error":{"message":"{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please c); next model
+[117s] build: trying google/gemini-3.1-flash-lite
+[146s] attempt 1: built with google/gemini-3.1-flash-lite in 102.413s; problems: none
+[147s] attempt 1: practice run: 8 crash(es), 9 sample miss(es)
+[147s] build: trying google/gemini-3.5-flash-lite
+[147s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more
+[213s] build: google/gemini-3.5-flash-lite unavailable ({"error":{"message":"{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please c); next model
+[213s] build: trying google/gemini-3.1-flash-lite
+[248s] attempt 2: built with google/gemini-3.1-flash-lite in 101.449s; problems: none
+[248s] attempt 2: practice run: 2 crash(es), 4 sample miss(es)
+[248s] build: trying google/gemini-3.5-flash-lite
+[249s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more
+[315s] build: google/gemini-3.5-flash-lite unavailable ({"error":{"message":"{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please c); next model
+[315s] build: trying google/gemini-3.1-flash-lite
+[355s] attempt 3: built with google/gemini-3.1-flash-lite in 106.843s; problems: none
+[355s] attempt 3: practice run: 2 crash(es), 5 sample miss(es)
+[355s] build: trying google/gemini-3.5-flash-lite
+[356s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more
+[422s] build: google/gemini-3.5-flash-lite unavailable ({"error":{"message":"{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please c); next model
+[422s] build: trying google/gemini-3.1-flash-lite
+[482s] attempt 4: built with google/gemini-3.1-flash-lite in 126.633s; problems: none
+[482s] attempt 4: practice run: 4 crash(es), 5 sample miss(es)
+[482s] order trial-1: failed / build: no build passed the gate in 4 attempts
+[483s] order: {"state":"failed","stage":"build","note":"no build passed the gate in 4 attempts"}

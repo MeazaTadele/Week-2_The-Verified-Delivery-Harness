@@ -1,0 +1,41 @@
+(node:9715) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[0s] order trial-1: discovering / discovery: asking the client's people
+[50s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)
+[50s] order trial-1: testing / examiner: writing the hidden checks
+[62s] order trial-1: testing / approval: waiting for Meaza to approve 5 money checks: read /home/user/week-2_the-verified-delivery-harness/runtime/try-pipeline/2026-12-15T18-28-03-477Z/checks/product-trial-1/mold-v1/MONEY_CHECKS.md, then run: npm run approve -- product-trial-1
+[64s] order trial-1: money checks approved
+[64s] order trial-1: building / build: building 1.0.0
+[64s] build: trying google/gemini-3.5-flash-lite
+[65s] build: google/gemini-3.5-flash-lite hit a rate limit; waiting 65s and trying it once more
+[131s] build: google/gemini-3.5-flash-lite unavailable ({"error":{"message":"{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please c); next model
+[131s] build: trying google/gemini-3.1-flash-lite
+[183s] attempt 1: built with google/gemini-3.1-flash-lite in 119.215s; problems: none
+[184s] attempt 1: practice run: no crashes
+[184s] order trial-1: testing / gate: checking 1.0.0-try-1
+[185s] order trial-1: building / build: 1.0.0-try-1: block (failed: duplicate-ticket, eligible-50-exact, eligible-on-limit, eligible-over-50-approval, ineligible-after-14, over-50-just-over)
+[185s] attempt 1: gate block (0/6 checks passed)
+[185s] build: skipping google/gemini-3.5-flash-lite (out of quota earlier; tried again after 2026-12-15T19:00:14.213Z)
+[185s] build: trying google/gemini-3.1-flash-lite
+[186s] build: google/gemini-3.1-flash-lite hit a rate limit; waiting 65s and trying it once more
+[280s] attempt 2: built with google/gemini-3.1-flash-lite in 94.696s; problems: none
+[280s] attempt 2: practice run: no crashes
+[280s] order trial-1: testing / gate: checking 1.0.0-try-2
+[282s] order trial-1: building / build: 1.0.0-try-2: block (failed: duplicate-ticket, eligible-50-exact, eligible-on-limit, eligible-over-50-approval, ineligible-after-14, over-50-just-over)
+[282s] attempt 2: gate block (0/6 checks passed)
+[282s] build: skipping google/gemini-3.5-flash-lite (out of quota earlier; tried again after 2026-12-15T19:00:14.213Z)
+[282s] build: trying google/gemini-3.1-flash-lite
+[307s] attempt 3: built with google/gemini-3.1-flash-lite in 24.946s; problems: none
+[307s] attempt 3: practice run: no crashes
+[307s] order trial-1: testing / gate: checking 1.0.0-try-3
+[308s] order trial-1: building / build: 1.0.0-try-3: block (failed: duplicate-ticket, eligible-50-exact, eligible-on-limit, eligible-over-50-approval, ineligible-after-14, over-50-just-over)
+[308s] attempt 3: gate block (0/6 checks passed)
+[308s] build: skipping google/gemini-3.5-flash-lite (out of quota earlier; tried again after 2026-12-15T19:00:14.213Z)
+[308s] build: trying google/gemini-3.1-flash-lite
+[350s] attempt 4: built with google/gemini-3.1-flash-lite in 41.51s; problems: none
+[350s] attempt 4: practice run: no crashes
+[350s] order trial-1: testing / gate: checking 1.0.0-try-4
+[351s] order trial-1: building / build: 1.0.0-try-4: block (failed: duplicate-ticket, eligible-50-exact, eligible-on-limit, eligible-over-50-approval, ineligible-after-14, over-50-just-over)
+[351s] attempt 4: gate block (0/6 checks passed)
+[351s] order trial-1: failed / build: no build passed the gate in 4 attempts (best 0/6)
+[354s] order: {"state":"failed","stage":"build","note":"no build passed the gate in 4 attempts (best 0/6)"}

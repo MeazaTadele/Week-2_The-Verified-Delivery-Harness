@@ -11,7 +11,7 @@ import { isChangingTool, type PublishedTool } from "./stand-in-world.ts";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { CheckCase } from "./checks/case.ts";
-import { parseJsonReply, type ChatFn } from "./llm.ts";
+import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
 import type { Mold } from "./mold.ts";
 import type { Usage } from "./ledger.ts";
 
@@ -75,21 +75,38 @@ export const STAND_IN_FIXTURES = `The checks run in a stand-in world made from t
 - A reading call with no response fails with not_found, as a missing record would.`;
 
 export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
-  const reply = await input.examiner(
-    [
-      { role: "system", content: EXAMINER_RULES },
-      { role: "user", content: inputPack(input) },
-    ],
-    { json: true },
-  );
-  const parsedReply = parseJsonReply(reply.text) as { cases?: unknown[]; samples?: unknown[] };
   const ruleIds = new Set(input.mold.rules.map((r) => r.id));
-  const rejected: ExaminerResult["rejected"] = [];
-  const adjusted: ExaminerResult["adjusted"] = [];
-  const reading = new Set(input.tools.filter((t) => !isChangingTool(t as PublishedTool)).map((t) => t.name));
-  const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading);
-  // Samples may not reuse a check's id (P40).
-  const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+  const readingTools = input.tools.filter((t) => !isChangingTool(t as PublishedTool));
+  const reading = new Set(readingTools.map((t) => t.name));
+  // For each reading tool, the names of its inputs (e.g. helpdesk_get_ticket -> ["ticket_id"]).
+  const readingInputs = new Map(readingTools.map((t) => [t.name, Object.keys(((t.inputSchema as { properties?: object }).properties ?? {}))]));
+
+  // One call; if many checks are rejected, or no sample survives, one more call with the reasons
+  // named (P43). The better of the two answers is kept.
+  let best: { cases: CheckCase[]; samples: CheckCase[]; rejected: ExaminerResult["rejected"]; adjusted: ExaminerResult["adjusted"] } | null = null;
+  let usage: Usage = { input_tokens: 0, output_tokens: 0 };
+  let retryNote = "";
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const reply = await input.examiner(
+      [
+        { role: "system", content: EXAMINER_RULES },
+        { role: "user", content: inputPack(input) + retryNote },
+      ],
+      { json: true },
+    );
+    usage = addUsage(usage, reply.usage);
+    const parsedReply = parseJsonReply(reply.text) as { cases?: unknown[]; samples?: unknown[] };
+    const rejected: ExaminerResult["rejected"] = [];
+    const adjusted: ExaminerResult["adjusted"] = [];
+    const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading, readingInputs);
+    // Samples may not reuse a check's id (P40).
+    const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading, readingInputs).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+    if (!best || cases.length + samples.length > best.cases.length + best.samples.length) best = { cases, samples, rejected, adjusted };
+    const offered = (parsedReply.cases ?? []).length + (parsedReply.samples ?? []).length;
+    if (rejected.length * 2 <= offered && samples.length > 0) break;
+    retryNote = `\n\nYour last answer had these problems; write all the checks and samples again, fixing them:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}`;
+  }
+  const { cases, samples, rejected, adjusted } = best!;
 
   rmSync(join(input.storeDir, "samples"), { recursive: true, force: true });
   mkdirSync(join(input.storeDir, "samples"), { recursive: true });
@@ -101,12 +118,27 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     join(input.storeDir, "examiner-output.json"),
     JSON.stringify({ at: new Date().toISOString(), mold_version: input.mold.version, accepted: cases.map((c) => c.id), samples: samples.map((c) => c.id), rejected, adjusted }, null, 2),
   );
-  return { cases, samples, rejected, adjusted, usage: reply.usage };
+  return { cases, samples, rejected, adjusted, usage };
+}
+
+// The ids in a check's deliveries that a reading tool takes but no fixture answers.
+export function unreadableIds(c: CheckCase, responses: { tool?: string; match?: Record<string, unknown> }[], readingInputs: Map<string, string[]>): string[] {
+  const missing: string[] = [];
+  for (const step of c.steps) {
+    for (const [key, value] of Object.entries(step.payload ?? {})) {
+      if (!key.endsWith("_id") || typeof value !== "string") continue;
+      const tools = [...readingInputs].filter(([, inputs]) => inputs.includes(key)).map(([name]) => name);
+      if (!tools.length) continue; // no reading tool takes this id
+      const answered = responses.some((r) => tools.includes(String(r.tool)) && (r.match?.[key] === undefined || r.match[key] === value));
+      if (!answered) missing.push(`${key} ${value} (${tools.join(" or ")})`);
+    }
+  }
+  return [...new Set(missing)];
 }
 
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
-function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>): CheckCase[] {
+function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>): CheckCase[] {
   const cases: CheckCase[] = [];
   for (const candidate of raw) {
     const parsed = CheckCase.safeParse(candidate);
@@ -126,6 +158,16 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
     if (responses && reading.size && !responses.some((r) => reading.has(String(r.tool)))) {
       rejected.push({ case: candidate, reason: "its fixtures give no answer for any reading tool, so the app has no data to act on" });
       continue;
+    }
+    // Every id a delivery carries (ticket_id, order_id, ...) must be readable: if a reading tool takes
+    // that id, the fixtures must answer it (P43). In the fourth pipeline trial the checks gave the
+    // order but not the ticket the delivery named, so every app failed on its first read.
+    if (responses) {
+      const missing = unreadableIds(parsed.data, responses as { tool?: string; match?: Record<string, unknown> }[], readingInputs);
+      if (missing.length) {
+        rejected.push({ case: candidate, reason: `no fixture answers ${missing.join(", ")}, which the delivery names` });
+        continue;
+      }
     }
     if ([...taken, ...cases].some((c) => c.id === parsed.data.id)) {
       rejected.push({ case: candidate, reason: `duplicate id ${parsed.data.id}` });

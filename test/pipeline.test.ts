@@ -87,7 +87,7 @@ const config: PipelineConfig = {
   models: {
     questioner: scripted([{ persona_id: "lena", question: "When do damaged books get a refund?" }, { done: true, why: "enough" }]),
     moldWriter: scripted([mold1, { mold: mold2, summary: "replies are signed" }]),
-    examiner: scripted([{ cases, samples: [{ ...cases[1], id: "changed-mind-2" }] }, { cases }]),
+    examiner: scripted([{ cases, samples: [{ ...cases[1], id: "changed-mind-2" }] }, { cases, samples: [{ ...cases[1], id: "changed-mind-3" }] }]),
   },
   modelNames: { discovery: "scripted", examiner: "scripted" },
   judgeUrl: "http://127.0.0.1:9", home: null, maxQuestions: 5, maxAttempts: 1, approvalWaitMs: 20_000,
@@ -156,7 +156,7 @@ test("a change order builds 1.1.0, switches traffic to it and reports it live", 
 });
 
 test("an order whose build never passes ends failed, with the reason", async () => {
-  const failing: PipelineConfig = { ...config, buildLoop: async () => ({ attempts: [], best: null, released: false }), models: { ...config.models, moldWriter: scripted([{ mold: mold2, summary: "x" }]), examiner: scripted([{ cases }]) } };
+  const failing: PipelineConfig = { ...config, buildLoop: async () => ({ attempts: [], best: null, released: false }), models: { ...config.models, moldWriter: scripted([{ mold: mold2, summary: "x" }]), examiner: scripted([{ cases, samples: [{ ...cases[1], id: "changed-mind-4" }] }]) } };
   const o = newOrder("change", "chg-2", "Another change.");
   await runOrder(o, failing);
   assert.equal(o.state, "failed");

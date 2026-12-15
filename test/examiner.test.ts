@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { splitVisible, isMoneyCheck } from "../src/examiner.ts";
+import { splitVisible, isMoneyCheck, unreadableIds } from "../src/examiner.ts";
 
 test("the visible practice samples leave every rule a hidden check, and never include money checks", () => {
   const mk = (id: string, rules: string[], money: boolean) => ({ id, title: id, rules, money, fixtures: {}, steps: [{ kind: "k", payload: {}, virtual_now: "t" }], expect: [{ tool: "t", match: {}, times: 1 }] });
@@ -19,4 +19,16 @@ test("a check that expects a refund or an approval is money, whatever the examin
   assert.equal(isMoneyCheck({ ...base, expect: [{ tool: "payments_refund", match: {}, times: 0 }] } as never), true);
   assert.equal(isMoneyCheck({ ...base, expect: [{ tool: "helpdesk_reply", match: { amount: 5 }, times: 1 }] } as never), true);
   assert.equal(isMoneyCheck({ ...base, expect: [{ tool: "helpdesk_reply", match: { body: { contains: "R9" } }, times: 1 }] } as never), false);
+});
+
+test("a delivery's ids must be answerable by the world's reading tools (P43)", () => {
+  const c = { id: "x", title: "t", rules: ["R1"], money: true, fixtures: {}, expect: [],
+    steps: [{ kind: "ticket.created", payload: { ticket_id: "T1", order_id: "O1" }, virtual_now: "2026-01-01T00:00:00Z" }] } as never;
+  const inputs = new Map([["helpdesk_get_ticket", ["ticket_id"]], ["payments_get_order", ["order_id"]]]);
+  // Only the order is answered: the ticket the delivery names is not.
+  assert.deepEqual(unreadableIds(c, [{ tool: "payments_get_order", match: { order_id: "O1" } }], inputs), ["ticket_id T1 (helpdesk_get_ticket)"]);
+  // A response with an empty match answers every call of its tool.
+  assert.deepEqual(unreadableIds(c, [{ tool: "payments_get_order", match: {} }, { tool: "helpdesk_get_ticket", match: { ticket_id: "T1" } }], inputs), []);
+  // A response for another ticket does not count.
+  assert.equal(unreadableIds(c, [{ tool: "payments_get_order" }, { tool: "helpdesk_get_ticket", match: { ticket_id: "T9" } }], inputs).length, 1);
 });
