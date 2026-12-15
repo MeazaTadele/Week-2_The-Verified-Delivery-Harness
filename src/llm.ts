@@ -63,9 +63,21 @@ export function addUsage(a: Usage, b: Usage): Usage {
 // Models sometimes wrap JSON in ``` fences or add a sentence; take the outermost {...}.
 export function parseJsonReply(text: string): unknown {
   const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start === -1 || end <= start) throw new Error("the model's reply holds no JSON object");
-  return JSON.parse(text.slice(start, end + 1));
+  if (start === -1) throw new Error("the model's reply holds no JSON object");
+  // The first complete object: count braces outside strings, so text a model adds after its JSON
+  // (seen in the eighth pipeline trial) does not break the reading (P47).
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return JSON.parse(text.slice(start, i + 1));
+  }
+  throw new Error("the model's reply holds no complete JSON object (it may have been cut off)");
 }
 
 // Gemini through Google's own endpoint (generateContent). The key comes from GEMINI_API_KEY and is

@@ -31,7 +31,7 @@ const qwen = (maxTokens: number, timeoutMs: number) =>
 
 function discoveryChain() {
   return chain([
-    qwen(8192, 90_000), // first since 15 Dec evening (D21, P45)
+    qwen(24_000, 240_000), // first since 15 Dec evening (D21, P45); 24,000 tokens: its thinking used 5,097 of 8,192 and cut the mold off (P46)
     { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 8192, 60_000) },
     { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 8192, 60_000) },
     { name: "gemini-3.5-flash", chat: geminiNative("gemini-3.5-flash", 8192, 120_000) },

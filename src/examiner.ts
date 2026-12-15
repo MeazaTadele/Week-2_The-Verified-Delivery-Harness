@@ -98,7 +98,13 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
       { json: true },
     );
     usage = addUsage(usage, reply.usage);
-    const parsedReply = parseJsonReply(reply.text) as { cases?: unknown[]; samples?: unknown[] };
+    let parsedReply: { cases?: unknown[]; samples?: unknown[] };
+    try {
+      parsedReply = parseJsonReply(reply.text) as typeof parsedReply;
+    } catch (error) {
+      retryNote = `\n\nYour last reply could not be read (${(error as Error).message}). Reply with the JSON object only.`;
+      continue;
+    }
     const rejected: ExaminerResult["rejected"] = [];
     const adjusted: ExaminerResult["adjusted"] = [];
     const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading, readingInputs, moldText);
@@ -109,7 +115,8 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     if (rejected.length * 2 <= offered && samples.length > 0) break;
     retryNote = `\n\nYour last answer had these problems; write all the checks and samples again, fixing them:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}`;
   }
-  const { cases, samples, rejected, adjusted } = best!;
+  if (!best) throw new Error("the examiner's replies could not be read twice");
+  const { cases, samples, rejected, adjusted } = best;
 
   rmSync(join(input.storeDir, "samples"), { recursive: true, force: true });
   mkdirSync(join(input.storeDir, "samples"), { recursive: true });
