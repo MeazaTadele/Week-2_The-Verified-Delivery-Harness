@@ -82,6 +82,10 @@ test("field names: a call item's tool and arguments are found under several like
   assert.equal(toolOf({ request: { method: "tools/call", params: { name: "order_status" } } }), "order_status");
   assert.deepEqual(argsOf({ call: { arguments: { a: 1 } } }), { a: 1 });
   assert.deepEqual(argsOf({ request: { params: { arguments: { b: 2 } } } }), { b: 2 });
+  // The real relay item (seen 15 Dec): message_id, run_id, kind, sent_at, deadline, deadline_ms, delivery, tool.
+  assert.equal(toolOf({ tool: "deliver", delivery: { request_id: "r" } }), "deliver");
+  assert.deepEqual(argsOf({ tool: "deliver", delivery: { request_id: "r" } }), { request_id: "r" });
+  assert.deepEqual(argsOf({ tool: "deliver", delivery: { arguments: { request_id: "r" } } }), { request_id: "r" });
 });
 
 test("the relay key is sent as a bearer token, and the relay's tool list is saved", () => {

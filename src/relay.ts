@@ -32,22 +32,29 @@ type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | undefined => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : undefined);
 
 // The tool name and arguments of a "call" item, under whichever field name the relay uses.
+// Seen on the first real connection (15 Dec 2026): an item has message_id, run_id, kind, sent_at,
+// deadline, deadline_ms, delivery and tool. For a health item `delivery` was empty, so for a call
+// the arguments are most likely in `delivery` (gap G23 until a real call confirms it).
 export function toolOf(item: Item): string | undefined {
-  const call = obj(item.call) ?? obj(item.request) ?? obj(item.payload);
+  const call = obj(item.call) ?? obj(item.request) ?? obj(item.payload) ?? obj(item.delivery);
   const params = obj(call?.params);
   const name = item.tool ?? item.name ?? call?.tool ?? call?.name ?? params?.name;
   return typeof name === "string" ? name : undefined;
 }
 export function argsOf(item: Item): Obj {
-  const call = obj(item.call) ?? obj(item.request) ?? obj(item.payload);
+  const call = obj(item.call) ?? obj(item.request) ?? obj(item.payload) ?? obj(item.delivery);
   const params = obj(call?.params);
-  return obj(item.arguments) ?? obj(item.args) ?? obj(item.input) ?? obj(call?.arguments) ?? obj(call?.args) ?? obj(call?.input) ?? obj(params?.arguments) ?? {};
+  const nested = obj(item.arguments) ?? obj(item.args) ?? obj(item.input) ?? obj(call?.arguments) ?? obj(call?.args) ?? obj(call?.input) ?? obj(params?.arguments);
+  // If `delivery` is not a wrapper, it is the arguments themselves.
+  return nested ?? obj(item.delivery) ?? {};
 }
 // A webhook item's id (for spotting repeats) and its body (the {type, timestamp, data} envelope).
 export function webhookOf(item: Item): { id: string | undefined; body: Obj } {
   const headers = obj(item.headers);
-  const body = obj(item.body) ?? obj(item.envelope) ?? obj(item.payload) ?? obj(item.webhook) ?? {};
-  const id = item.webhook_id ?? headers?.["webhook-id"] ?? body.webhook_id ?? body.id;
+  const delivery = obj(item.delivery);
+  const dHeaders = obj(delivery?.headers);
+  const body = obj(item.body) ?? obj(item.envelope) ?? obj(item.payload) ?? obj(item.webhook) ?? obj(delivery?.body) ?? delivery ?? {};
+  const id = item.webhook_id ?? headers?.["webhook-id"] ?? delivery?.webhook_id ?? dHeaders?.["webhook-id"] ?? body.webhook_id ?? body.id;
   return { id: typeof id === "string" ? id : undefined, body };
 }
 
@@ -142,6 +149,10 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
         }
         const sent = await call("endpoint_reply", { message_id: messageId, ...reply });
         appendFileSync(join(options.dataDir, "relay-items.jsonl"), JSON.stringify({ at: new Date().toISOString(), reply_to: messageId, reply, sent }) + "\n");
+        // One line per item in the terminal. Field names only, never values (they may hold tokens).
+        const fields = obj(item.delivery) ? Object.keys(obj(item.delivery)!).join(",") : String(item.delivery);
+        const outcome = "error" in reply ? `error ${reply.error.code}` : "ok";
+        console.log(`item ${item.kind}${item.tool ? ` ${String(item.tool)}` : ""} -> ${outcome}, reply ${String(sent.status)} (delivery fields: ${fields})`);
       } catch (error) {
         if (!running) return;
         console.error(`relay: ${(error as Error).message}`);
