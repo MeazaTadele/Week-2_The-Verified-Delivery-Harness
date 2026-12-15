@@ -118,6 +118,16 @@ Every decision in this project is Meaza's. Each entry says what was chosen, the 
 
 **Where it stops holding:** Friday's client may give few worked examples, so the quiz catches less and Meaza's reading matters more. Meaza must be available to approve money checks before a release.
 
+## D14. Two more ways to check the checks: agreement and mutation (15 Dec 2026)
+
+**Chosen:** add both to D13. (1) **Agreement:** a check is trusted only if independent answers from the examiner agree with it. (2) **Mutation as a filter:** planted bugs are used not only to measure the checks but to find checks that protect nothing.
+
+**Meaza's words:** "lets definitly do agreement and mutation, even the brief states mutation".
+
+**Why (research, 15 Dec 2026):** both are how others handle checks written by a model. Agreement comes from CodeT (Chen et al. 2022, arXiv 2207.10397) and ConVerTest (2026, arXiv 2602.10522), which uses agreement as a gate for generated tests. Mutation as a filter comes from Meta's ACH (Foster et al. 2025, arXiv 2501.12862), which keeps generated tests that catch planted bugs; the brief also asks for a record of which planted bugs the checks caught. The examiner trial showed the same model giving different, wrong checks from one run to the next, which agreement is meant to catch.
+
+**How each works:** proposals P19 and P20 below, to confirm.
+
 ## Inputs from the tutors (14–15 Dec 2026)
 
 The Lead Tutor's answers in Slack are saved in `docs/brief/clarifications.md`. Facts in them that bound our choices:
@@ -157,6 +167,15 @@ Meaza asked for the parts already decided to be built while she was away, with e
 ## Proposed while building D13 (15 Dec 2026): not yet confirmed by Meaza
 
 - **P18. How "testing a check on a worked example" works** (`src/check-review.ts`). There is no correct app to run the checks against, so the examiner is quizzed instead: it gets each worked example's situation without the answer and says what the app must do; the harness compares that with the known answer (amounts to the cent). Where it gets an example wrong, its other checks on that example's rules are dropped, with the reason recorded. The worked examples are added as checks. A money check's approval is tied to a fingerprint of its exact text, so a changed check needs approving again; the gate lists the checks still waiting. Alternative: compare each examiner check directly with the example covering the same situation (harder: two checks rarely describe exactly the same situation).
+
+## Proposed for D14 (15 Dec 2026): not yet confirmed by Meaza
+
+- **P19. Agreement, in practice.** For every examiner check, the examiner is asked twice more, independently, what the app must do in that check's situation (the situation only, never the check's answer), in one call per round, so 2 extra Groq calls per mold. A check is kept when at least 2 of the 3 answers (its own and the two new ones) agree on every action it names, amounts to the cent. A check that fails this is dropped with the reason recorded. Alternative: 3 fully separate examiner runs, keeping checks that appear in several runs (harder: separate runs rarely write the same situation twice).
+- **P20. Mutation as a filter, in practice.** After the gate passes a version, the harness plants bugs in a copy of it and records which checks caught which bug. A check that caught none is **flagged** on Meaza's review sheet, not dropped, because a rule the planted bugs never touched can still need its check. Alternative: drop such checks.
+
+## Later, if time allows (Meaza, 15 Dec 2026)
+
+- **Full CodeT / ConVerTest agreement:** generate several app versions as well as several check sets, run every check on every version, and trust the checks and versions that agree with each other the most. Stronger than P19, but it means building the app several times, which the free tiers may not allow.
 
 ## Open decisions
 
