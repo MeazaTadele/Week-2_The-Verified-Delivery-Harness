@@ -1,0 +1,374 @@
+// The pipeline: what the harness does with an order, from the order to the live app.
+//
+// New product (kind "new_product"):
+//   1. discovery    ask the client's people, write the mold            (state "discovering")
+//   2. home         make the product's repository and an issue           (GitHub bot, D18)
+//   3. examiner     write the hidden checks from the mold                (state "testing")
+//   4. approval     wait until Meaza has approved every money check      (D13)
+//   5. build loop   Pi builds, practice run, gate; repeat until it passes (state "building")
+//   6. commit       push the released code as the bot, naming issue and run
+//   7. deploy       start the version against the live world, switch traffic to it (state "deploying")
+//   8. release      mark_build_complete with version, repository and commit (state "live")
+//
+// Change order (kind "change"): the same steps, starting from the live product: the mold is
+// updated from the change text, the checks are written again, the build starts from the live
+// code, and the new version replaces the old one while it keeps serving (blue-green), then
+// report_change_live.
+//
+// Every stage writes a ledger line. Where the checks live: <dataDir>/checks/<product>/, which the
+// builder never sees (Pi's fence lets it read and write only the product folder).
+
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { connectWorld, type WorldClient } from "./world-client.ts";
+import { discover } from "./discovery.ts";
+import { examine, splitVisible, STAND_IN_FIXTURES } from "./examiner.ts";
+import { moneyReviewSheet, pendingApprovals } from "./check-review.ts";
+import { buildLoop, type GateOutcome, type RunningApp } from "./build-loop.ts";
+import { prepareProductDir, toolsMarkdown, deliveriesMarkdown } from "./builder.ts";
+import { runGate } from "./gate.ts";
+import { practiceFromSamples } from "./practice-run.ts";
+import { practiceWorldAdapter } from "./checks/runner.ts";
+import { startStandInWorld, type PublishedTool } from "./stand-in-world.ts";
+import { Mold, moldMarkdown, moldProblems, type QA } from "./mold.ts";
+import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
+import { NO_USAGE, type Ledger, type Usage } from "./ledger.ts";
+import type { Guard } from "./guard.ts";
+import type { Deployer } from "./deploy.ts";
+import type { Store, Order, OrderState } from "./store.ts";
+import type { ProductHome, Bot } from "./product-home.ts";
+import type { CheckCase } from "./checks/case.ts";
+
+type Named = ChatFn & { lastModel?: () => string };
+
+export type PipelineConfig = {
+  dataDir: string; // runtime folder: products, checks, releases, gate records
+  store: Store;
+  deployer: Deployer;
+  ledger: Ledger;
+  guard: Guard;
+  models: { questioner: Named; moldWriter: Named; examiner: Named };
+  modelNames: { discovery: string; examiner: string }; // for the ledger
+  judgeUrl: string;
+  home: ProductHome | null; // null: no GitHub token, so no repository (the release record says so)
+  maxQuestions: number;
+  maxAttempts: number; // build attempts per order
+  approvalWaitMs: number; // how long to wait for Meaza's approval of money checks
+  log: (message: string) => void;
+  // For tests: replace the world connection or the build loop.
+  connect?: (url: string, token: string) => Promise<WorldClient>;
+  buildLoop?: typeof buildLoop;
+};
+
+// What the harness keeps about a product between its order and its change orders.
+type ProductState = {
+  product_id: string;
+  run_id: string;
+  client_name: string;
+  mold: Mold;
+  conversation: QA[]; // discovery's questions and answers, which the mold's sources cite
+  tools: PublishedTool[];
+  repo: { full_name: string; html_url: string } | null;
+  live_version: string;
+  minor: number; // 0 for 1.0.0, 1 for 1.1.0, ...
+};
+
+const productFile = (config: PipelineConfig, productId: string) => join(config.dataDir, "products", productId, "state.json");
+const productDir = (config: PipelineConfig, productId: string) => join(config.dataDir, "products", productId, "code");
+const checksDir = (config: PipelineConfig, productId: string) => join(config.dataDir, "checks", productId);
+
+function loadProduct(config: PipelineConfig, productId: string): ProductState | null {
+  const file = productFile(config, productId);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as ProductState) : null;
+}
+
+function saveProduct(config: PipelineConfig, state: ProductState): void {
+  mkdirSync(join(config.dataDir, "products", state.product_id), { recursive: true });
+  writeFileSync(productFile(config, state.product_id), JSON.stringify(state, null, 2) + "\n");
+}
+
+function setState(config: PipelineConfig, order: Order, state: OrderState, stage: string, note: string): void {
+  order.state = state;
+  order.stage = stage;
+  order.note = note.slice(0, 500);
+  config.store.saveOrder(order);
+  config.log(`order ${order.order_id}: ${state} / ${stage}: ${note}`);
+}
+
+// Runs an order to the end. Never throws: a failure becomes the order's "failed" state.
+export async function runOrder(order: Order, config: PipelineConfig): Promise<void> {
+  const connect = config.connect ?? connectWorld;
+  let world: WorldClient | null = null;
+  try {
+    config.guard.mayContinue(order.run_id);
+    world = await connect(String(order.world.mcp_url), String(order.world.factory_token));
+    if (order.kind === "change") await changeProduct(order, world, config);
+    else await newProduct(order, world, config);
+  } catch (error) {
+    setState(config, order, "failed", order.stage || "start", (error as Error).message);
+  } finally {
+    await world?.close().catch(() => {});
+  }
+}
+
+async function newProduct(order: Order, world: WorldClient, config: PipelineConfig): Promise<void> {
+  const pid = order.product_id;
+  const tools = (await world.tools()) as PublishedTool[];
+  mkdirSync(join(config.dataDir, "products", pid), { recursive: true });
+  writeFileSync(join(config.dataDir, "products", pid, "world-tools.json"), JSON.stringify(tools, null, 2) + "\n");
+  const info = (stage: string, harness: string, model: string) => ({ product_id: pid, order_id: order.order_id, run_id: order.run_id, stage, harness, model });
+
+  // 1. Discovery.
+  setState(config, order, "discovering", "discovery", "asking the client's people");
+  const found = await config.ledger.stage(info("discovery", "none", config.modelNames.discovery), async () => {
+    const r = await discover({
+      order: { order_id: order.order_id, run_id: order.run_id, product_id: pid, client_name: order.client_name, request_text: order.request_text },
+      world, questioner: config.models.questioner, moldWriter: config.models.moldWriter, guard: config.guard,
+      conversationsDir: join(config.dataDir, "conversations"), maxQuestions: config.maxQuestions,
+    });
+    return { value: r, usage: r.usage, outcome: "passed" as const, note: `${r.conversation.length} questions, ${r.mold.rules.length} rules` };
+  });
+  const mold = found.mold;
+
+  // 2. The product's home on GitHub.
+  const repo = await openHome(config, order, `Build ${order.client_name} app 1.0.0`, `Order ${order.order_id}, run ${order.run_id}.\n\n${order.request_text}`);
+
+  const state: ProductState = { product_id: pid, run_id: order.run_id, client_name: order.client_name, mold, conversation: found.conversation, tools, repo: repo?.repo ?? null, live_version: "", minor: 0 };
+  saveProduct(config, state);
+  await buildAndRelease(order, world, config, state, { version: "1.0.0", issue: repo?.issue ?? null, bot: repo?.bot ?? null, fresh: true });
+}
+
+async function changeProduct(order: Order, world: WorldClient, config: PipelineConfig): Promise<void> {
+  const state = loadProduct(config, order.product_id);
+  if (!state || !state.live_version) throw new Error(`no live product ${order.product_id} to change`);
+  const info = { product_id: state.product_id, order_id: order.order_id, run_id: order.run_id, stage: "change-mold", harness: "none", model: config.modelNames.discovery };
+
+  // 1. The mold, updated from the change order's text.
+  setState(config, order, "discovering", "change-mold", "updating the mold from the change order");
+  const mold = await config.ledger.stage(info, async () => {
+    const r = await updateMold(state.mold, state.conversation, order, config.models.moldWriter);
+    return { value: r.mold, usage: r.usage, outcome: "passed" as const, note: `mold version ${r.mold.version}` };
+  });
+  state.mold = mold;
+  state.minor += 1;
+  const version = `1.${state.minor}.0`;
+  const repo = state.repo ? await openHome(config, order, `Change ${state.client_name} app to ${version}`, `Change order ${order.order_id}, run ${order.run_id}.\n\n${order.request_text}`) : null;
+  saveProduct(config, state);
+  await buildAndRelease(order, world, config, state, { version, issue: repo?.issue ?? null, bot: repo?.bot ?? null, fresh: false });
+}
+
+// Steps 3 to 8, shared by a new product and a change.
+async function buildAndRelease(
+  order: Order, world: WorldClient, config: PipelineConfig, state: ProductState,
+  options: { version: string; issue: number | null; bot: Bot | null; fresh: boolean },
+): Promise<void> {
+  const pid = state.product_id;
+  const { mold, tools } = state;
+  const info = (stage: string, harness: string, model: string) => ({ product_id: pid, order_id: order.order_id, run_id: order.run_id, stage, harness, model });
+  const checks = join(checksDir(config, pid), `mold-v${mold.version}`);
+  const approvalsFile = join(checksDir(config, pid), "approvals.json");
+
+  // 3. The examiner writes the checks. They stay in the checks store, outside the product folder.
+  setState(config, order, "testing", "examiner", "writing the hidden checks");
+  const exam = await config.ledger.stage(info("examiner", "none", config.modelNames.examiner), async () => {
+    const r = await examine({ mold, tools, fixturesFormat: STAND_IN_FIXTURES, examiner: config.models.examiner, storeDir: checks });
+    return { value: r, usage: r.usage, outcome: (r.cases.length ? "passed" : "failed") as "passed" | "failed", note: `${r.cases.length} checks kept, ${r.rejected.length} rejected` };
+  });
+  if (!exam.cases.length) throw new Error("the examiner wrote no usable checks");
+  const { visible, hidden } = splitVisible(exam.cases);
+  writeFileSync(join(checks, "split.json"), JSON.stringify({ visible: visible.map((c) => c.id), hidden: hidden.map((c) => c.id) }, null, 2) + "\n");
+
+  // 4. Meaza approves the money checks (D13). An approval holds for a check as long as its text
+  //    is unchanged, so after a change order only new or changed money checks wait.
+  await waitForApprovals(order, config, hidden, approvalsFile, checks);
+
+  // 5. Two stand-in worlds made from the world's own tool list (D20):
+  //    - one the builder may read (world_read), seeded only with the visible samples;
+  //    - one the app is tested against (practice run and gate). The builder never reaches it.
+  const readWorld = await startStandInWorld({ tools });
+  const testWorld = await startStandInWorld({ tools });
+  try {
+    const readAdmin = practiceWorldAdapter(readWorld.url);
+    await readAdmin.reset();
+    for (const sample of visible) await readAdmin.seed(sample.fixtures);
+
+    const dir = productDir(config, pid);
+    const sampleNote = visible.length
+      ? `\nPractice samples (what the practice run sends; world_read shows their data): ${visible.map((c) => `\`${c.id}\` ${c.title}`).join("; ")}.\n`
+      : "";
+    prepareProductDir(dir, { mold: moldMarkdown(mold), worldTools: toolsMarkdown(tools), deliveries: deliveriesMarkdown(mold.delivery_kinds) + sampleNote });
+
+    setState(config, order, "building", "build", `building ${options.version}`);
+    const loop = config.buildLoop ?? buildLoop;
+    const attemptPrefix = `${options.version}-try`;
+    const running: RunningApp[] = [];
+    const result = await loop({
+      dir, agentDir: join(config.dataDir, "pi-agent"), maxAttempts: config.maxAttempts, versionPrefix: attemptPrefix,
+      worldRead: { url: `${readWorld.url}/mcp`, token: "stand-in" },
+      practice: (app, tag) => practiceFromSamples({ appUrl: app.url, dataDir: app.dataDir, tag, samples: visible, world: practiceWorldAdapter(testWorld.url) }),
+      deploy: async (version) => {
+        const v = await config.deployer.start(`${pid}-test`, version, dir, { WORLD_MCP_URL: `${testWorld.url}/mcp`, APP_TOKEN: "stand-in", APP_VERSION: version, JUDGE_URL: config.judgeUrl });
+        const app = { url: v.url, dataDir: v.dataDir, stop: () => config.deployer.stop(`${pid}-test`, version) };
+        running.push(app);
+        return app;
+      },
+      gate: async (app, version): Promise<GateOutcome> => {
+        setState(config, order, "testing", "gate", `checking ${version}`);
+        const record = await runGate({
+          product_id: pid, version, cases: hidden, ruleIds: mold.rules.map((r) => r.id), appUrl: app.url, worldUrl: testWorld.url,
+          generatedDir: join(checks, "generated", version), recordsDir: join(config.dataDir, "gate", pid), moneyRepeats: 2, approvalsFile,
+        });
+        setState(config, order, "building", "build", `${version}: ${record.verdict} (${record.reason})`);
+        const failed = record.cases.filter((c) => !c.passed);
+        return { verdict: record.verdict, passed: record.cases.length - failed.length, total: record.cases.length, failed, cases: record.cases };
+      },
+      log: config.log,
+    });
+    for (const app of running) app.stop();
+
+    // One ledger line per build attempt (Pi's tokens) and per gate run.
+    for (const a of result.attempts) {
+      const usage = a.build.reduce<Usage>((sum, r) => addUsage(sum, r.usage), NO_USAGE);
+      const seconds = a.build_seconds;
+      const now = new Date();
+      config.ledger.write({
+        ...info("implement", "pi", a.model), usage, cost_usd: 0, cost_note: "free tier (D11); provider list price not charged",
+        started_at: new Date(now.getTime() - seconds * 1000).toISOString(), ended_at: now.toISOString(), seconds,
+        outcome: a.gate?.verdict === "release" ? "passed" : "failed", commit: null,
+        note: `attempt ${a.attempt} (${a.version}): ${a.gate ? `gate ${a.gate.passed}/${a.gate.total} ${a.gate.verdict}` : `no gate: ${a.problems[0] ?? "crashed in practice"}`}`,
+      });
+    }
+    if (!result.released) {
+      const best = result.best?.gate;
+      throw new Error(`no build passed the gate in ${result.attempts.length} attempts${best ? ` (best ${best.passed}/${best.total})` : ""}`);
+    }
+  } finally {
+    readWorld.server.close();
+    testWorld.server.close();
+  }
+
+  // 6. Commit the released code: as the bot, pushed, naming the issue and the run. Without the
+  //    bot's token the commit stays local, because the contract needs a commit id either way
+  //    (report_change_live refuses a call without commit_sha: found by test/pipeline.test.ts).
+  const dir = productDir(config, pid);
+  setState(config, order, "deploying", "commit", `committing ${options.version}`);
+  const summary = `Release ${options.version} for order ${order.order_id}`;
+  const home = config.home;
+  const pushed = home && state.repo && options.bot && options.issue;
+  const commit = await config.ledger.stage(info("commit", "none", "none"), async () => {
+    const sha = pushed
+      ? await home!.commitAndPush({ dir, fullName: state.repo!.full_name, bot: options.bot!, issue: options.issue!, runId: order.run_id, summary })
+      : localCommit(dir, `${summary}\n\nRun: ${order.run_id}\nMade by the delivery harness (no bot token: not pushed).`);
+    return { value: sha, outcome: "passed" as const, commit: sha, note: pushed ? `pushed to ${state.repo!.full_name}` : "local commit only (no GITHUB_BOT_TOKEN)" };
+  });
+
+  // 7. Deploy against the live world. A copy of the released code is started, so later builds in
+  //    the product folder never touch the running version. Traffic switches once it is healthy.
+  setState(config, order, "deploying", "deploy", `starting ${options.version}`);
+  const releaseDir = join(config.dataDir, "releases", pid, options.version);
+  rmSync(releaseDir, { recursive: true, force: true });
+  cpSync(dir, releaseDir, { recursive: true, filter: (src) => !/[\\/](data|\.git|node_modules)$/.test(src) && !src.endsWith("FEEDBACK.md") });
+  await config.ledger.stage(info("deploy", "none", "none"), async () => {
+    await config.deployer.release(pid, options.version, releaseDir, {
+      WORLD_MCP_URL: String(order.world.mcp_url), APP_TOKEN: String(order.world.app_token), APP_VERSION: options.version, JUDGE_URL: config.judgeUrl,
+    });
+    return { value: null, outcome: "passed" as const, commit, note: `${options.version} is live` };
+  });
+
+  // 8. Tell Sim Hours. Over the relay there is no webhook_url or endpoints (the contract page).
+  const releaseRecord: Record<string, unknown> = {
+    product_id: pid, version: options.version,
+    notes: `Built by the delivery harness from mold v${mold.version}; ${hiddenNote(checks)}`,
+  };
+  if (state.repo) releaseRecord.repo_url = state.repo.html_url;
+  releaseRecord.commit_sha = commit;
+  if (options.fresh) await world.call("mark_build_complete", { order_id: order.order_id, release: releaseRecord });
+  else await world.call("report_change_live", { order_id: order.order_id, version: options.version, commit_sha: commit });
+
+  if (config.home && state.repo && options.issue) {
+    await config.home.closeIssue(state.repo.full_name, options.issue, `Released ${options.version}${commit ? ` at ${commit}` : ""} in run ${order.run_id}.`).catch((e) => config.log(`closing the issue failed: ${(e as Error).message}`));
+  }
+  state.live_version = options.version;
+  saveProduct(config, state);
+  mkdirSync(join(config.dataDir, "records"), { recursive: true });
+  writeFileSync(join(config.dataDir, "records", `release-${pid}-${options.version}.json`), JSON.stringify({
+    product_id: pid, version: options.version, commit, repo_url: state.repo?.html_url ?? null, order_id: order.order_id, run_id: order.run_id, at: new Date().toISOString(),
+  }, null, 2) + "\n");
+  order.release = { version: options.version };
+  setState(config, order, "live", "live", `${options.version} is live${commit ? ` (${commit.slice(0, 7)})` : ""}`);
+}
+
+function hiddenNote(checks: string): string {
+  try {
+    const split = JSON.parse(readFileSync(join(checks, "split.json"), "utf8")) as { visible: string[]; hidden: string[] };
+    return `gate passed ${split.hidden.length} hidden checks (money checks run twice)`;
+  } catch {
+    return "gate passed";
+  }
+}
+
+async function openHome(config: PipelineConfig, order: Order, title: string, body: string) {
+  if (!config.home) {
+    config.log("no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)");
+    return null;
+  }
+  const { repoName } = await import("./product-home.ts");
+  const bot = await config.home.bot();
+  const repo = await config.home.ensureRepo(repoName(order.client_name), `${order.client_name}: built by the delivery harness`);
+  const issue = await config.home.openIssue(repo.full_name, title, body);
+  return { bot, repo: { full_name: repo.full_name, html_url: repo.html_url }, issue: issue.number };
+}
+
+async function waitForApprovals(order: Order, config: PipelineConfig, cases: CheckCase[], file: string, checks: string): Promise<void> {
+  const sheet = join(checks, "MONEY_CHECKS.md");
+  writeFileSync(sheet, moneyReviewSheet(cases));
+  const deadline = Date.now() + config.approvalWaitMs;
+  let waiting = pendingApprovals(cases, file);
+  if (!waiting.length) return;
+  setState(config, order, "testing", "approval", `waiting for Meaza to approve ${waiting.length} money checks: read ${sheet}, then run: npm run approve -- ${order.product_id}`);
+  while (waiting.length) {
+    if (Date.now() > deadline) throw new Error(`money checks not approved in time: ${waiting.join(", ")}`);
+    config.guard.mayContinue(order.run_id);
+    await new Promise((r) => setTimeout(r, 2000));
+    waiting = pendingApprovals(cases, file);
+  }
+  config.log(`order ${order.order_id}: money checks approved`);
+}
+
+const CHANGE_RULES = `You update a mold (the description an app is built from) for a change order from the client.
+Return the whole mold as JSON, in the same shape as the one you are given, with every rule, decision and success measure that the change does not touch kept exactly as it is.
+Rules the change adds or alters get the source {"kind":"request"}. Keep rule ids stable; a new rule gets a new id. Say in "summary" what changed.
+Reply with JSON only: {"mold": {...}, "summary": "..."}.`;
+
+// The change order's text, applied to the mold by a model. The result must still be a valid mold.
+export async function updateMold(mold: Mold, conversation: QA[], order: Pick<Order, "order_id" | "request_text" | "virtual_now">, writer: ChatFn): Promise<{ mold: Mold; usage: Usage }> {
+  let usage = NO_USAGE;
+  let feedback = "";
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const reply = await writer([
+      { role: "system", content: CHANGE_RULES },
+      { role: "user", content: `Mold:\n${JSON.stringify(mold)}\n\nChange order ${order.order_id} (virtual time ${order.virtual_now}):\n${order.request_text}${feedback}` },
+    ], { json: true });
+    usage = addUsage(usage, reply.usage);
+    const raw = parseJsonReply(reply.text) as { mold?: unknown; summary?: string };
+    const parsed = Mold.safeParse({ ...(raw.mold as object), product_id: mold.product_id, client_name: mold.client_name, version: mold.version + 1,
+      changes: [...mold.changes, { order_id: order.order_id, summary: String(raw.summary ?? order.request_text).slice(0, 500) }] });
+    if (parsed.success) {
+      const problems = moldProblems(parsed.data, conversation);
+      if (!problems.length) return { mold: parsed.data, usage };
+      feedback = `\n\nYour last answer had these problems; fix them: ${problems.join("; ")}`;
+    } else feedback = `\n\nYour last answer was not a valid mold: ${parsed.error.message.slice(0, 800)}`;
+  }
+  throw new Error("the updated mold was not valid twice");
+}
+
+// A commit in the product folder's own git repository, when there is no bot to push it.
+function localCommit(dir: string, message: string): string {
+  const git = (args: string[]) => execFileSync("git", ["-c", "user.name=delivery-harness", "-c", "user.email=delivery-harness@localhost", ...args], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  if (!existsSync(join(dir, ".git"))) git(["init", "-q", "-b", "main"]);
+  writeFileSync(join(dir, ".gitignore"), ["data/", "node_modules/", "FEEDBACK.md", ".env", ""].join("\n"));
+  git(["add", "-A"]);
+  git(["commit", "-q", "--allow-empty", "-m", message]);
+  return git(["rev-parse", "HEAD"]);
+}

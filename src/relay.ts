@@ -18,14 +18,13 @@
 //   DATA_DIR, DELIVER_DEADLINE_SECONDS, HARNESS_REPO_URL as for the HTTPS server
 
 import { isMain } from "./is-main.ts";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { createFrontDoor, type FrontDoorTool, type ToolOutcome } from "./front-door.ts";
-import { Store, type Order } from "./store.ts";
-import { Traffic } from "./traffic.ts";
+import { type FrontDoorTool, type ToolOutcome } from "./front-door.ts";
+import { startHarness } from "./harness.ts";
 
 type Item = Record<string, unknown>;
 type Obj = Record<string, unknown>;
@@ -60,8 +59,8 @@ export function webhookOf(item: Item): { id: string | undefined; body: Obj } {
 
 export type RelayHandlers = {
   tools: Record<string, FrontDoorTool>;
-  // What the app does with a webhook (approval.decided, refund.settled). Not built yet (gap G4).
-  onWebhook: (id: string | undefined, body: Obj) => Promise<Obj>;
+  // A webhook from the world (approval.decided, refund.settled), passed to the live app of its run.
+  onWebhook: (id: string | undefined, body: Obj, runId: string | undefined) => Promise<Obj>;
   // A probe asks whether the app is up. Answered from what is live.
   onProbe: (item: Item) => Promise<Obj>;
 };
@@ -87,7 +86,7 @@ export async function handleItem(item: Item, h: RelayHandlers): Promise<ReplyBod
       }
       case "webhook": {
         const { id, body } = webhookOf(item);
-        return { output: await h.onWebhook(id, body) };
+        return { output: await h.onWebhook(id, body, typeof item.run_id === "string" ? item.run_id : undefined) };
       }
       case "probe":
         return { output: await h.onProbe(item) };
@@ -129,8 +128,30 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
   };
 
   // Replies already sent, by message_id: an item offered again gets the same reply.
-  const replied = new Map<string, ReplyBody>();
+  // An item offered again while its first copy is still being handled waits for that same work.
+  const replied = new Map<string, Promise<ReplyBody>>();
   let running = true;
+  let inFlight = 0;
+  const MAX_IN_FLIGHT = 32;
+
+  async function respond(item: Item, messageId: string): Promise<void> {
+    try {
+      let reply = replied.get(messageId);
+      if (!reply) {
+        reply = handleItem(item, options.handlers);
+        replied.set(messageId, reply);
+      }
+      const body = await reply;
+      const sent = await call("endpoint_reply", { message_id: messageId, ...body });
+      appendFileSync(join(options.dataDir, "relay-items.jsonl"), JSON.stringify({ at: new Date().toISOString(), reply_to: messageId, reply: body, sent }) + "\n");
+      // One line per item in the terminal. Field names only, never values (they may hold tokens).
+      const fields = obj(item.delivery) ? Object.keys(obj(item.delivery)!).join(",") : String(item.delivery);
+      const outcome = "error" in body ? `error ${body.error.code}` : "ok";
+      console.log(`item ${item.kind}${item.tool ? ` ${String(item.tool)}` : ""} -> ${outcome}, reply ${String(sent.status)} (delivery fields: ${fields})`);
+    } catch (error) {
+      console.error(`relay: reply to ${messageId} failed: ${(error as Error).message}`);
+    }
+  }
 
   async function poll(): Promise<void> {
     while (running) {
@@ -141,18 +162,11 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
         appendFileSync(join(options.dataDir, "relay-items.jsonl"), JSON.stringify({ at: new Date().toISOString(), item }) + "\n");
         const messageId = String(item.message_id);
         await call("endpoint_inbox_ack", { message_id: messageId });
-
-        let reply = replied.get(messageId);
-        if (!reply) {
-          reply = await handleItem(item, options.handlers);
-          replied.set(messageId, reply);
-        }
-        const sent = await call("endpoint_reply", { message_id: messageId, ...reply });
-        appendFileSync(join(options.dataDir, "relay-items.jsonl"), JSON.stringify({ at: new Date().toISOString(), reply_to: messageId, reply, sent }) + "\n");
-        // One line per item in the terminal. Field names only, never values (they may hold tokens).
-        const fields = obj(item.delivery) ? Object.keys(obj(item.delivery)!).join(",") : String(item.delivery);
-        const outcome = "error" in reply ? `error ${reply.error.code}` : "ok";
-        console.log(`item ${item.kind}${item.tool ? ` ${String(item.tool)}` : ""} -> ${outcome}, reply ${String(sent.status)} (delivery fields: ${fields})`);
+        // The item is handled in the background, so a slow delivery (a model call can take most
+        // of the deadline) does not stop this poller from taking the next item of a burst.
+        while (inFlight >= MAX_IN_FLIGHT) await new Promise((r) => setTimeout(r, 50));
+        inFlight++;
+        void respond(item, messageId).finally(() => inFlight--);
       } catch (error) {
         if (!running) return;
         console.error(`relay: ${(error as Error).message}`);
@@ -179,23 +193,8 @@ if (isMain(import.meta.url)) {
     process.exit(1);
   }
   const dataDir = process.env.DATA_DIR ?? "runtime";
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  const store = new Store(dataDir);
-  const traffic = new Traffic();
-  const { tools } = createFrontDoor(store, {
-    name: pkg.name,
-    version: pkg.version,
-    repoUrl: process.env.HARNESS_REPO_URL ?? "https://github.com/MeazaTadele/Week-2_The-Verified-Delivery-Harness",
-    harnesses: [],
-    models: [],
-    deliverDeadlineSeconds: Number(process.env.DELIVER_DEADLINE_SECONDS ?? 60),
-    traffic,
-    onOrder: (order: Order) => {
-      // During Check contract the world's address is synthetic: never start real work then.
-      if (!String(order.world.mcp_url ?? "").startsWith("https://")) return console.log(`order ${order.order_id}: synthetic world, no work started`);
-      console.log(`order ${order.order_id} queued (pipeline not built yet)`);
-    },
-  });
+  const harness = await startHarness({ dataDir });
+  const { tools, store } = harness;
   console.log("relay: connecting to Sim Hours…");
   await startRelay({
     url: process.env.SIMHOURS_RELAY_URL ?? "https://simhours.10academy.org/api/mcp/relay",
@@ -203,10 +202,7 @@ if (isMain(import.meta.url)) {
     dataDir,
     handlers: {
       tools,
-      onWebhook: async (id, body) => {
-        console.log(`webhook ${id ?? "(no id)"} ${String(body.type)}: not handled yet (gap G4)`);
-        return { received: true };
-      },
+      onWebhook: harness.onWebhook,
       onProbe: async () => ({ ok: true, live: Object.fromEntries([...store.live].map(([p, v]) => [p, v.version])) }),
     },
   });

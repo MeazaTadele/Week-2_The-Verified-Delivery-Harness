@@ -1,0 +1,127 @@
+// Puts the harness together: the front door, the pipeline behind it, the judge service, the
+// deployer, the ledger and the GitHub bot. Both transports (relay.ts and server.ts) use this.
+//
+// Settings (in .env on the laptop, never committed):
+//   GEMINI_API_KEY, NVIDIA_API_KEY, GROQ_API_KEY   the free-tier model keys (D11)
+//   GITHUB_BOT_TOKEN                                the bot's token (D18); without it, no product repository
+//   DATA_DIR                                        runtime folder (default "runtime"; never committed)
+//   BUDGET_USD                                      per-run budget for the kill switch (default 5)
+//   MAX_BUILD_ATTEMPTS                              default 4
+//   APPROVAL_WAIT_MINUTES                           how long to wait for Meaza's money-check approval (default 30)
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createFrontDoor } from "./front-door.ts";
+import { Store, type Order } from "./store.ts";
+import { Traffic } from "./traffic.ts";
+import { Deployer } from "./deploy.ts";
+import { Ledger } from "./ledger.ts";
+import { Guard } from "./guard.ts";
+import { startJudge } from "./judge.ts";
+import { chain, geminiNative, openAiCompatible } from "./llm.ts";
+import { ProductHome } from "./product-home.ts";
+import { runOrder, type PipelineConfig } from "./pipeline.ts";
+
+const NVIDIA = "https://integrate.api.nvidia.com/v1";
+const GROQ = "https://api.groq.com/openai/v1";
+
+// Discovery and the mold writer: the builders' Gemini chain, NVIDIA last (proposal P35).
+function discoveryChain() {
+  return chain([
+    { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 8192, 60_000) },
+    { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 8192, 60_000) },
+    { name: "gemini-3.5-flash", chat: geminiNative("gemini-3.5-flash", 8192, 120_000) },
+    { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 8192, timeout_ms: 120_000 }) },
+  ]);
+}
+
+// The examiner: gpt-oss-120b on Groq (D9), a different family from the builders. Groq's free tier
+// allows 8,000 tokens a minute (G18), so a large tool list may be refused; then NVIDIA's largest
+// model, then Gemini 3.5 Flash as the last resort (proposal P36).
+function examinerChain() {
+  return chain([
+    { name: "gpt-oss-120b", chat: openAiCompatible({ base_url: GROQ, api_key_env: "GROQ_API_KEY", model: "openai/gpt-oss-120b", max_output_tokens: 8192, timeout_ms: 120_000 }) },
+    { name: "nemotron-3-ultra", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3-ultra-550b-a55b", max_output_tokens: 8192, timeout_ms: 240_000 }) },
+    { name: "gemini-3.5-flash", chat: geminiNative("gemini-3.5-flash", 8192, 180_000) },
+  ]);
+}
+
+// The judge service the apps ask when a decision needs reading (P26, P31): short timeouts, so
+// one slow model cannot use up a delivery's deadline.
+function judgeChain() {
+  return chain([
+    { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 1024, 10_000) },
+    { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 1024, 10_000) },
+    { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 1024, timeout_ms: 12_000 }) },
+  ]);
+}
+
+export async function startHarness(options: { dataDir: string; log?: (m: string) => void }) {
+  const log = options.log ?? console.log;
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const store = new Store(options.dataDir);
+  const traffic = new Traffic();
+  const deployer = new Deployer(store, traffic, { logsDir: join(options.dataDir, "logs"), healthTimeoutMs: 20_000, drainTimeoutMs: 120_000 });
+  const ledger = new Ledger(join(options.dataDir, "ledger"), {}); // free tier: no prices (D11)
+  const guard = new Guard(Number(process.env.BUDGET_USD ?? 5), options.dataDir);
+  const judge = await startJudge({ chat: judgeChain() });
+  const token = process.env.GITHUB_BOT_TOKEN;
+
+  const config: PipelineConfig = {
+    dataDir: options.dataDir, store, deployer, ledger, guard,
+    models: { questioner: discoveryChain(), moldWriter: discoveryChain(), examiner: examinerChain() },
+    modelNames: { discovery: "gemini chain (P35)", examiner: "gpt-oss-120b chain (D9, P36)" },
+    judgeUrl: judge.url,
+    home: token ? new ProductHome({ token }) : null,
+    maxQuestions: 40,
+    maxAttempts: Number(process.env.MAX_BUILD_ATTEMPTS ?? 4),
+    approvalWaitMs: Number(process.env.APPROVAL_WAIT_MINUTES ?? 30) * 60_000,
+    log,
+  };
+
+  // Orders for the same product run one after another (a change waits for the build before it).
+  const queues = new Map<string, Promise<void>>();
+  const onOrder = (order: Order) => {
+    // During Check contract the world's address is synthetic: never start real work then.
+    if (!String(order.world.mcp_url ?? "").startsWith("https://") && !process.env.ALLOW_LOCAL_WORLD) {
+      log(`order ${order.order_id}: synthetic world, no work started`);
+      return;
+    }
+    const before = queues.get(order.product_id) ?? Promise.resolve();
+    queues.set(order.product_id, before.then(() => runOrder(order, config)));
+  };
+
+  const { tools } = createFrontDoor(store, {
+    name: pkg.name,
+    version: pkg.version,
+    repoUrl: process.env.HARNESS_REPO_URL ?? "https://github.com/MeazaTadele/Week-2_The-Verified-Delivery-Harness",
+    harnesses: ["pi"],
+    models: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "nemotron-3.5-lightning", "gpt-oss-120b"],
+    deliverDeadlineSeconds: Number(process.env.DELIVER_DEADLINE_SECONDS ?? 60),
+    traffic,
+    onOrder,
+  });
+
+  // A webhook from the world (approval.decided, refund.settled) goes to the live version of the
+  // product made in the same run. The app itself drops repeats by webhook id and event id.
+  const onWebhook = async (id: string | undefined, body: Record<string, unknown>, runId: string | undefined) => {
+    const order = [...store.orders.values()].find((o) => o.run_id === runId && o.kind === "new_product");
+    const live = order ? store.live.get(order.product_id) : undefined;
+    if (!live) return { received: false, reason: `no live product for run ${runId ?? "(none)"}` };
+    const done = traffic.begin(order!.product_id, live.version);
+    try {
+      const response = await fetch(`${live.url}/webhook`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ webhook_id: id, ...body }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      const answer = await response.json().catch(() => ({}));
+      return { received: response.ok, served_by_version: live.version, ...(typeof answer === "object" && answer ? answer : {}) };
+    } finally {
+      done();
+    }
+  };
+
+  return { tools, store, deployer, onWebhook, stop: () => { deployer.stopAll(); judge.server.close(); } };
+}

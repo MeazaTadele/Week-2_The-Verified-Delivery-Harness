@@ -11,7 +11,8 @@
     "start": "node --env-file-if-exists=.env src/server.ts",
     "test": "node --test test/*.test.ts",
     "call": "node scripts/call.ts",
-    "relay": "node --env-file-if-exists=.env src/relay.ts"
+    "relay": "node --env-file-if-exists=.env src/relay.ts",
+    "approve": "node --env-file-if-exists=.env scripts/approve-checks.ts"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.8.0",

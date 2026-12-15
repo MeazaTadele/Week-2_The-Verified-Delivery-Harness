@@ -62,9 +62,19 @@ const { tools } = createFrontDoor(store, {
   deliverDeadlineSeconds: 10, traffic: new Traffic(), onOrder: (o) => orders.push(o.order_id),
 });
 const webhooks: (string | undefined)[] = [];
+const runs: (string | undefined)[] = [];
 const relay = await startRelay({
   url: `http://localhost:${PORT}/mcp`, key: KEY, dataDir, waitSeconds: 0,
-  handlers: { tools, onWebhook: async (id) => (webhooks.push(id), { received: true }), onProbe: async () => ({ ok: true }) },
+  handlers: {
+    tools,
+    onWebhook: async (id, _body, runId) => {
+      if (id === "slow") await new Promise((r) => setTimeout(r, 1500)); // like a delivery waiting on a model
+      webhooks.push(id);
+      runs.push(runId);
+      return { received: true };
+    },
+    onProbe: async () => ({ ok: true }),
+  },
 });
 after(async () => {
   await relay.stop();
@@ -125,8 +135,17 @@ test("bad arguments and unknown tools get an error reply, not a crash", async ()
 });
 
 test("a webhook item reaches the webhook handler with its id", async () => {
-  inbox.push({ message_id: "m-hook", kind: "webhook", webhook_id: "wh-1", body: { type: "approval.decided", data: {} } });
+  inbox.push({ message_id: "m-hook", run_id: "run-7", kind: "webhook", webhook_id: "wh-1", body: { type: "approval.decided", data: {} } });
   const [r] = await replyFor("m-hook");
   assert.deepEqual(r.body.output, { received: true });
   assert.deepEqual(webhooks, ["wh-1"]);
+  assert.deepEqual(runs, ["run-7"]); // the run tells the harness which product's live app gets it
+});
+
+test("a slow item does not hold up the next one (items are handled side by side)", async () => {
+  inbox.push({ message_id: "m-slow", kind: "webhook", webhook_id: "slow", body: { type: "approval.decided", data: {} } });
+  inbox.push({ message_id: "m-quick", kind: "health" });
+  await replyFor("m-slow");
+  const order = replies.map((x) => x.message_id).filter((id) => id === "m-slow" || id === "m-quick");
+  assert.deepEqual(order, ["m-quick", "m-slow"]);
 });
