@@ -33,7 +33,12 @@ after(() => world.close());
 const usage = { input_tokens: 100, output_tokens: 10 };
 const scripted = (replies: unknown[]): ChatFn => {
   let i = 0;
-  return async () => ({ text: JSON.stringify(replies[i++] ?? { done: true }), usage });
+  return async (messages) => {
+    // The agreement filter's calls (src/agreement.ts) get an empty prediction list: no votes, so
+    // every check is kept and the scripted replies stay in order for the examiner itself.
+    if (String(messages[0]?.content).startsWith("You check test cases")) return { text: JSON.stringify({ predictions: [] }), usage };
+    return { text: JSON.stringify(replies[i++] ?? { done: true }), usage };
+  };
 };
 
 const rules = [

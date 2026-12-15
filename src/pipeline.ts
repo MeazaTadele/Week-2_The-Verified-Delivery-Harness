@@ -18,7 +18,7 @@
 // Every stage writes a ledger line. Where the checks live: <dataDir>/checks/<product>/, which the
 // builder never sees (Pi's fence lets it read and write only the product folder).
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { connectWorld, type WorldClient } from "./world-client.ts";
@@ -31,6 +31,7 @@ import { runGate } from "./gate.ts";
 import { practiceFromSamples } from "./practice-run.ts";
 import { practiceWorldAdapter } from "./checks/runner.ts";
 import { startStandInWorld, type PublishedTool } from "./stand-in-world.ts";
+import { agreementFilter } from "./agreement.ts";
 import { Mold, moldMarkdown, moldProblems, type QA } from "./mold.ts";
 import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
 import { NO_USAGE, type Ledger, type Usage } from "./ledger.ts";
@@ -41,6 +42,9 @@ import type { ProductHome, Bot } from "./product-home.ts";
 import type { CheckCase } from "./checks/case.ts";
 
 type Named = ChatFn & { lastModel?: () => string };
+
+// Tools only the harness's factory token may call; the app's token cannot (factory contract v1).
+export const FACTORY_ONLY_TOOLS = new Set(["view", "ask_person", "practice_reset", "mark_build_complete", "report_change_live"]);
 
 export type PipelineConfig = {
   dataDir: string; // runtime folder: products, checks, releases, gate records
@@ -114,7 +118,10 @@ export async function runOrder(order: Order, config: PipelineConfig): Promise<vo
 
 async function newProduct(order: Order, world: WorldClient, config: PipelineConfig): Promise<void> {
   const pid = order.product_id;
-  const tools = (await world.tools()) as PublishedTool[];
+  // The factory token also lists the harness's own tools (view, ask_person, ...). The app never has
+  // them in the shift, so neither the builder nor the stand-in world sees them (C11, cause E: the
+  // built app called ask_person to hand a ticket over).
+  const tools = ((await world.tools()) as PublishedTool[]).filter((t) => !FACTORY_ONLY_TOOLS.has(t.name));
   mkdirSync(join(config.dataDir, "products", pid), { recursive: true });
   writeFileSync(join(config.dataDir, "products", pid, "world-tools.json"), JSON.stringify(tools, null, 2) + "\n");
   const info = (stage: string, harness: string, model: string) => ({ product_id: pid, order_id: order.order_id, run_id: order.run_id, stage, harness, model });
@@ -178,7 +185,25 @@ async function buildAndRelease(
   if (!exam.cases.length) throw new Error("the examiner wrote no usable checks");
   // Money is also decided in code (P37); the checks store is rewritten so the approval script and
   // the gate read the same checks.
-  const marked = markMoney(exam.cases);
+  const allMarked = markMoney(exam.cases);
+
+  // 3b. The agreement filter (D14, P19): the examiner predicts each check's outcome twice more
+  // without seeing the check's answer; a check is kept only if a prediction agrees with it. Dropped
+  // checks move to dropped/ with the reason, so the approval script and the gate never see them.
+  setState(config, order, "testing", "examiner", "checking the checks (agreement)");
+  const agreement = await config.ledger.stage(info("agreement", "none", config.modelNames.examiner), async () => {
+    const r = await agreementFilter({ cases: allMarked, moldText: moldMarkdown(mold), model: config.models.examiner });
+    const dropped = r.records.filter((x) => !x.kept).length;
+    return { value: r, usage: r.usage, outcome: (r.rounds_run ? "passed" : "error") as "passed" | "error", note: `${r.rounds_run} prediction rounds; ${dropped} of ${allMarked.length} checks dropped${r.errors.length ? `; ${r.errors.join(" | ")}` : ""}` };
+  });
+  writeFileSync(join(checks, "agreement.json"), JSON.stringify({ rounds_run: agreement.rounds_run, errors: agreement.errors, records: agreement.records }, null, 2) + "\n");
+  mkdirSync(join(checks, "dropped"), { recursive: true });
+  for (const r of agreement.records.filter((x) => !x.kept)) {
+    const from = join(checks, "cases", `${r.id}.json`);
+    if (existsSync(from)) renameSync(from, join(checks, "dropped", `${r.id}.json`));
+  }
+  const marked = agreement.kept;
+  if (!marked.length) throw new Error("the agreement filter dropped every check");
   for (const c of marked) writeFileSync(join(checks, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
   const split = splitVisible(marked);
   const hidden = split.hidden;

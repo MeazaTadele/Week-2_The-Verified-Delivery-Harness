@@ -9,7 +9,7 @@
 //   MAX_BUILD_ATTEMPTS                              default 4
 //   APPROVAL_WAIT_MINUTES                           how long to wait for Meaza's money-check approval (default 30)
 
-import { readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createFrontDoor } from "./front-door.ts";
 import { Store, type Order } from "./store.ts";
@@ -69,7 +69,13 @@ export async function startHarness(options: { dataDir: string; log?: (m: string)
   const deployer = new Deployer(store, traffic, { logsDir: join(options.dataDir, "logs"), healthTimeoutMs: 20_000, drainTimeoutMs: 120_000 });
   const ledger = new Ledger(join(options.dataDir, "ledger"), {}); // free tier: no prices (D11)
   const guard = new Guard(Number(process.env.BUDGET_USD ?? 5), options.dataDir);
-  const judge = await startJudge({ chat: judgeChain() });
+  // Every judgement is written down: question, answer, which model gave it (G45).
+  mkdirSync(options.dataDir, { recursive: true });
+  const judgementsFile = join(options.dataDir, "judgements.jsonl");
+  const judge = await startJudge({
+    chat: judgeChain(),
+    onJudgement: (j) => appendFileSync(judgementsFile, JSON.stringify({ at: new Date().toISOString(), ...j }) + "\n"),
+  });
   const token = process.env.GITHUB_BOT_TOKEN;
 
   const config: PipelineConfig = {

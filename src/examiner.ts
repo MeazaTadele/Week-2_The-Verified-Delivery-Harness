@@ -151,6 +151,23 @@ export function unreadableIds(c: CheckCase, responses: { tool?: string; match?: 
 // removed from the match, and the removal is recorded. Numbers (amounts) and ids stay. In the fifth
 // pipeline trial checks demanded the reply text "refund processed" and the channel "finance",
 // which nobody had said, and so failed every build.
+// The rule ids in the mold's text (moldText is the lower-cased JSON of the mold's rules and more).
+function ruleIdsIn(moldText: string): Set<string> {
+  return new Set([...moldText.matchAll(/"id":\s*"([^"]+)"/g)].map((m) => m[1]));
+}
+// Does the mold ask replies or decisions to name the rule they rest on?
+export function citesRules(moldText: string): boolean {
+  const asks = [
+    /\b(name|names|naming|cite|cites|citing|quote|quotes|say|says|state|states|mention|mentions|reference|references)\b[^.]{0,60}?\b(rule|rules|clause|clauses|part of the policy|policy section)\b/g,
+    /\b(rule|clause)\b[^.]{0,20}\b(it rests on|they rest on|applied|used)\b[^.]{0,30}\b(reply|replies|decision|decisions)\b/g,
+  ];
+  // "it never mentions ... any internal rule text" is the opposite of asking for it (trial 12's mold).
+  // So a match counts only if no "never/not/no/without/avoid" comes in the 40 characters before it,
+  // within the same sentence.
+  const negated = (at: number) => /\b(never|not|no|don't|without|avoid|avoids)\b[^.]*$/.test(moldText.slice(Math.max(0, at - 40), at));
+  return asks.some((re) => [...moldText.matchAll(re)].some((m) => !negated(m.index ?? 0)));
+}
+
 export function stripUnstated(c: CheckCase, moldText: string, adjusted: { id: string; note: string }[]): void {
   const ownData = JSON.stringify([c.fixtures, c.steps]).toLowerCase();
   for (const e of c.expect) {
@@ -159,6 +176,15 @@ export function stripUnstated(c: CheckCase, moldText: string, adjusted: { id: st
       const text = typeof value === "string" ? value : value && typeof value === "object" && typeof (value as { contains?: unknown }).contains === "string" ? (value as { contains: string }).contains : null;
       if (text === null) continue;
       const t = text.toLowerCase();
+      // A rule's id ("R8") appears in the mold only as the rule's label. Demanding it inside a reply
+      // is a wording demand, kept only when the mold itself says replies name the rule or clause
+      // (Halden does; the trial client did not). C11, cause B.
+      const isRuleId = ruleIdsIn(moldText).has(t.trim());
+      if (isRuleId && !citesRules(moldText)) {
+        delete match[key];
+        adjusted.push({ id: c.id, note: `removed ${e.tool}.${key} = ${JSON.stringify(value)}: the mold does not say replies name the rule` });
+        continue;
+      }
       if (moldText.includes(t) || ownData.includes(t)) continue;
       delete match[key];
       adjusted.push({ id: c.id, note: `removed ${e.tool}.${key} = ${JSON.stringify(value)}: the mold does not state it` });

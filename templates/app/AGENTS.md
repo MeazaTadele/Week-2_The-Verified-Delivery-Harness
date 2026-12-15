@@ -5,7 +5,7 @@ You are the coding agent of a delivery harness. You write **only the product's o
 ## What to read first
 
 - `MOLD.md`: what the client asked for, the rules (each with an id such as R1), the decisions taken, and the defaults marked as defaults. **Every rule in the mold must be followed exactly. Do not add rules that are not in it.**
-- `WORLD_TOOLS.md`: the tools the app can call (`ctx.tool(name, args)`), with their inputs.
+- `WORLD_TOOLS.md`: the tools the app can call (`ctx.tool(name, args)`), with their inputs. **These are the only tools the app may call.** There is no tool for messaging the client's staff directly; hand a case to a person the way the mold and these tools allow (for example a ticket status).
 - `DELIVERIES.md`: the kinds of delivery the app receives and their payloads.
 - `FEEDBACK.md`, if it exists: the checks that failed on your last attempt. Fix those first.
 

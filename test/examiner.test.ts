@@ -46,6 +46,7 @@ test("a check may demand only text and names the mold states (P44)", () => {
   const expect = (c as { expect: { match: object }[] }).expect;
   assert.deepEqual(expect[0].match, { ticket_id: "T-1" }); // the id from the check's own data stays
   assert.deepEqual(expect[1].match, { amount: 412 }); // numbers stay; the unstated channel goes
-  assert.deepEqual(expect[2].match, { body: { contains: "R1" } }); // a rule id the mold has stays
-  assert.equal(notes.length, 2);
+  // A rule id in a reply goes too: this mold never says replies name the rule (C11, cause B).
+  assert.deepEqual(expect[2].match, {});
+  assert.equal(notes.length, 3);
 });

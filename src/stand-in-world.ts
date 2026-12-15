@@ -28,7 +28,7 @@ import { valueMatches } from "./checks/case.ts";
 export type PublishedTool = { name: string; description?: string; inputSchema: Record<string, unknown>; outputSchema?: Record<string, unknown> };
 type Response = { tool: string; match?: Record<string, unknown>; result: unknown };
 type Failure = { tool: string; match?: Record<string, unknown>; error: string; times?: number; used?: number };
-type Action = { tool: string; args: Record<string, unknown> };
+type Action = { tool: string; args: Record<string, unknown>; read?: boolean };
 
 export function isChangingTool(tool: PublishedTool): boolean {
   const props = (tool.inputSchema?.properties ?? {}) as Record<string, unknown>;
@@ -57,6 +57,9 @@ export function startStandInWorld(options: { tools: PublishedTool[]; port?: numb
     const key = changing ? `${name}|${String(args.idempotency_key ?? "")}` : "";
     if (changing && args.idempotency_key !== undefined && done.has(key)) return { result: done.get(key) };
     const response = responses.find((r) => r.tool === name && matches(r.match, args));
+    // Reading calls are recorded too, marked read: true (C11 cause A: a check that expected the app
+    // to read the order could never pass, because only changing calls were written down).
+    if (!changing) actions.push({ tool: name, args: structuredClone(args), read: true });
     if (!changing && !response) return { error: `not_found: ${name} has no record for ${JSON.stringify(args)}` };
     const result = response ? structuredClone(response.result) : { ok: true };
     if (changing) {

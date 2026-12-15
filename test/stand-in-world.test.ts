@@ -32,7 +32,7 @@ test("reading tools answer from the check's fixtures; an unknown record is not_f
   await assert.rejects(client.call("payments_get_order", { order_id: "B-2" }), /not_found/);
 });
 
-test("changing calls are recorded once per idempotency key, reading calls are not recorded", async () => {
+test("changing calls are recorded once per idempotency key; reading calls are recorded, marked read (C11, cause A)", async () => {
   await admin.reset();
   await admin.seed({ responses: [{ tool: "payments_get_order", result: { order_id: "A-1" } }] });
   await client.call("payments_get_order", { order_id: "A-1" });
@@ -40,6 +40,7 @@ test("changing calls are recorded once per idempotency key, reading calls are no
   await client.call("payments_refund", { order_id: "A-1", amount: 412, idempotency_key: "k1" }); // a repeat
   await client.call("helpdesk_reply", { ticket_id: "T-1", body: "Refunded (R1)", idempotency_key: "k2" });
   assert.deepEqual(await admin.actions(), [
+    { tool: "payments_get_order", args: { order_id: "A-1" }, read: true },
     { tool: "payments_refund", args: { order_id: "A-1", amount: 412, idempotency_key: "k1" } },
     { tool: "helpdesk_reply", args: { ticket_id: "T-1", body: "Refunded (R1)", idempotency_key: "k2" } },
   ]);

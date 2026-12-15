@@ -46,7 +46,7 @@ export const CheckCase = z.object({
 
 export type CheckCase = z.infer<typeof CheckCase>;
 export type Expectation = z.infer<typeof Expectation>;
-export type WorldAction = { tool: string; args: Record<string, unknown> };
+export type WorldAction = { tool: string; args: Record<string, unknown>; read?: boolean };
 
 // Reads every *.json case in a folder; refuses the whole set if one case is malformed.
 export function loadCases(dir: string): CheckCase[] {
@@ -76,9 +76,13 @@ export function countMatches(expectation: Expectation, actions: WorldAction[]): 
 }
 
 // Every way the actions differ from what the case expects, in plain words. Empty = passed.
+// A reading call (marked read: true by the stand-in world) may happen more than once without harm:
+// an app can read the order again before paying. So "read it 1 time" means "read it at least once";
+// "read it 0 times" still means never. Changing calls are counted exactly (C11, cause A).
 export function differences(c: CheckCase, actions: WorldAction[]): string[] {
+  const isRead = (tool: string) => actions.some((a) => a.tool === tool && a.read);
   return c.expect
     .map((e) => ({ e, n: countMatches(e, actions) }))
-    .filter(({ e, n }) => n !== e.times)
+    .filter(({ e, n }) => (isRead(e.tool) && e.times >= 1 ? n < 1 : n !== e.times))
     .map(({ e, n }) => `expected ${e.tool} ${JSON.stringify(e.match)} ${e.times} time(s), saw ${n}`);
 }
