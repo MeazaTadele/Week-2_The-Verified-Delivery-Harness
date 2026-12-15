@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.ts",
     "test": "node --test test/*.test.ts",
-    "call": "node scripts/call.ts"
+    "call": "node scripts/call.ts",
+    "relay": "node --env-file-if-exists=.env src/relay.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

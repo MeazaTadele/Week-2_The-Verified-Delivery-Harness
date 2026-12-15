@@ -103,19 +103,29 @@ test("an unsigned call is refused", async () => {
   assert.equal(res.status, 401);
 });
 
-test("a repeated webhook-id is refused", async () => {
-  // Sign one message, then send it twice with exactly the same headers (a replay).
-  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" });
+test("a repeated webhook-id (Sim Hours' retry) gets the first result, and the order is taken once", async () => {
+  // Sign one submit_order, then send it twice with exactly the same headers, as a retry would.
+  const args = {
+    order_id: "o-retry", run_id: "r1", kind: "new_product", client_name: "Test client", request_text: "Build it.",
+    world: { mcp_url: "synthetic" }, virtual_now: "2026-12-14T08:00:00Z",
+  };
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "submit_order", arguments: args } });
   const sentAt = new Date();
   const headers = {
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
-    "webhook-id": "msg_replay_test",
+    "webhook-id": "msg_retry_test",
     "webhook-timestamp": String(Math.floor(sentAt.getTime() / 1000)),
-    "webhook-signature": new Webhook(SECRET).sign("msg_replay_test", sentAt, body),
+    "webhook-signature": new Webhook(SECRET).sign("msg_retry_test", sentAt, body),
   };
   const first = await fetch(URL_, { method: "POST", headers, body });
   const second = await fetch(URL_, { method: "POST", headers, body });
   assert.equal(first.status, 200);
-  assert.equal(second.status, 409);
+  assert.equal(second.status, 200);
+  const result = async (r: Response) => ((await r.json()) as { result: { structuredContent: { accepted: boolean; product_id: string } } }).result.structuredContent;
+  const [a, b] = [await result(first), await result(second)];
+  assert.equal(a.accepted, true);
+  assert.equal(b.accepted, true);
+  assert.equal(a.product_id, b.product_id);
+  assert.equal([...store.orders.values()].filter((o) => o.order_id === "o-retry").length, 1);
 });

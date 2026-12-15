@@ -1,7 +1,12 @@
 // The web server around the front door.
 //
 //   POST /mcp     MCP over Streamable HTTP (what Sim Hours calls). Every call must carry a
-//                 valid Standard Webhooks signature and a webhook-id not seen before.
+//                 valid Standard Webhooks signature no more than 5 minutes old.
+//
+// A repeated webhook-id (Sim Hours retries a call once with the same id) is let through:
+// the contract says "never act twice on a repeated webhook-id; return the first result",
+// and every tool already does that on its own (the same order_id or request_id gives the
+// first answer and changes nothing; describe and order_status change nothing).
 //   GET  /health  "I am running", for our own checks and the tunnel test. Not signed.
 //
 // Settings come from environment variables (kept in .env on the laptop, never committed):
@@ -49,7 +54,7 @@ export function startServer(options: ServerOptions): { server: Server; store: St
   const store = new Store(options.dataDir);
   const traffic = new Traffic();
 
-  const buildServer = createFrontDoor(store, {
+  const { buildServer } = createFrontDoor(store, {
     name: pkg.name,
     version: pkg.version,
     repoUrl: options.repoUrl,
@@ -85,11 +90,8 @@ export function startServer(options: ServerOptions): { server: Server; store: St
         console.warn(`rejected call: ${check.reason}`);
         return send(401, { error: check.reason });
       }
-      // 2. Refuse a message id we have already seen (a replayed message).
-      if (!store.rememberWebhookId(header("webhook-id")!, now())) {
-        console.warn(`rejected call: repeated webhook-id ${header("webhook-id")}`);
-        return send(409, { error: "repeated webhook-id" });
-      }
+      // 2. A repeated webhook-id is noted in the log but answered normally (see the top of the file).
+      if (!store.rememberWebhookId(header("webhook-id")!, now())) console.log(`repeated webhook-id ${header("webhook-id")}: answering with the first result`);
 
       // 3. Hand the call to the MCP tools. Stateless: a new server and transport per request.
       const mcp = buildServer();

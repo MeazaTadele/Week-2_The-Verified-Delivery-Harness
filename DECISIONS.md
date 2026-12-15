@@ -157,6 +157,7 @@ These were needed to write working code. Each is a proposal until Meaza confirms
 - **P2. Our own signature check** (`src/signature.ts`, about 40 lines) rather than the library in the server, so every line can be explained.
 - **P3. A failed delivery is not final.** If there is no live version, or the app fails or is too slow, the answer is logged but not kept as "the first result", so Sim Hours' retry with the same `request_id` gets a fresh try. Alternative: keep every first answer, even a failure (the retry would then get the failure back).
 - **P4. A repeated `webhook-id` gets HTTP 409** and is not processed, as the tutor said. See gap G5 in `CLAIMS.md`: a question for the tutors.
+  - **Superseded (15 Dec 2026).** The published contract says a repeated `webhook-id` must *return the first result*. The front door now answers it normally: the tools are idempotent on `order_id` and `request_id`, so the retry gets the same answer and nothing happens twice. A test covers this (`test/front-door.test.ts`).
 - **P5. Provisional app interface:** the front door passes a delivery to an app version as `POST {url}/deliver` with JSON. Until the tutors publish the app's webhooks and health checks.
 - **P6. Small defaults:** a new product's id is `product-<order_id>`; port 8787; the data folder `runtime/` (not committed, since orders hold the world's tokens).
 
@@ -188,6 +189,9 @@ Meaza asked for the parts already decided to be built while she was away, with e
 ## Later, if time allows (Meaza, 15 Dec 2026)
 
 - **Full CodeT / ConVerTest agreement:** generate several app versions as well as several check sets, run every check on every version, and trust the checks and versions that agree with each other the most. Stronger than P19, but it means building the app several times, which the free tiers may not allow.
+
+- **P21. Relay code reads several possible shapes for an inbox item** (the tool name under `tool`, `name`, `call.name` or `request.params.name`; arguments under `arguments`, `args`, `call.arguments` or `request.params.arguments`). The contract page does not show an item's fields, and the relay refuses any call without a key, so the format could not be seen before registration. Every item is logged raw so the code can be fixed to the real format after the first connection. See G23.
+- **P22. The relay runs 2 polls at a time** (the contract allows up to 4), and caches each reply by `message_id`, so an item offered again after 30 s gets the same reply without running the tool twice.
 
 ## Open decisions
 
