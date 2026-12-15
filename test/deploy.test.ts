@@ -1,0 +1,95 @@
+// Tests of the deploy manager: least access, health, and a blue-green switch that drops nothing.
+
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startServer } from "../src/server.ts";
+import { Deployer } from "../src/deploy.ts";
+import { callTool } from "../scripts/call.ts";
+
+const APP = new URL("./fixtures/sample-app", import.meta.url).pathname;
+const SECRET = `whsec_${randomBytes(24).toString("base64")}`;
+const PORT = 18790;
+const work = mkdtempSync(join(tmpdir(), "deploy-"));
+
+const { server, store, traffic } = startServer({
+  secret: SECRET,
+  port: PORT,
+  dataDir: join(work, "data"),
+  deliverDeadlineSeconds: 30,
+  repoUrl: "https://example.test/harness",
+  onOrder: () => {},
+});
+const deployer = new Deployer(store, traffic, { logsDir: join(work, "logs"), healthTimeoutMs: 10_000, drainTimeoutMs: 10_000 });
+
+after(() => {
+  deployer.stopAll();
+  server.close();
+});
+
+const deliver = (requestId: string) =>
+  callTool(`http://localhost:${PORT}/mcp`, SECRET, "deliver", {
+    product_id: "p1",
+    request_id: requestId,
+    kind: "ticket.created",
+    virtual_now: "t",
+    payload: {},
+  }).then((r) => r.structuredContent as { status: string; served_by_version: string; summary: string });
+
+test("a version gets only the environment it is given", async () => {
+  const v = await deployer.start("env-check", "v1", APP, { LABEL: "v1" });
+  const keys = (await (await fetch(`${v.url}/env`)).json()) as string[];
+  assert.deepEqual(keys, ["APP_DATA_DIR", "LABEL", "NODE_ENV", "PORT"]);
+  deployer.stop("env-check", "v1");
+});
+
+test("a version cannot read files outside its own folder", async () => {
+  const secretFile = join(work, "hidden-check.json");
+  writeFileSync(secretFile, "{}");
+  const v = await deployer.start("perm-check", "v1", APP, { LABEL: "v1" });
+  const outside = await (await fetch(`${v.url}/try-read?path=${encodeURIComponent(secretFile)}`)).text();
+  const inside = await (await fetch(`${v.url}/try-read?path=${encodeURIComponent(join(APP, "package.json"))}`)).text();
+  assert.equal(outside, "ERR_ACCESS_DENIED");
+  assert.equal(inside, "read");
+  deployer.stop("perm-check", "v1");
+});
+
+test("a version that never becomes healthy is not released, and the old one stays live", async () => {
+  const broken = mkdtempSync(join(tmpdir(), "broken-app-"));
+  writeFileSync(join(broken, "server.js"), "process.exit(1)");
+  await deployer.release("p-broken", "v1", APP, { LABEL: "v1" });
+  await assert.rejects(deployer.release("p-broken", "v2", broken, {}));
+  assert.equal(store.live.get("p-broken")?.version, "v1");
+  deployer.stop("p-broken", "v1");
+});
+
+test("blue-green switch: deliveries keep being answered, none dropped, old version drains then stops", async () => {
+  await deployer.release("p1", "v1", APP, { LABEL: "v1", SLOW_MS: "800" });
+
+  // Keep sending deliveries while v2 is released.
+  const answers: Promise<{ status: string; served_by_version: string }>[] = [];
+  let n = 0;
+  const sender = setInterval(() => answers.push(deliver(`r-${n++}`)), 100);
+  await new Promise((r) => setTimeout(r, 500));
+  await deployer.release("p1", "v2", APP, { LABEL: "v2", SLOW_MS: "100" });
+  await new Promise((r) => setTimeout(r, 700));
+  clearInterval(sender);
+
+  const results = await Promise.all(answers);
+  assert.ok(results.length >= 10);
+  assert.ok(results.every((r) => r.status === "handled"), "every delivery answered handled");
+  assert.ok(results.some((r) => r.served_by_version === "v1"), "some served by the old version");
+  assert.ok(results.some((r) => r.served_by_version === "v2"), "later ones served by the new version");
+  // Once v2 serves, nothing goes back to v1.
+  const firstV2 = results.findIndex((r) => r.served_by_version === "v2");
+  assert.ok(results.slice(firstV2).every((r) => r.served_by_version === "v2"));
+
+  // The old version is stopped once its deliveries are done.
+  const deadline = Date.now() + 5000;
+  while (deployer.isRunning("p1", "v1") && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(deployer.isRunning("p1", "v1"), false);
+  assert.equal(store.live.get("p1")?.version, "v2");
+});

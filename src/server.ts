@@ -17,6 +17,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { checkSignature } from "./signature.ts";
 import { Store, type Order } from "./store.ts";
 import { createFrontDoor } from "./front-door.ts";
+import { Traffic } from "./traffic.ts";
 
 const MAX_BODY_BYTES = 1_000_000;
 
@@ -42,10 +43,11 @@ async function readBody(req: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-export function startServer(options: ServerOptions): { server: Server; store: Store } {
+export function startServer(options: ServerOptions): { server: Server; store: Store; traffic: Traffic } {
   const now = options.now ?? (() => Math.floor(Date.now() / 1000));
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const store = new Store(options.dataDir);
+  const traffic = new Traffic();
 
   const buildServer = createFrontDoor(store, {
     name: pkg.name,
@@ -54,6 +56,7 @@ export function startServer(options: ServerOptions): { server: Server; store: St
     harnesses: [], // filled in when the stage table is decided (D7)
     models: [],
     deliverDeadlineSeconds: options.deliverDeadlineSeconds,
+    traffic,
     // The harness pipeline is not built yet: orders are received and wait in "queued".
     onOrder: options.onOrder ?? ((order) => console.log(`order ${order.order_id} queued (pipeline not built yet)`)),
   });
@@ -104,7 +107,7 @@ export function startServer(options: ServerOptions): { server: Server; store: St
   });
 
   server.listen(options.port);
-  return { server, store };
+  return { server, store, traffic };
 }
 
 // Started directly (npm start): read the settings and listen.

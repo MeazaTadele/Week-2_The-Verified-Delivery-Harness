@@ -11,6 +11,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Store, Order, DeliveryResult, DeliveryRecord } from "./store.ts";
+import type { Traffic } from "./traffic.ts";
 
 export type FrontDoorConfig = {
   name: string;
@@ -21,6 +22,8 @@ export type FrontDoorConfig = {
   deliverDeadlineSeconds: number; // 60 unless the scenario says otherwise
   // Called after a new order is saved. The harness pipeline (discovery, build, ...) hooks in here.
   onOrder: (order: Order) => void;
+  // Counts deliveries in progress per version, so a switch can let the old version finish them.
+  traffic: Traffic;
 };
 
 // Seconds kept back from the deadline so our answer reaches Sim Hours in time.
@@ -172,7 +175,14 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
       };
       final = false;
     } else {
-      ({ result, final } = await forwardToVersion(live.url, live.version, input));
+      // The live version is read once, here. If a switch happens while this delivery is
+      // being worked on, it still finishes on the version it started on.
+      const done = config.traffic.begin(input.product_id, live.version);
+      try {
+        ({ result, final } = await forwardToVersion(live.url, live.version, input));
+      } finally {
+        done();
+      }
     }
 
     const order = [...store.orders.values()].find((o) => o.product_id === input.product_id);
