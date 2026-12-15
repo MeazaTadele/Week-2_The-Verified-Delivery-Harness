@@ -221,7 +221,25 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 - Nemotron 3 Ultra and Kimi K3.1 answered well when they answered, but slowly (113-127 s) or not at all (timeout, 503 "queue full").
 - GLM 5.3, MiniMax M3.1 and Gemini 3.8 Flash did not answer in time or were overloaded. OpenRouter's free GLM and OpenCode Zen's free models refused with 429 (free limit reached): not usable here.
 
+**Why the two weaker answers failed** (from the code they returned, read by hand on 15 Dec):
+- **qwen3.8-27b, call 1 (2/12):** an unfinished file. It wrote the day-counting helper, then a `decide` that ignores every rule and always returns `decline`. The 2 cases it "passed" were the two whose right answer is decline. It looks finished at a glance; only running the cases shows it is empty.
+- **Nemotron 3.5 Lightning, call 1 (4/12):** the rules were right, but one name was wrong. The last line returns `needs_approval`, a name that does not exist (the variable is `needsApproval`), so the code crashes on every refund and credit path. The 4 cases that passed (defective, final sale, gift, defective final sale) return earlier, before that line.
+- Both are the kind of mistake the gate catches by running checks, and the crash message would tell a second try exactly what to fix.
+
 **Limits of this trial:** one small function, not a whole app; 2 calls per model; one time of day (busy queues change by the hour); Gemini was called through Google's own endpoint because the cloud session's proxy adds the key only there. It says which models can write correct rule code, not how many calls a full build needs.
+
+## D16. Apps start from a generic template; the agent writes the product logic (15 Dec 2026)
+
+**Meaza's choice:** "i accept the template", with the condition that it must not lower quality.
+
+**What it means:** each product repository starts from a template the harness provides: the parts every app needs (receive a delivery, call the world's tools, never act twice on a repeat, handle approval webhooks, retry when a service is down). The coding agent writes everything specific to the client from the mold: the rules, the decisions and the replies.
+
+**Conditions that keep quality (from the discussion):**
+1. The template is generic: nothing refund-specific, because Friday's app is different (scheduled jobs, other services).
+2. The checks test the whole app's behaviour, template included, not only the agent's part.
+3. `CLAIMS.md` says plainly which parts come from the template (harness code) and which the agent wrote.
+
+**Why:** the plumbing is graded hardest (exactly once, availability, safety) and is easy to get subtly wrong; written once and tested, it is the same in every build. It also needs far fewer free model calls per build (an estimate, not measured).
 
 ## Open decisions
 
