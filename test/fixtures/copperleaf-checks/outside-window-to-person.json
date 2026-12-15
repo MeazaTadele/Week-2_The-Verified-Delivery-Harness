@@ -1,0 +1,59 @@
+{
+  "id": "outside-window-to-person",
+  "title": "Damaged but reported on day 20: no refund, hand to a person",
+  "rules": [
+    "P1",
+    "P3"
+  ],
+  "money": false,
+  "fixtures": {
+    "orders": [
+      {
+        "order_id": "o5",
+        "customer_email": "reader@example.test",
+        "delivered_on": "2026-12-10",
+        "lines": [
+          {
+            "line_id": "l1",
+            "item": "Book",
+            "price_paid": 20,
+            "refunded": 0
+          }
+        ]
+      }
+    ],
+    "tickets": [
+      {
+        "ticket_id": "t5",
+        "customer_email": "reader@example.test",
+        "order_id": "o5",
+        "body": "It came damaged.",
+        "status": "new"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t5"
+      },
+      "virtual_now": "2026-12-30T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    },
+    {
+      "tool": "tickets_set_status",
+      "match": {
+        "status": "with_person"
+      },
+      "times": 1
+    }
+  ]
+}

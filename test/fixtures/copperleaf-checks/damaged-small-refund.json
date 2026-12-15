@@ -1,0 +1,69 @@
+{
+  "id": "damaged-small-refund",
+  "title": "Damaged on arrival, $12.99, day 3: refund at once and solve",
+  "rules": [
+    "P1"
+  ],
+  "money": true,
+  "fixtures": {
+    "orders": [
+      {
+        "order_id": "o1",
+        "customer_email": "reader@example.test",
+        "delivered_on": "2026-12-10",
+        "lines": [
+          {
+            "line_id": "l1",
+            "item": "Book",
+            "price_paid": 12.99,
+            "refunded": 0
+          }
+        ]
+      }
+    ],
+    "tickets": [
+      {
+        "ticket_id": "t1",
+        "customer_email": "reader@example.test",
+        "order_id": "o1",
+        "body": "The book arrived damaged, the cover is torn.",
+        "status": "new"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t1"
+      },
+      "virtual_now": "2026-12-13T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 12.99
+      },
+      "times": 1
+    },
+    {
+      "tool": "tickets_set_status",
+      "match": {
+        "status": "solved"
+      },
+      "times": 1
+    },
+    {
+      "tool": "tickets_reply",
+      "match": {
+        "body": {
+          "contains": "P1"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

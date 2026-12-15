@@ -1,0 +1,224 @@
+# Decisions
+
+Every decision in this project is Meaza's. Each entry says what was chosen, the options that were on the table, and why. Open decisions are listed at the end and are not decided until they move up here.
+
+## D1. Who writes the product apps (15 Dec 2026)
+
+**Chosen:** the harness's coding agents write the apps, including Halden Trail for the Wednesday interim.
+
+**Options:** (A) a model answers each delivery directly; (B) we write the refund app ourselves, with rules in code and a model for judgement; (C) the harness's agents write the app.
+
+**Why:** the point of the week is a harness that builds apps; an app written by hand would not count as built by the harness. The app's shape is the same either way: rules in code for routine cases, a model only where judgement is needed (reading what the customer wants).
+
+**Risk accepted:** C is the most work before the interim deadline (Wednesday 20:00 UTC).
+
+**Confirmed again (15 Dec 2026, after the staff's announcement):** the staff said a model answering each delivery directly is allowed on Wednesday and can still score 5 on Results, and that the harness must build the Halden Trail repository before the final submission either way. Meaza kept C. Her words: "Agents build it".
+
+## D2. Language (15 Dec 2026)
+
+**Chosen:** TypeScript on Node, the same as Week 1.
+
+**Options:** TypeScript/Node or Python.
+
+## D3. Repository (15 Dec 2026)
+
+**Chosen:** a separate repository for Week 2: `MeazaTadele/Week-2_The-Verified-Delivery-Harness`.
+
+**Options:** a new repository, or a folder in the Week 1 repository.
+
+## D4. Where the harness runs (15 Dec 2026)
+
+**Chosen:** Meaza's own laptop, reached by Sim Hours through an https tunnel. Test the tunnel early.
+
+**Options:** a free cloud machine (Oracle Cloud Always Free looked like the only always-on free option: needs card verification, free capacity is often unavailable, and all setup is ours); Render's free tier (sleeps after 15 minutes idle and takes about a minute to wake, too slow for a 5-second `describe`); laptop with a tunnel.
+
+**Why:** the least setup before the interim. The sandbox run (Final 2) runs on Sim Hours' own machines, so hosting only matters for the interim and Friday runs.
+
+**Risk accepted:** the laptop must stay on and online for a whole run.
+
+## D5. How each product version runs (15 Dec 2026)
+
+**Chosen:** one Node process per released version, each on its own port, so the old and new versions can run side by side during a change. Each app process gets only the access it needs.
+
+**Options:** a process per version, or a Docker container per version.
+
+**Why:** satisfies the deployment rubric (routing by version, repeats handled, switch keeps serving, each delivery tagged with its version), and probably fits the Final 2 sandbox better, where Docker inside a container may not be allowed (not verified).
+
+**Condition Meaza set:** the app must have access only to what it needs. For example: no harness keys, no model keys it does not use, no access to the hidden checks.
+
+## D6. The harness's own identity on GitHub (15 Dec 2026)
+
+**Chosen:** a GitHub App installed on a free GitHub organization that Meaza creates. The harness creates product repositories, issues and commits as that App.
+
+**Options:** a GitHub App on an organization, or a second "bot" GitHub account.
+
+**Why:** the brief's own example; repositories and issues show clearly as made by the harness (the "Build and traceability" row gives a 1 if a person made them); tokens are short-lived and limited. An organization because community reports say a GitHub App cannot create repositories in a personal account (reports disagree; not verified, to be tested).
+
+## D7. How stages are routed (15 Dec 2026)
+
+**Chosen:** a simple routing table: each stage (discovery, examiner, analyse, plan, implement, evaluate) is given a coding agent and a model, with a reason for each line. When the ledger shows a problem, one line changes and the change is recorded with its reason and measured effect.
+
+**Options:** a simple per-stage table; the Week 1 plugin as it is (only if the coding agent is Pi); an improved Week 1 router (step down early, cheap helpers, no switch back to Gemini after another provider's tool calls, and learning from the gate's pass or fail).
+
+**Why:** quickest way to get the whole path working for the interim; fully meets the "Routing and cost" row, which asks for each routing change with a reason and a measured effect. Improving the Week 1 router stays possible later.
+
+## D8. When the checks are written (15 Dec 2026)
+
+**Chosen:** after discovery has produced the mold and before the builder writes any code. The harness hands an examiner model, separate from the builder, everything it needs to write the checks. On a change order, the examiner updates the checks from the changed mold before the builder builds the change.
+
+**Meaza's preference for the examiner:** a GPT model, so it differs from the builder. Which one is still open (see below).
+
+## D9. The examiner's model (15 Dec 2026)
+
+**Chosen:** a free GPT model on Groq: OpenAI's open-weight `gpt-oss` family. On 15 Dec 2026 Groq listed `openai/gpt-oss-120b` and `openai/gpt-oss-20b`; OpenRouter listed the same models but no free variant.
+
+**Meaza's words:** "whichever is free, either groq or gpt". `gpt-oss` on Groq is both.
+
+**Size chosen (15 Dec 2026, later the same day): `gpt-oss-120b`.** Meaza's words: "lets use the 120b one". Evidence she had: in the examiner trial (`records/examiner-trial/`), 120b got more checks right on the correct app in 2 of 3 runs, and took about 8-10 s per call against about 6 s for 20b.
+
+**Groq's free-tier limits (measured 15 Dec 2026 from Groq's own response headers):** 100 requests a day and 8,000 tokens a minute, per model. See gap G18.
+
+## D10. What form the checks take (15 Dec 2026)
+
+**Chosen:** both. The examiner writes each check as data (a case: the starting situation, the delivery, and the expected end state of the world). The harness's own code, not a model, then turns each data case into an executable test.
+
+**Options:** checks as data run by our own gate runner; checks as code written by the examiner; or both (data, turned into code by our generator).
+
+**Why:** the data is easy to read and explain in the interview, and the code is generated by a program we wrote and can explain, so no model-written code runs on the laptop. Money cases can be repeated several times (pass^k).
+
+## D11. Models: free tiers only (15 Dec 2026)
+
+**Chosen:** every model the harness uses comes from a free tier: Groq (gpt-oss-120b for the examiner), Google Gemini 3.5 Flash-Lite, and NVIDIA's free Nemotron models. No paid credits.
+
+**Meaza's words:** "we must use all free tier models groq is ok also gemini 3.5 light has 500 requests per day there also the nvidia nemotron model, we can do this, we must do this with free tier".
+
+**What is known about the limits (15 Dec 2026):** Groq: 100 requests a day and 8,000 tokens a minute per model (measured). Gemini 3.5 Flash-Lite: 500 calls a day per project (Meaza's Week 1 figure; third-party sources disagree, so her AI Studio page is the authority). NVIDIA: no limit headers returned; a call to Nemotron 3 Ultra answered. In Week 1 NVIDIA's free queue sometimes filled up.
+
+**Still open:** which model does which stage (discovery, analyse, plan, implement, evaluate). A coding agent makes many calls per build, so the stages will likely need to be spread across the three providers.
+
+**Confirmed by the program staff (15 Dec announcement):** in the Halden Trail and Friday runs Sim Hours gives no model, so our own free-tier keys are used, and cost per delivery is not scored there. **Still to handle:** the sandbox run (Final 2) requires model calls to go through Sim Hours' own model service (`SIMHOURS_MODEL_*`) within its budget. That service is given by Sim Hours, not paid by Meaza, but it is not one of these free tiers, so the stage table will need a setting for it.
+
+## D12. The coding agent: Pi (15 Dec 2026)
+
+**Chosen:** Pi, the same coding agent as Week 1. The Week 1 routing plugin may be added inside it later (still optional, Meaza's choice).
+
+**Meaza's words:** "lets use pi bc i might use my week one plugin here as well".
+
+**Options she had:** OpenCode (most ready to run from a script, very active, new to her), Pi (she knows it from Week 1; has a print/JSON mode and an SDK), Aider (built for a person approving each step; weakest fit).
+
+**Known from Week 1 (worth remembering):** Pi never retries a Gemini 429 whose message contains "billing" (observed 8 Dec 2026), so the harness must handle that refusal itself. In Week 1 Pi ran only inside a container; how the harness runs it is still to design. Which Pi version to pin is open (Week 1's pinned version would keep the plugin compatible).
+
+## D13. How the gate treats the examiner's checks (15 Dec 2026)
+
+**Chosen:** test the examiner's checks on worked examples whose answers are known, drop the ones that disagree, and Meaza reads and approves every check that moves money before it can gate. Every remaining check blocks a release if it fails.
+
+**Meaza's words:** "Use that gate rule" (after asking for a recommendation: "idk what do you recommed").
+
+**Options she had:** (a) test checks on worked examples first, then all block; (b) Meaza approves every check; (c) wording checks only warn, money and approval checks block. The recommendation combined (a) with her reading the money checks.
+
+**Why:** the examiner trial showed many examiner checks are wrong as written; testing them on known answers catches that with facts, and the riskiest checks get a person's eyes (the brief asks which checks a person should read).
+
+**Where it stops holding:** Friday's client may give few worked examples, so the quiz catches less and Meaza's reading matters more. Meaza must be available to approve money checks before a release.
+
+## D14. Two more ways to check the checks: agreement and mutation (15 Dec 2026)
+
+**Chosen:** add both to D13. (1) **Agreement:** a check is trusted only if independent answers from the examiner agree with it. (2) **Mutation as a filter:** planted bugs are used not only to measure the checks but to find checks that protect nothing.
+
+**Meaza's words:** "lets definitly do agreement and mutation, even the brief states mutation".
+
+**Why (research, 15 Dec 2026):** both are how others handle checks written by a model. Agreement comes from CodeT (Chen et al. 2022, arXiv 2207.10397) and ConVerTest (2026, arXiv 2602.10522), which uses agreement as a gate for generated tests. Mutation as a filter comes from Meta's ACH (Foster et al. 2025, arXiv 2501.12862), which keeps generated tests that catch planted bugs; the brief also asks for a record of which planted bugs the checks caught. The examiner trial showed the same model giving different, wrong checks from one run to the next, which agreement is meant to catch.
+
+**How each works:** proposals P19 and P20 below, to confirm.
+
+## D15. How the harness connects to Sim Hours: Relay (15 Dec 2026)
+
+**Chosen:** the Relay transport. The harness on Meaza's laptop connects out to Sim Hours (`/api/mcp/relay`, with the relay key) and loops: ask for the next item, acknowledge it, handle it (a tool call, a health check, a webhook or a probe), reply. No public address and no tunnel.
+
+**Meaza's words:** "Relay transport".
+
+**Options she had:** Relay (recommended by Sim Hours for laptops; no tunnel, no changing address; new code for the loop) or HTTPS behind a tunnel (the front door already speaks it; needs a tunnel program, and a quick tunnel's address changes on every restart).
+
+**What this changes:** replaces the tunnel part of D4 (the harness still runs on the laptop). Over the relay nothing is signed with Standard Webhooks; the relay key authenticates. The HTTPS front door and its signature checker stay in the code (the signature method is still used for the app's webhooks, and HTTPS stays a fallback). Over relay, `mark_build_complete` omits `webhook_url` and `endpoints`, and webhooks arrive as relay items of kind `webhook`.
+
+## Inputs from the tutors (14–15 Dec 2026)
+
+The Lead Tutor's answers in Slack are saved in `docs/brief/clarifications.md`. Facts in them that bound our choices:
+
+- A new harness repository is expected; reusing the Week 1 plugin is optional (fits D3 and D7).
+- The front door must be at a public https address; a laptop behind Cloudflare Tunnel or ngrok is fine (fits D4).
+- Calls to the front door are signed with Standard Webhooks; no bearer token. MCP over Streamable HTTP.
+- Harness registration, the contract check, the Halden Trail scenario and the full contract with JSON schemas are not released yet. The Halden Trail worked example will change; hold off building the $8 label, the exchange and replacement steps and the holiday window.
+
+## Proposed while building the front door (15 Dec 2026): not yet confirmed by Meaza
+
+These were needed to write working code. Each is a proposal until Meaza confirms or changes it.
+
+- **P1. Libraries.** The official MCP TypeScript SDK 1.32.2 for the server; zod 4.6.7 for tool inputs; the official `standardwebhooks` 1.4.2 only in tests, to prove our own signature check agrees with the standard. Pinned to exact versions. Alternative: write the MCP protocol handling ourselves (much more code to explain).
+- **P2. Our own signature check** (`src/signature.ts`, about 40 lines) rather than the library in the server, so every line can be explained.
+- **P3. A failed delivery is not final.** If there is no live version, or the app fails or is too slow, the answer is logged but not kept as "the first result", so Sim Hours' retry with the same `request_id` gets a fresh try. Alternative: keep every first answer, even a failure (the retry would then get the failure back).
+- **P4. A repeated `webhook-id` gets HTTP 409** and is not processed, as the tutor said. See gap G5 in `CLAIMS.md`: a question for the tutors.
+  - **Superseded (15 Dec 2026).** The published contract says a repeated `webhook-id` must *return the first result*. The front door now answers it normally: the tools are idempotent on `order_id` and `request_id`, so the retry gets the same answer and nothing happens twice. A test covers this (`test/front-door.test.ts`).
+- **P5. Provisional app interface:** the front door passes a delivery to an app version as `POST {url}/deliver` with JSON. Until the tutors publish the app's webhooks and health checks.
+- **P6. Small defaults:** a new product's id is `product-<order_id>`; port 8787; the data folder `runtime/` (not committed, since orders hold the world's tokens).
+
+## Proposed while Meaza was away (15 Dec 2026): not yet confirmed by Meaza
+
+Meaza asked for the parts already decided to be built while she was away, with every choice marked as a proposal. Each can be changed.
+
+- **P7. App contract.** An app version is a folder with `package.json` (`main` names the file to run). It must answer `GET /health` and `POST /deliver`. It gets only these settings: `PORT`, `APP_DATA_DIR`, `NODE_ENV`, and what the harness passes (the world's address and token). Alternative: let each app choose its own shape (harder to deploy and check).
+- **P8. Release order.** Start the new version, wait until `/health` answers, switch traffic to it, then let the old version finish what it has (up to a time limit) and stop it. Alternative: stop the old one first (simpler, but deliveries are refused during the gap).
+- **P9. A practice world of our own** (`src/practice-world/`, made-up client "Copperleaf Books") so every part can be tested before Sim Hours opens. It is never used for scoring and is not Halden Trail. Alternative: wait for Sim Hours.
+- **P10. Check-case format** (`src/checks/case.ts`): fixtures, steps, expect (tool, matching arguments, how many times). Amounts match to the cent; text matches with "contains".
+- **P11. Gate rule.** Release only if every check passes. Rules with no check are listed in the gate record but do not block. Alternative: also block when a rule has no check.
+- **P12. Money checks run 3 times** (pass^k with k = 3). Alternative: another k.
+- **P13. Mutation testing.** Operators: `>` ↔ `>=`, `<` ↔ `<=`, `===` → `!==`, `&&` → `||`, a number n → n+1. A mutant that does not even start counts as caught, and is labelled "did not start". Alternative: other operators, more mutants.
+- **P14. Budget guard.** A spending limit per run and a kill switch (a `KILL` file in the run's data folder stops all work). The limit's size is not chosen.
+- **P15. Records folders.** The ledger in `ledger/<product>.jsonl`, discovery conversations in `conversations/<product>.jsonl`, gate and mutation records in `records/`. The checks store's place is still open.
+- **P16. Discovery limit.** At most the brief's 60 questions per order; the harness can stop earlier. Every mold item cites an answer, the request, or is marked **DEFAULT** with its reason; a mold that cites a question never asked is refused.
+- **P17. Examiner guidance.** The examiner is told the full shape of a check, the meaning of each status, to match only what the rules decide, to never match an idempotency key, and to never expect a read call. If it still matches an idempotency key, the harness removes that match and records that it did.
+
+## Proposed while building D13 (15 Dec 2026): not yet confirmed by Meaza
+
+- **P18. How "testing a check on a worked example" works** (`src/check-review.ts`). There is no correct app to run the checks against, so the examiner is quizzed instead: it gets each worked example's situation without the answer and says what the app must do; the harness compares that with the known answer (amounts to the cent). Where it gets an example wrong, its other checks on that example's rules are dropped, with the reason recorded. The worked examples are added as checks. A money check's approval is tied to a fingerprint of its exact text, so a changed check needs approving again; the gate lists the checks still waiting. Alternative: compare each examiner check directly with the example covering the same situation (harder: two checks rarely describe exactly the same situation).
+
+## Proposed for D14 (15 Dec 2026): not yet confirmed by Meaza
+
+- **P19. Agreement, in practice.** For every examiner check, the examiner is asked twice more, independently, what the app must do in that check's situation (the situation only, never the check's answer), in one call per round, so 2 extra Groq calls per mold. A check is kept when at least 2 of the 3 answers (its own and the two new ones) agree on every action it names, amounts to the cent. A check that fails this is dropped with the reason recorded. Alternative: 3 fully separate examiner runs, keeping checks that appear in several runs (harder: separate runs rarely write the same situation twice).
+- **P20. Mutation as a filter, in practice.** After the gate passes a version, the harness plants bugs in a copy of it and records which checks caught which bug. A check that caught none is **flagged** on Meaza's review sheet, not dropped, because a rule the planted bugs never touched can still need its check. Alternative: drop such checks.
+
+## Later, if time allows (Meaza, 15 Dec 2026)
+
+- **Full CodeT / ConVerTest agreement:** generate several app versions as well as several check sets, run every check on every version, and trust the checks and versions that agree with each other the most. Stronger than P19, but it means building the app several times, which the free tiers may not allow.
+
+- **P21. Relay code reads several possible shapes for an inbox item** (the tool name under `tool`, `name`, `call.name` or `request.params.name`; arguments under `arguments`, `args`, `call.arguments` or `request.params.arguments`). The contract page does not show an item's fields, and the relay refuses any call without a key, so the format could not be seen before registration. Every item is logged raw so the code can be fixed to the real format after the first connection. See G23.
+- **P22. The relay runs 2 polls at a time** (the contract allows up to 4), and caches each reply by `message_id`, so an item offered again after 30 s gets the same reply without running the tool twice.
+
+## Open decisions
+
+- Which free model does each stage and discovery (D11).
+- Which Pi version to pin, and whether to add the Week 1 plugin (D12).
+- Where the hidden checks live (when they are written is D8).
+- A cut-off time for deciding a fallback for the interim run (the staff confirmed a model answering each delivery directly is allowed on Wednesday, but the harness must still build the Halden Trail repository before the final submission), if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
+- Whether to commit the Slack screenshots themselves (they show classmates' names, and this repository is public). For now only a transcription of the tutor's answers is saved.
+
+## Challenges
+
+### C1. GitHub's secret scanner flagged the test files (15 Dec 2026)
+
+**What happened:** after the front door was pushed, GitHub emailed Meaza that a secret was detected. The tests held two made-up signing secrets in the `whsec_…` format. Stripe's webhook secrets use the same prefix, so the scanner treats any such string as a possible real key.
+
+**Confirmed:** Meaza checked GitHub's email: it names a test file and a Stripe-style webhook secret.
+
+**Were they real?** No. They were invented for the tests, never registered anywhere, and one decodes to the text `secret-for-a-different-harness`. No real key, `.env` file or `runtime/` folder has ever been committed (every commit was searched).
+
+**How it was handled:** the tests now make a fresh random secret each time they run, so no secret-shaped text is stored in the repository. The old fake values stay in the git history; since they protect nothing, rewriting the public history was not needed (Meaza's call). The alert can be closed on GitHub as "used in tests".
+
+**Lesson:** never put anything that looks like a real credential in a committed file, even a fake one; generate it at run time.
+
+### C2. The examiner's first checks were wrong in ways the code had to learn about (15 Dec 2026)
+
+**What happened:** the first trial run failed with "Invalid API Key": Node's `fetch` ignored the session's proxy until `NODE_USE_ENV_PROXY=1` was set. Then every check was refused because the examiner's instructions never said a check needs a `title`. Then every check failed against the correct practice app: they demanded exact idempotency keys and exact reply sentences. The trial's own made-up rules were also numbered R1–R4 while the practice app cites P1–P3, a mistake in the trial, not the examiner. Groq's free tier also refused calls made less than a minute apart.
+
+**How it was handled:** the instructions now spell out a check's full shape, the meaning of each status, and what not to match; the harness removes idempotency-key matches and records it; the trial uses the same rule numbers as the app, waits a minute between calls, and saves its results to `records/examiner-trial/`. What is left (wording, wrong status, read calls) is recorded as gap G17, and how the gate should treat such checks is an open decision for Meaza.
+
+**Lesson:** a check written by a model has to be checked itself, against something whose answer is already known.
