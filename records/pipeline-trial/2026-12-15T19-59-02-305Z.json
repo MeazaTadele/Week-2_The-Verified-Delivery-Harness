@@ -1,0 +1,87 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "order": {
+    "state": "failed",
+    "stage": "examiner",
+    "note": "the examiner's replies could not be read twice"
+  },
+  "world_record": {
+    "questions": [
+      {
+        "persona_id": "lena",
+        "question": "Lena: write the rule as you'd tell a new hire — what makes a damaged-book ticket eligible for an automatic refund (order age, item type, proof needed), and what's the largest amount we may refund with no approval at all?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena: which requests must never be auto-refunded and go to a person instead? Examples: no photo of the damage, order not found, several books on one order, damage that looks like misuse, second refund request on the same order. And what proof is mandatory before any refund?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena: for an eligible ticket, what exactly goes back to the customer — the book price only, or also postage and sales tax? And is the $50 approval trigger measured on that full refund amount, or just the book line item? Give me one worked example with numbers.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena: the 14-day clock — delivery counts as day 0, so is a ticket filed on day 14 exactly still eligible, and day 15 not? If a customer sends the photo at 11:59pm on day 14 but we only read the ticket at 9am on day 15, do we refund or hand it to a person? Which timezone decides?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena: pick one for a refund over $50 — (A) refund now and log it in #approvals, (B) wait in #approvals for your reply and refund only after, or (C) wait, but hand the ticket to a person if you haven't replied within X hours. If B or C, what is X, and what do we tell the customer meanwhile?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar: for a refund ticket, what can the software actually rely on? Which fields are present (order id, delivery date, item lines, photo attachment), and how do we get the delivery date from payments_get_order? If a needed field is missing or the order can't be found, should that always go to a person?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar: system side only — if the same order's ticket arrives twice (duplicate message, or the customer replies later), how do we tell we already refunded it, and do we refund again? If payments_refund errors or times out, do we retry, how many times, and which ticket statuses mark 'refunded' vs 'handed to a person' vs 'waiting on Lena'?",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only. Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar: idempotency_key — what should it be built from: ticket ID, order ID, or order+item? If the customer files a second ticket for the same order and the key is ticket-based, we'd refund twice — is that acceptable or should the key block it? Where is the key persisted so a retry reuses the same one, and what does payments_refund return when the key was already used?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena: you own success. After a month, which numbers tell you this is working — auto-refund rate, dollars wrongly refunded, average time to refund, tickets wrongly handed to a person? What number counts as good vs bad? And is there a daily cap (refunds or total value) above which everything should just go to a person?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar: system mechanics of the approval step — does chat_request_approval post to #approvals and give us Lena's reply back, or is it fire-and-forget until she answers? While we wait, should the ticket stay open, get a status, or close? And if she replies 'no', do we still refund or hand the ticket to a person?",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena: three yes/no answers, nothing else needed. (1) 'Full refund' = the book price only, or book + postage + tax? (2) Must the customer send the damaged book back before we refund? (3) If an order had 3 books and only 1 arrived damaged, do we refund the whole order or just that one book's line?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Omar: name the exact fields, not policy. When we call payments_get_order, does the response include a delivery/delivered date, or only amounts and lines? And does payments_refund take an amount we compute, or does it refund the order as-is? One line each, field names as they appear in test mode.",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena: two test tickets — just give the action for each. A: 2 books on one order, one arrived damaged, order total $60, photo attached, filed on day 14. B: single book, $48, damaged on arrival, no photo of the damage. For each: refund amount in dollars, does it need my approval in #approvals, or hand to a person? What if A and B both arrive on the same day?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      }
+    ],
+    "releases": [],
+    "changes": []
+  },
+  "minutes": 9.20145,
+  "log": [
+    "[0s] order trial-1: discovering / discovery: asking the client's people",
+    "[109s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)",
+    "[109s] order trial-1: testing / examiner: writing the hidden checks",
+    "[550s] order trial-1: failed / examiner: the examiner's replies could not be read twice",
+    "[552s] order: {\"state\":\"failed\",\"stage\":\"examiner\",\"note\":\"the examiner's replies could not be read twice\"}"
+  ]
+}

@@ -307,6 +307,9 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 - **P51 (C11 cause C). The agreement filter (D14, as proposed in P19)**, `src/agreement.ts`. The examiner predicts each check's outcome twice more, without the check's answer: each delivery's status, the money amounts, and whether an approval is asked for. A check is kept when at least one prediction agrees (2 of 3 votes) or no prediction speaks about it; otherwise it moves to `dropped/` with the reason, and `agreement.json` records every vote. An unreadable round is tried again (up to 2 extra tries). If the model is down, every check is kept and the failure is recorded. It runs before Meaza approves the money checks, so she only reads checks that survived. Tried on trial 12's real checks: kept the 11 that match the mold and dropped r9 and r14, the two that contradicted it. In an earlier try with one broken round, a single vote dropped a good check (r6); the retry is the fix for that. Where it stops holding: the votes come from the examiner's own model chain, so a misreading it repeats survives; a 1-1 tie keeps the check; "handled" against "rejected" counts as a disagreement although which one Sim Hours wants is unknown (G33).
 - **P52 (C11 cause D). The judge remembers its answers.** The same question about the same text gets the same answer, in the gate and in the shift (which also helps the consistency score when Sim Hours re-sends a request). Every answer is written to `judgements.jsonl` with the model that gave it. Where it stops holding: a wrong first answer is repeated every time; the memory is lost when the harness restarts.
 - **P53 (C11 cause E). The app's tool list leaves out the harness's own tools** (view, ask_person, practice_reset, mark_build_complete, report_change_live), for the builder and the stand-in world, and AGENTS.md says the app may call only the listed tools.
+- **P54. The model order under D24** (`src/harness.ts`). Examiner: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, Gemini 3.5 Flash, Gemma 4 31B, then Nemotron 3 Ultra with 16,000 tokens and 280 s (so it stops before NVIDIA's 300 s limit). Judge: Gemma 4 26B added before Nemotron Lightning. Gemma 4 is on the same free Gemini key with 14,400 requests a day (Meaza's AI Studio screenshot), 30 a minute and 16,000 tokens a minute; it answered "high demand" when tried, so its quality is untested. Tried on trial 13's mold, Gemini 3.1 Flash-Lite wrote the checks in 7-13 s. Where it stops holding: the examiner is now mostly Gemini, the same family as the builder's second choice (G37); builder's first choice is Qwen (NVIDIA).
+- **P55. The examiner's second try also happens when fewer than half the mold's rules have a check**, and names the rules with none (`src/examiner.ts`). Why: Gemini Flash-Lite wrote 3 checks for 15 rules; with the retry it wrote 5 checks that each cover several rules. A check may also cite one of the mold's decisions (D1, D2...), not only its rules: two good checks had been rejected for citing D3 and D7. When both replies are unreadable, the error now keeps each reason and reply length (in trial 13 the reasons were thrown away).
+- **P56. Plain-text answers from a provider's gateway move the chain on** (`chain` in `src/llm.ts`: "upstream", "not valid JSON", "Unexpected token"). Why: NVIDIA's 300-second timeout answered in plain text, and the chain stopped instead of trying the next model.
 - **P46. A mold reply with no JSON is asked again** (`src/discovery.ts`), up to 3 tries in all. Why: in the sixth pipeline trial Qwen4's mold reply held no JSON object and the whole order failed at the end of discovery. The seventh trial showed the cause: Qwen4 spent 5,097 of its 8,192 answer tokens thinking, so the mold was cut off. Discovery's Qwen4 now has 24,000 tokens and 4 minutes.
 - **P47. A model's JSON reply is read up to the end of its first complete object** (`parseJsonReply` in `src/llm.ts`), and the examiner is asked again when its reply cannot be read. Why: in the eighth pipeline trial the examiner's reply had text after its JSON, and the order failed on reading it.
 - **P39. The mold writer is told the contract's delivery kinds** (`CONTRACT_TRAFFIC` in `src/discovery.ts`). Why: in the first pipeline trial it invented kinds (`automated_refund`), so the app rejected every real `ticket.created` and failed all checks (C9).
@@ -351,6 +354,18 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 **Note:** every fix made on 15 Dec evening (P46-P53, C10, C11) is model-independent, so it applies to Gemini too. A new Gemini key must come from a new Google project (the free allowance belongs to the project) and goes only into `.env` on the laptop.
 
 **Also decided (15 Dec evening):** "Fix all five" causes found in the trial 12 investigation (C11). How each fix works is proposal P49-P53.
+
+## D23. Kimi first for the examiner, then Nemotron, then Groq (15 Dec 2026, night) - replaced by D24
+
+**Meaza's words:** "Use Kimi first, then Nemotron then Groq". Tested alone on trial 13's mold, Kimi K3.1 Pro worked for exactly 300 seconds and NVIDIA answered with plain text ("upstream r...", almost certainly an upstream timeout) instead of a reply. 300 s looks like NVIDIA's own limit per request (inferred from the round number, not documented). Replaced by D24 before any run used it.
+
+## D24. NVIDIA and Gemini only; Groq dropped (15 Dec 2026, night)
+
+**Meaza's words:** "use only nvidea and gemini models for everything drop groq bc it is causing problems i also have new gemini key ... lets just go stright to the practice test".
+
+**Why:** as the examiner, Groq's gpt-oss-120b worked about 3 times in 8 tonight (too large for its 8,000 tokens a minute, or "failed to generate JSON"), and each failure fell to a model that was cut off (C12).
+
+**The new Gemini key** goes only into `.env` on the laptop. It gives a fresh allowance only if it comes from a different Google project from the one whose limits Meaza showed (3.5 Flash-Lite at 501/500 that day).
 
 ## Open decisions
 
@@ -483,3 +498,11 @@ Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 
 **Result of the rerun:** every one of the 9 remaining failures is cause A, B or C. Judged against the mold, the app's behaviour was correct on all 13 checks. The judge also answered "unclear" for "Damaged book" on a day-15 ticket, so that refusal named the wrong reason (not damaged, instead of outside the window), although the outcome was still correct.
 
 **Lesson:** a gate that blocks a correct app is as harmful as one that passes a wrong one, and it also feeds the builder wrong feedback. The checks need checking before they gate (D13, D14).
+
+### C12. The examiner's replies were cut off or timed out (trial 13 and the Kimi test, 15 Dec night)
+
+**What happened:** trial 13 failed at the examiner: "the examiner's replies could not be read twice", with the reasons thrown away. Run again with every reply logged: Groq answered "Failed to generate JSON" (HTTP 400) after 17 s; the chain moved to Nemotron 3 Ultra, which wrote for 185 s and stopped at exactly its 8,192-token limit, so its JSON was cut off mid-check. Then Kimi K3.1 Pro (D23), given 24,000 tokens, hit what looks like NVIDIA's 300-second limit and got a plain-text timeout, which the chain did not recognise.
+
+**Root cause:** one examiner request asks for every check plus the samples at once (5,000-8,000 tokens of answer). NVIDIA's thinking models spend much of their allowance thinking, and cannot finish within NVIDIA's 300 s. Gemini answers the same request in seconds.
+
+**What changed:** D24 (no Groq), P54 (Gemini first for the examiner, Gemma added), P55 (coverage retry, decision ids, kept reasons), P56 (gateway errors move on). A second option, splitting the examiner's work into smaller requests, was not built; it would let NVIDIA's models finish too.

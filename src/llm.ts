@@ -7,7 +7,7 @@
 import type { Usage } from "./ledger.ts";
 
 export type ModelRef = {
-  base_url: string; // e.g. https://api.groq.com/openai/v1
+  base_url: string; // e.g. https://integrate.api.nvidia.com/v1
   api_key_env: string; // NAME of the environment variable holding the key (never the key itself)
   model: string;
   max_output_tokens?: number; // some providers stop early by default (Groq's 20b stopped at 2048)
@@ -126,7 +126,7 @@ export function chain(links: { name: string; chat: ChatFn }[]): ChatFn & { lastM
         return result;
       } catch (error) {
         lastError = error;
-        if (!/\b(413|429|500|502|503|504)\b|Request too large|Failed to generate JSON|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message))) throw error;
+        if (!/\b(413|429|500|502|503|504)\b|Request too large|Failed to generate JSON|upstream|not valid JSON|Unexpected token|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message))) throw error;
       }
     }
     throw lastError;

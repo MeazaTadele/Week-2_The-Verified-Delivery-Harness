@@ -76,7 +76,8 @@ export const STAND_IN_FIXTURES = `The checks run in a stand-in world made from t
 - A reading call with no response fails with not_found, as a missing record would.`;
 
 export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
-  const ruleIds = new Set(input.mold.rules.map((r) => r.id));
+  // A check may cite a rule or one of the client's recorded decisions (D1, D2, ...): both are in the mold.
+  const ruleIds = new Set([...input.mold.rules.map((r) => r.id), ...input.mold.decisions.map((d) => d.id)]);
   const readingTools = input.tools.filter((t) => !isChangingTool(t as PublishedTool));
   const reading = new Set(readingTools.map((t) => t.name));
   // For each reading tool, the names of its inputs (e.g. helpdesk_get_ticket -> ["ticket_id"]).
@@ -89,6 +90,7 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
   let best: { cases: CheckCase[]; samples: CheckCase[]; rejected: ExaminerResult["rejected"]; adjusted: ExaminerResult["adjusted"] } | null = null;
   let usage: Usage = { input_tokens: 0, output_tokens: 0 };
   let retryNote = "";
+  const readErrors: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     const reply = await input.examiner(
       [
@@ -102,6 +104,7 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     try {
       parsedReply = parseJsonReply(reply.text) as typeof parsedReply;
     } catch (error) {
+      readErrors.push(`${(error as Error).message} (reply of ${reply.text.length} characters, ${reply.usage.output_tokens} tokens)`);
       retryNote = `\n\nYour last reply could not be read (${(error as Error).message}). Reply with the JSON object only.`;
       continue;
     }
@@ -112,10 +115,16 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading, readingInputs, moldText).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
     if (!best || cases.length + samples.length > best.cases.length + best.samples.length) best = { cases, samples, rejected, adjusted };
     const offered = (parsedReply.cases ?? []).length + (parsedReply.samples ?? []).length;
-    if (rejected.length * 2 <= offered && samples.length > 0) break;
-    retryNote = `\n\nYour last answer had these problems; write all the checks and samples again, fixing them:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}`;
+    // Rules no kept check covers. A small model can write 3 checks for 15 rules (Gemini Flash-Lite
+    // on 15 Dec night), so fewer than half covered also earns the second try, naming the gaps.
+    const uncovered = input.mold.rules.map((r) => r.id).filter((id) => !cases.some((c) => c.rules.includes(id)));
+    const fewCovered = uncovered.length * 2 > input.mold.rules.length;
+    if (rejected.length * 2 <= offered && samples.length > 0 && !fewCovered) break;
+    retryNote = `\n\nYour last answer had these problems; write all the checks and samples again, fixing them:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}${fewCovered ? `\n- these rules have no check at all: ${uncovered.join(", ")}. Write at least one check for EACH of them.` : ""}`;
   }
-  if (!best) throw new Error("the examiner's replies could not be read twice");
+  // The reasons are kept: in trial 13 they were thrown away, and the cause (a reply cut off at the
+  // model's token limit, C12) had to be found by running it again.
+  if (!best) throw new Error(`the examiner's replies could not be read twice: ${readErrors.join(" | ")}`);
   const { cases, samples, rejected, adjusted } = best;
 
   rmSync(join(input.storeDir, "samples"), { recursive: true, force: true });

@@ -18,7 +18,7 @@ import { approve } from "../src/check-review.ts";
 import { loadCases } from "../src/checks/case.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-for (const k of ["GEMINI_API_KEY", "NVIDIA_API_KEY", "GROQ_API_KEY"]) process.env[k] ??= "dummy-replaced-by-proxy";
+for (const k of ["GEMINI_API_KEY", "NVIDIA_API_KEY"]) process.env[k] ??= "dummy-replaced-by-proxy";
 process.env.ALLOW_LOCAL_WORLD = "1"; // the practice world is on http://localhost, not https
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const work = join(ROOT, "runtime/try-pipeline", stamp);

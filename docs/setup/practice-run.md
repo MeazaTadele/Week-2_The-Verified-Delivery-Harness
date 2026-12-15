@@ -13,7 +13,12 @@ This runs the whole harness once against Sim Hours' free practice scenario. It u
    ```
    npm install
    ```
-4. Check `.env` has every name listed in `.env.example`: `SIMHOURS_RELAY_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `GITHUB_BOT_TOKEN`, `GITHUB_BOT_USER`. Do not paste the values anywhere else, and crop them out of screenshots.
+4. Check the install works (no keys or internet needed); it should end with `fail 0`:
+   ```
+   npm test
+   ```
+5. Check `.env` has every name listed in `.env.example`: `SIMHOURS_RELAY_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `GITHUB_BOT_TOKEN`, `GITHUB_BOT_USER`. **`NVIDIA_API_KEY` matters most**: Pi writes the app with NVIDIA's Qwen4 first, and without the key Pi quits at once (C10). Do not paste the values anywhere else, and crop them out of screenshots.
+6. In Sim Hours, check (without pressing Start) that **factory-contract-check** is offered under My agents → Endpoints → my-factory → Start run. If only Halden Trail is offered, stop: starting it uses a graded attempt.
 
 ## The run
 
@@ -24,8 +29,8 @@ This runs the whole harness once against Sim Hours' free practice scenario. It u
    Wait for `relay connected; waiting for items`.
 2. In Sim Hours: **My agents → Endpoints → my-factory → Start run → factory-contract-check**. Not Halden Trail.
 3. Watch the terminal. You should see, in order:
-   - `order …: discovering / discovery` (questions to the people, about 1 minute)
-   - `testing / examiner` (the checks are written)
+   - `order …: discovering / discovery` (questions to the people, about 2 minutes)
+   - `testing / examiner` (the checks are written, then checked by the agreement filter: 5 to 10 minutes, because the slower NVIDIA model usually does it)
    - `testing / approval: waiting for Meaza to approve N money checks`
 4. **Approve the money checks** in a **second** PowerShell window, in the same folder (the product id is printed in the waiting line):
    ```

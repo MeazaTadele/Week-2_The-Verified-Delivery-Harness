@@ -2,7 +2,7 @@
 // deployer, the ledger and the GitHub bot. Both transports (relay.ts and server.ts) use this.
 //
 // Settings (in .env on the laptop, never committed):
-//   GEMINI_API_KEY, NVIDIA_API_KEY, GROQ_API_KEY   the free-tier model keys (D11)
+//   GEMINI_API_KEY, NVIDIA_API_KEY   the free-tier model keys (D11; Groq dropped in D24)
 //   GITHUB_BOT_TOKEN                                the bot's token (D18); without it, no product repository
 //   DATA_DIR                                        runtime folder (default "runtime"; never committed)
 //   BUDGET_USD                                      per-run budget for the kill switch (default 5)
@@ -23,7 +23,6 @@ import { ProductHome } from "./product-home.ts";
 import { runOrder, type PipelineConfig } from "./pipeline.ts";
 
 const NVIDIA = "https://integrate.api.nvidia.com/v1";
-const GROQ = "https://api.groq.com/openai/v1";
 
 // Discovery and the mold writer: Qwen4 on NVIDIA, then the builders' Gemini chain, NVIDIA Lightning last (P35, P45).
 const qwen = (maxTokens: number, timeoutMs: number) =>
@@ -39,14 +38,18 @@ function discoveryChain() {
   ]);
 }
 
-// The examiner: gpt-oss-120b on Groq (D9), a different family from the builders. Groq's free tier
-// allows 8,000 tokens a minute (G18), so a large tool list may be refused; then NVIDIA's largest
-// model, then Gemini 3.5 Flash as the last resort (proposal P36).
+// The examiner: writes the hidden checks and runs the agreement filter's predictions.
 function examinerChain() {
+  // D24 (Meaza, 15 Dec night): NVIDIA and Gemini only, no Groq. Order (P54): Gemini first, because it
+  // answers in seconds and its free allowance is per day; NVIDIA's thinking models were cut off or
+  // timed out at NVIDIA's 300-second limit on a full set of checks (C12). Nemotron 3 Ultra is last,
+  // with a limit of 16,000 tokens and 280 s so it stops before NVIDIA's gateway does.
   return chain([
-    { name: "gpt-oss-120b", chat: openAiCompatible({ base_url: GROQ, api_key_env: "GROQ_API_KEY", model: "openai/gpt-oss-120b", max_output_tokens: 8192, timeout_ms: 120_000 }) },
-    { name: "nemotron-3-ultra", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3-ultra-550b-a55b", max_output_tokens: 8192, timeout_ms: 240_000 }) },
-    { name: "gemini-3.5-flash", chat: geminiNative("gemini-3.5-flash", 8192, 180_000) },
+    { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 16_000, 180_000) },
+    { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 16_000, 180_000) },
+    { name: "gemini-3.5-flash", chat: geminiNative("gemini-3.5-flash", 16_000, 240_000) },
+    { name: "gemma-4-31b", chat: geminiNative("gemma-4-31b-it", 16_000, 240_000) }, // 14,400 a day free (P54)
+    { name: "nemotron-3-ultra", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3-ultra-550b-a55b", max_output_tokens: 16_000, timeout_ms: 280_000 }) },
   ]);
 }
 
@@ -57,6 +60,7 @@ function judgeChain() {
     qwen(1024, 12_000), // first since 15 Dec evening (D21, P45)
     { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 1024, 10_000) },
     { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 1024, 10_000) },
+    { name: "gemma-4-26b", chat: geminiNative("gemma-4-26b-a4b-it", 1024, 10_000) }, // 14,400 a day free (P54)
     { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 1024, timeout_ms: 12_000 }) },
   ]);
 }
@@ -81,7 +85,7 @@ export async function startHarness(options: { dataDir: string; log?: (m: string)
   const config: PipelineConfig = {
     dataDir: options.dataDir, store, deployer, ledger, guard,
     models: { questioner: discoveryChain(), moldWriter: discoveryChain(), examiner: examinerChain() },
-    modelNames: { discovery: "qwen4 + gemini chain (P35, P45)", examiner: "gpt-oss-120b chain (D9, P36)" },
+    modelNames: { discovery: "qwen4 + gemini chain (P35, P45)", examiner: "gemini + nemotron chain (D24, P54)" },
     judgeUrl: judge.url,
     home: token ? new ProductHome({ token }) : null,
     maxQuestions: 40,
@@ -107,7 +111,7 @@ export async function startHarness(options: { dataDir: string; log?: (m: string)
     version: pkg.version,
     repoUrl: process.env.HARNESS_REPO_URL ?? "https://github.com/MeazaTadele/Week-2_The-Verified-Delivery-Harness",
     harnesses: ["pi"],
-    models: ["qwen4-35b", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "kimi-k3.1-pro", "gemini-3.5-flash", "nemotron-3.5-lightning", "gpt-oss-120b"],
+    models: ["qwen4-35b", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "kimi-k3.1-pro", "gemini-3.5-flash", "nemotron-3.5-lightning"],
     deliverDeadlineSeconds: Number(process.env.DELIVER_DEADLINE_SECONDS ?? 60),
     traffic,
     onOrder,
