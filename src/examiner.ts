@@ -36,6 +36,7 @@ Match only what the rules decide: amounts, ids of the order, line and ticket, st
 Statuses (the app's answer to the delivery): "handled" means the app finished its work, including declining politely, asking the customer for details or handing to a person; "deferred" means the app is waiting, for example for an approval; "rejected" means the delivery itself could not be processed. Use "expect_status" only where the rules make the status clear.
 Dates: every rule about days uses the delivery's virtual_now; set virtual_now and the dates in the fixtures so the day count is exactly what you are testing.
 A repeated delivery or a repeated event must change nothing a second time: expect each change once.
+Expect a call only when a rule requires it in that situation. Never demand a reply wording, a channel, a status or any other name that the mold does not state: a check may ask only for what the client's people said.
 Set "money": true when money moves or an approval is asked for. "rules" lists the rule ids the check covers. "id" uses lower case letters, digits and hyphens.
 Shape of one check:
 {"id":"exactly-on-limit","title":"Refund exactly on the limit needs no approval","rules":["R2"],"money":true,"fixtures":{...},"steps":[{"kind":"ticket.created","payload":{...},"virtual_now":"2026-01-01T10:00:00Z","expect_status":"handled"}],"expect":[{"tool":"...","match":{...},"times":1}]}
@@ -81,6 +82,8 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
   // For each reading tool, the names of its inputs (e.g. helpdesk_get_ticket -> ["ticket_id"]).
   const readingInputs = new Map(readingTools.map((t) => [t.name, Object.keys(((t.inputSchema as { properties?: object }).properties ?? {}))]));
 
+  const moldText = JSON.stringify([input.mold.rules, input.mold.decisions, input.mold.success, input.mold.delivery_kinds]).toLowerCase();
+
   // One call; if many checks are rejected, or no sample survives, one more call with the reasons
   // named (P43). The better of the two answers is kept.
   let best: { cases: CheckCase[]; samples: CheckCase[]; rejected: ExaminerResult["rejected"]; adjusted: ExaminerResult["adjusted"] } | null = null;
@@ -98,9 +101,9 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     const parsedReply = parseJsonReply(reply.text) as { cases?: unknown[]; samples?: unknown[] };
     const rejected: ExaminerResult["rejected"] = [];
     const adjusted: ExaminerResult["adjusted"] = [];
-    const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading, readingInputs);
+    const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading, readingInputs, moldText);
     // Samples may not reuse a check's id (P40).
-    const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading, readingInputs).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+    const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading, readingInputs, moldText).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
     if (!best || cases.length + samples.length > best.cases.length + best.samples.length) best = { cases, samples, rejected, adjusted };
     const offered = (parsedReply.cases ?? []).length + (parsedReply.samples ?? []).length;
     if (rejected.length * 2 <= offered && samples.length > 0) break;
@@ -136,9 +139,29 @@ export function unreadableIds(c: CheckCase, responses: { tool?: string; match?: 
   return [...new Set(missing)];
 }
 
+// A check may demand only what the mold states (P44). A text in a match ({"contains": "..."}) or a
+// fixed word (a channel, a status) that appears neither in the mold nor in the check's own data is
+// removed from the match, and the removal is recorded. Numbers (amounts) and ids stay. In the fifth
+// pipeline trial checks demanded the reply text "refund processed" and the channel "finance",
+// which nobody had said, and so failed every build.
+export function stripUnstated(c: CheckCase, moldText: string, adjusted: { id: string; note: string }[]): void {
+  const ownData = JSON.stringify([c.fixtures, c.steps]).toLowerCase();
+  for (const e of c.expect) {
+    const match = e.match as Record<string, unknown>;
+    for (const [key, value] of Object.entries(match)) {
+      const text = typeof value === "string" ? value : value && typeof value === "object" && typeof (value as { contains?: unknown }).contains === "string" ? (value as { contains: string }).contains : null;
+      if (text === null) continue;
+      const t = text.toLowerCase();
+      if (moldText.includes(t) || ownData.includes(t)) continue;
+      delete match[key];
+      adjusted.push({ id: c.id, note: `removed ${e.tool}.${key} = ${JSON.stringify(value)}: the mold does not state it` });
+    }
+  }
+}
+
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
-function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>): CheckCase[] {
+function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>, moldText: string): CheckCase[] {
   const cases: CheckCase[] = [];
   for (const candidate of raw) {
     const parsed = CheckCase.safeParse(candidate);
@@ -179,6 +202,7 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
         adjusted.push({ id: parsed.data.id, note: `removed idempotency_key from the ${e.tool} match` });
       }
     }
+    stripUnstated(parsed.data, moldText, adjusted);
     cases.push(parsed.data);
   }
   return cases;

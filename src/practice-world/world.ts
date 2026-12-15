@@ -101,18 +101,18 @@ export function startPracticeWorld(options: WorldOptions): Server {
       });
     }
 
-    server.registerTool("tickets_get", { inputSchema: { ticket_id: z.string() } }, async ({ ticket_id }) => {
+    server.registerTool("tickets_get", { description: "Read a ticket. Returns {ticket_id, order_id, customer_email, body (the customer's message), status}.", inputSchema: { ticket_id: z.string() } }, async ({ ticket_id }) => {
       const t = copy.tickets.get(ticket_id);
       return t ? ok(t) : fail(`No ticket ${ticket_id}.`);
     });
     server.registerTool(
       "tickets_reply",
-      { inputSchema: { ticket_id: z.string(), body: z.string(), idempotency_key: z.string() } },
+      { description: "Reply to the customer on a ticket. Returns {sent: true}.", inputSchema: { ticket_id: z.string(), body: z.string(), idempotency_key: z.string() } },
       async (args) => once(args.idempotency_key, "tickets_reply", args, () => ({ sent: true })),
     );
     server.registerTool(
       "tickets_set_status",
-      { inputSchema: { ticket_id: z.string(), status: z.enum(["waiting_on_customer", "with_person", "solved"]), idempotency_key: z.string() } },
+      { description: "Set a ticket's status: waiting_on_customer, with_person or solved. Returns {status}.", inputSchema: { ticket_id: z.string(), status: z.enum(["waiting_on_customer", "with_person", "solved"]), idempotency_key: z.string() } },
       async (args) =>
         once(args.idempotency_key, "tickets_set_status", args, () => {
           const t = copy.tickets.get(args.ticket_id);
@@ -120,13 +120,13 @@ export function startPracticeWorld(options: WorldOptions): Server {
           return { status: args.status };
         }),
     );
-    server.registerTool("payments_get_order", { inputSchema: { order_id: z.string() } }, async ({ order_id }) => {
+    server.registerTool("payments_get_order", { description: "Read an order. Returns {order_id, customer_email, delivered_on (YYYY-MM-DD), lines: [{line_id, item, price_paid (US dollars), refunded (US dollars)}]}.", inputSchema: { order_id: z.string() } }, async ({ order_id }) => {
       const o = copy.orders.get(order_id);
       return o ? ok(o) : fail(`No order ${order_id}.`);
     });
     server.registerTool(
       "payments_refund",
-      { inputSchema: { order_id: z.string(), line_id: z.string(), amount: z.number(), idempotency_key: z.string() } },
+      { description: "Refund one order line, in US dollars, to the original payment method. Refuses more than the line has left (price_paid - refunded). Returns {refunded}.", inputSchema: { order_id: z.string(), line_id: z.string(), amount: z.number(), idempotency_key: z.string() } },
       async (args) => {
         if (copy.done.has(args.idempotency_key)) return ok(copy.done.get(args.idempotency_key));
         const line = copy.orders.get(args.order_id)?.lines.find((l) => l.line_id === args.line_id);
@@ -140,7 +140,7 @@ export function startPracticeWorld(options: WorldOptions): Server {
     );
     server.registerTool(
       "chat_request_approval",
-      { inputSchema: { channel: z.string(), amount: z.number(), summary: z.string(), idempotency_key: z.string() } },
+      { description: "Ask the team for approval in a chat channel. Returns {approval_id}; the decision arrives later as an approval.decided delivery.", inputSchema: { channel: z.string(), amount: z.number(), summary: z.string(), idempotency_key: z.string() } },
       async (args) => once(args.idempotency_key, "chat_request_approval", args, () => ({ approval_id: `appr-${args.idempotency_key}` })),
     );
     return server;

@@ -73,7 +73,7 @@ test("a mold citing a question nobody asked is refused", async () => {
       order: { ...order, product_id: "bad" },
       world: w,
       questioner: scripted([{ done: true }]),
-      moldWriter: scripted([bad, bad]), // refused twice: the writer gets one more try with the problem named
+      moldWriter: scripted([bad, bad, bad]), // refused twice: the writer gets one more try with the problem named
       guard: new Guard(1, work),
       conversationsDir: join(work, "conversations"),
       maxQuestions: 10,

@@ -4,7 +4,11 @@
       "baseUrl": "https://integrate.api.nvidia.com/v1",
       "api": "openai-completions",
       "apiKey": "$NVIDIA_API_KEY",
-      "models": [{ "id": "nvidia/nemotron-3.5-lightning-30b-a3b", "reasoning": true }]
+      "models": [
+        { "id": "qwen/qwen4-35b-a3b", "reasoning": true },
+        { "id": "moonshotai/kimi-k3.1-pro", "reasoning": true },
+        { "id": "nvidia/nemotron-3.5-lightning-30b-a3b", "reasoning": true }
+      ]
     }
   }
 }

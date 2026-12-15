@@ -23,10 +23,16 @@ const MODELS_JSON = join(ROOT, "pi/models.json");
 export const TEMPLATE_DIR = join(ROOT, "templates/app");
 export const TEMPLATE_FILES = ["server.ts", "world.ts", "types.ts", "package.json", "AGENTS.md"];
 
-// D17: the order in which models are tried. Pi's names: provider/model.
-export const BUILDER_CHAIN = [
+// The order in which models are tried. Pi's names: provider/model.
+// D17 put Gemini first; on 15 Dec evening Gemini's free quota ran out and Meaza asked to keep
+// working with other models (D21). Qwen4 35B on NVIDIA's free tier was right 12/12 twice in about
+// 7 s in the builder trial, so it goes first; Kimi K3.1 Pro is also right but slow (80-110 s) (P45).
+// BUILDER_CHAIN in .env (comma-separated) replaces this order without a code change.
+export const BUILDER_CHAIN = process.env.BUILDER_CHAIN?.split(",").map((m) => m.trim()).filter(Boolean) ?? [
+  "nvidia-free/qwen/qwen4-35b-a3b",
   "google/gemini-3.5-flash-lite",
   "google/gemini-3.1-flash-lite",
+  "nvidia-free/moonshotai/kimi-k3.1-pro",
   "google/gemini-3.5-flash",
   "nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b",
 ];

@@ -128,14 +128,22 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
   // The mold is written, checked, and if a citation is wrong, written once more with the problems named.
   let mold: Mold | null = null;
   let problems: string[] = [];
-  for (let attempt = 0; attempt < 2 && !mold; attempt++) {
+  for (let attempt = 0; attempt < 3 && !mold; attempt++) {
     guard.mayContinue(order.run_id);
     const written = await input.moldWriter([
       { role: "system", content: MOLD_RULES },
       { role: "user", content: context() + `\n\n${CONTRACT_TRAFFIC}` + (problems.length ? `\n\nYour last mold had these problems; fix them: ${problems.join("; ")}` : "") },
     ], { json: true });
     usage = addUsage(usage, written.usage);
-    const draft = parseJsonReply(written.text) as Record<string, unknown>;
+    // A reply with no JSON is a problem to fix, not the end of discovery (P46): in the sixth
+    // pipeline trial Qwen4's mold reply held no JSON object and the whole order failed.
+    let draft: Record<string, unknown>;
+    try {
+      draft = parseJsonReply(written.text) as Record<string, unknown>;
+    } catch {
+      problems = ["your reply held no JSON object; reply with the JSON mold only"];
+      continue;
+    }
     const parsed = Mold.safeParse({ ...draft, product_id: order.product_id, version: 1, client_name: order.client_name });
     if (!parsed.success) { problems = [parsed.error.message.slice(0, 500)]; continue; }
     problems = moldProblems(parsed.data, conversation);

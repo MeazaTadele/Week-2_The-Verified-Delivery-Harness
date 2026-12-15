@@ -25,9 +25,13 @@ import { runOrder, type PipelineConfig } from "./pipeline.ts";
 const NVIDIA = "https://integrate.api.nvidia.com/v1";
 const GROQ = "https://api.groq.com/openai/v1";
 
-// Discovery and the mold writer: the builders' Gemini chain, NVIDIA last (proposal P35).
+// Discovery and the mold writer: Qwen4 on NVIDIA, then the builders' Gemini chain, NVIDIA Lightning last (P35, P45).
+const qwen = (maxTokens: number, timeoutMs: number) =>
+  ({ name: "qwen4-35b", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "qwen/qwen4-35b-a3b", max_output_tokens: maxTokens, timeout_ms: timeoutMs }) });
+
 function discoveryChain() {
   return chain([
+    qwen(8192, 90_000), // first since 15 Dec evening (D21, P45)
     { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 8192, 60_000) },
     { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 8192, 60_000) },
     { name: "gemini-3.5-flash", chat: geminiNative("gemini-3.5-flash", 8192, 120_000) },
@@ -50,6 +54,7 @@ function examinerChain() {
 // one slow model cannot use up a delivery's deadline.
 function judgeChain() {
   return chain([
+    qwen(1024, 12_000), // first since 15 Dec evening (D21, P45)
     { name: "gemini-3.5-flash-lite", chat: geminiNative("gemini-3.5-flash-lite", 1024, 10_000) },
     { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 1024, 10_000) },
     { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 1024, timeout_ms: 12_000 }) },
@@ -70,7 +75,7 @@ export async function startHarness(options: { dataDir: string; log?: (m: string)
   const config: PipelineConfig = {
     dataDir: options.dataDir, store, deployer, ledger, guard,
     models: { questioner: discoveryChain(), moldWriter: discoveryChain(), examiner: examinerChain() },
-    modelNames: { discovery: "gemini chain (P35)", examiner: "gpt-oss-120b chain (D9, P36)" },
+    modelNames: { discovery: "qwen4 + gemini chain (P35, P45)", examiner: "gpt-oss-120b chain (D9, P36)" },
     judgeUrl: judge.url,
     home: token ? new ProductHome({ token }) : null,
     maxQuestions: 40,
@@ -96,7 +101,7 @@ export async function startHarness(options: { dataDir: string; log?: (m: string)
     version: pkg.version,
     repoUrl: process.env.HARNESS_REPO_URL ?? "https://github.com/MeazaTadele/Week-2_The-Verified-Delivery-Harness",
     harnesses: ["pi"],
-    models: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "nemotron-3.5-lightning", "gpt-oss-120b"],
+    models: ["qwen4-35b", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "kimi-k3.1-pro", "gemini-3.5-flash", "nemotron-3.5-lightning", "gpt-oss-120b"],
     deliverDeadlineSeconds: Number(process.env.DELIVER_DEADLINE_SECONDS ?? 60),
     traffic,
     onOrder,

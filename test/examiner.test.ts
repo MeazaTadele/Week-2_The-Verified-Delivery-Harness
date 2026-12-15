@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { splitVisible, isMoneyCheck, unreadableIds } from "../src/examiner.ts";
+import { splitVisible, isMoneyCheck, unreadableIds, stripUnstated } from "../src/examiner.ts";
 
 test("the visible practice samples leave every rule a hidden check, and never include money checks", () => {
   const mk = (id: string, rules: string[], money: boolean) => ({ id, title: id, rules, money, fixtures: {}, steps: [{ kind: "k", payload: {}, virtual_now: "t" }], expect: [{ tool: "t", match: {}, times: 1 }] });
@@ -31,4 +31,21 @@ test("a delivery's ids must be answerable by the world's reading tools (P43)", (
   assert.deepEqual(unreadableIds(c, [{ tool: "payments_get_order", match: {} }, { tool: "helpdesk_get_ticket", match: { ticket_id: "T1" } }], inputs), []);
   // A response for another ticket does not count.
   assert.equal(unreadableIds(c, [{ tool: "payments_get_order" }, { tool: "helpdesk_get_ticket", match: { ticket_id: "T9" } }], inputs).length, 1);
+});
+
+test("a check may demand only text and names the mold states (P44)", () => {
+  const c = { id: "x", title: "t", rules: ["R1"], money: true, fixtures: { responses: [{ tool: "get", result: { ticket_id: "T-1" } }] },
+    steps: [{ kind: "ticket.created", payload: { ticket_id: "T-1" }, virtual_now: "2026-01-01T00:00:00Z" }],
+    expect: [
+      { tool: "helpdesk_reply", match: { ticket_id: "T-1", body: { contains: "refund processed" } }, times: 1 },
+      { tool: "teamchat_request_approval", match: { channel: "finance", amount: 412 }, times: 1 },
+      { tool: "helpdesk_reply", match: { body: { contains: "R1" } }, times: 1 },
+    ] } as never;
+  const notes: { id: string; note: string }[] = [];
+  stripUnstated(c, JSON.stringify([{ id: "R1", text: "Approvals go to refund-approvals" }]).toLowerCase(), notes);
+  const expect = (c as { expect: { match: object }[] }).expect;
+  assert.deepEqual(expect[0].match, { ticket_id: "T-1" }); // the id from the check's own data stays
+  assert.deepEqual(expect[1].match, { amount: 412 }); // numbers stay; the unstated channel goes
+  assert.deepEqual(expect[2].match, { body: { contains: "R1" } }); // a rule id the mold has stays
+  assert.equal(notes.length, 2);
 });
