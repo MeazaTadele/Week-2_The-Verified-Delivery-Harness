@@ -43,6 +43,29 @@ Lead Tutor, 3:42 PM:
 
 > There are some changes in sim hours that are not yet released to prod. We'll announce once they are deployed to prod.
 
+## Announcement in `#all-announcement` (program staff, 15 Dec, 12:53 PM)
+
+"A few answers to questions that came up in Week 1 and this week (Week 2):"
+
+- Times: every Week 2 deadline is 23:00 Addis time (20:00 UTC). If tenx shows a different time, tell us in #all-tenx-support.
+- Where to ask: grading and feedback in #all-grading-queries, everything else about tenx in #all-tenx-support. One channel per question helps us answer faster.
+- Files: attach calculation sheets and other evidence as files in your submission. The grader can't open links inside documents.
+- Sim Hours: if it goes down close to a deadline, we'll post in #all-announcement and say what happens to the deadline. Please add to that thread rather than posting in other channels.
+- Hosting: your harness can run anywhere, including your own laptop. Register it with the HTTPS transport if it has a public https address, or with the Relay transport, where it connects out to Sim Hours and needs no public address. Either way, keep personal credentials out of it.
+- Models: Sim Hours gives your harness no model in the Halden Trail run or the Friday run, so use your own keys. Free model tiers are enough to finish, and cost per delivery isn't scored in those runs.
+- Interim front door: a model answering each delivery directly is fine for Wednesday. Results scores the outcomes in the world, so it can still score 5 if nearly every decision is right, no money moves twice, and decisions after the change order follow the new policy.
+- GitHub identity: the harness creates repos under its own identity. A GitHub App is one way, and a separate bot account with its own token works too, as long as it isn't your personal account.
+- Runs: you can do up to three Sim Hours runs and mark the one you want graded.
+
+## Thread in `#all-tenx-support` (asked 15 Dec, 2:27 PM)
+
+A trainee asked: (1) if a run crashes or fails before it closes, does it still count as one of the 3 runs? (2) if someone uses the "model answers directly" option on Wednesday and builds no app, do they still need a Halden Trail product repo for the final code submission?
+
+Program staff answer:
+
+> 1. Yes. The limit is on starting runs (up to 3 per scenario), so a run that crashes before it closes still uses one. Mark the one you want graded; otherwise your last closed run counts.
+> 2. Yes. Answering directly is fine for Wednesday's run, but you'll still need the harness to build the Halden Trail repo before Final submission.
+
 ## What this changes for us (our reading, not the tutors' words)
 
 - The front door verifies **Standard Webhooks** signatures (`webhook-id`, `webhook-timestamp`, `webhook-signature`), rejects timestamps more than 300 s off and repeated `webhook-id`s, and expects no bearer token.
@@ -50,4 +73,10 @@ Lead Tutor, 3:42 PM:
 - **Approval decisions reach the app as signed webhooks**, not only as `deliver` calls as the brief says. The world gives `inbound_url` and `inbound_secret` (meaning not yet published). Wait for the full contract before building this part.
 - A `ticket.created` delivery carries an id; the app reads the full ticket itself (for example with `helpdesk_get_ticket`).
 - Tool argument schemas come from the world's MCP `tools/list`, so the harness and the app should read them at run time rather than hard-code them.
+- **Hosting (15 Dec announcement):** besides an https address, a harness can register with a **Relay transport**: it connects out to Sim Hours and needs no public address, so no tunnel. How Relay works is not published yet.
+- **Models (15 Dec announcement):** in the Halden Trail and Friday runs Sim Hours gives **no** model; the harness uses our own keys, and cost per delivery is not scored there. (The sandbox run, Final 2, still uses `SIMHOURS_MODEL_*`.)
+- **Wednesday (15 Dec announcement and thread):** a model answering each delivery directly is allowed and can still score 5 on Results, but the harness must still build the Halden Trail repository before the final submission.
+- **Runs:** a run that crashes still uses one of the 3. So the contract check (unlimited) should be passed before the first real run.
+- **Evidence:** attach files to submissions; the grader cannot open links inside documents.
+- **GitHub identity:** a GitHub App, or a separate bot account with its own token, but never the personal account.
 - **Not available yet:** Harness registration, the contract check, the Halden Trail scenario, and the full contract with JSON schemas. The Halden Trail worked example will change; do not build on the $8 label, the exchange and replacement steps, or the holiday window until it does.

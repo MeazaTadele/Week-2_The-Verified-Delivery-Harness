@@ -94,7 +94,7 @@ Every decision in this project is Meaza's. Each entry says what was chosen, the 
 
 **Still open:** which model does which stage (discovery, analyse, plan, implement, evaluate). A coding agent makes many calls per build, so the stages will likely need to be spread across the three providers.
 
-**To watch (not decided):** the sandbox run (Final 2) requires model calls to go through Sim Hours' own model service (`SIMHOURS_MODEL_*`) within its budget. That service is given by Sim Hours, not paid by Meaza, but it is not one of these free tiers, so the stage table will need a setting for it.
+**Confirmed by the program staff (15 Dec announcement):** in the Halden Trail and Friday runs Sim Hours gives no model, so our own free-tier keys are used, and cost per delivery is not scored there. **Still to handle:** the sandbox run (Final 2) requires model calls to go through Sim Hours' own model service (`SIMHOURS_MODEL_*`) within its budget. That service is given by Sim Hours, not paid by Meaza, but it is not one of these free tiers, so the stage table will need a setting for it.
 
 ## D12. The coding agent: Pi (15 Dec 2026)
 
@@ -182,7 +182,8 @@ Meaza asked for the parts already decided to be built while she was away, with e
 - Which free model does each stage and discovery (D11).
 - Which Pi version to pin, and whether to add the Week 1 plugin (D12).
 - Where the hidden checks live (when they are written is D8).
-- A cut-off time for deciding a fallback for the interim run, if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
+- **Laptop tunnel or Relay** (new option, 15 Dec announcement): register with the HTTPS transport behind a tunnel (D4), or with the Relay transport, where the harness connects out to Sim Hours and needs no public address. How Relay works is not published yet.
+- A cut-off time for deciding a fallback for the interim run (the staff confirmed a model answering each delivery directly is allowed on Wednesday, but the harness must still build the Halden Trail repository before the final submission), if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
 - Whether to commit the Slack screenshots themselves (they show classmates' names, and this repository is public). For now only a transcription of the tutor's answers is saved.
 
 ## Challenges
