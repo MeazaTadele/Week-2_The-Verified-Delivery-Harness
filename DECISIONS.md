@@ -266,6 +266,16 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 
 **Still open:** which models the discovery, analyse and plan stages use (see Open decisions).
 
+## D18. The harness's GitHub identity is a bot account (15 Dec 2026)
+
+**Meaza's choice:** a separate bot account with its own token (she asked for the recommendation and the setup steps). Replaces the GitHub App in D6 for this week.
+
+**Why:** both options prove the repositories and commits were made by the harness, not by Meaza. The bot account takes about 10 minutes and needs almost no extra code; a GitHub App needs an organization, a private key and token-signing code to build, test and explain, with the interim due 16 Dec 20:00 UTC.
+
+**How:** a classic token with only the `public_repo` scope, expiring after 30 days, kept in `.env` (`GITHUB_BOT_TOKEN`, `GITHUB_BOT_USER`). Product repositories are public. Setup steps: `docs/setup/github-bot.md`; check: `scripts/check-github-bot.ts`.
+
+**Where it stops holding:** a long-lived token is weaker than a GitHub App's one-hour tokens (gap G27). For a real client, a GitHub App would be the better choice.
+
 ## Open decisions
 
 - Which free model does each stage and discovery (D11).

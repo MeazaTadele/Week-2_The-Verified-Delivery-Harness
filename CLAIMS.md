@@ -37,6 +37,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G24 | 15 Dec 2026 | Webhook items over the relay (`approval.decided`, `refund.settled`) are received and logged but not yet passed to the app (same as G4). | Approvals cannot complete until this is built. |
 | G25 | 15 Dec 2026 | The relay logs every raw item to `runtime/relay-items.jsonl`. A `submit_order` item holds the world's tokens. `runtime/` is never committed, but the file must not be shared as is. | Share only the field names or a cut-down copy when fixing G23. |
 | G26 | 15 Dec 2026 | The builder trial (`records/builder-trial/`) tested one small function with 2 calls per model at one time of day. It does not show how many model calls a whole app build needs, or how the free models behave inside Pi. | Choosing builder models on it is a judgement from limited evidence; a first real build will show the call count. |
+| G27 | 15 Dec 2026 | The harness's GitHub identity is a bot account with a classic token (`public_repo`, 30 days), not a GitHub App with one-hour tokens (D18). | If the token leaks, it works until it is deleted or expires. It can only touch the bot's public repositories. |
 | G19 | 15 Dec 2026 | Node's built-in `fetch` ignores the proxy settings unless `NODE_USE_ENV_PROXY=1` is set (found in the cloud session). | Only matters where a proxy is used; noted so it is not rediscovered. |
 
 ## Note to a client
