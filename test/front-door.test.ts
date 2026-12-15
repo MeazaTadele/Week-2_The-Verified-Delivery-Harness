@@ -61,7 +61,7 @@ test("the same order_id twice is one order", async () => {
   const first = await call("submit_order", order);
   const second = await call("submit_order", order);
   assert.equal(first.accepted, true);
-  assert.equal(second.product_id, first.product_id);
+  assert.deepEqual(second, first); // exactly the first answer (Check contract rule "idempotent")
   assert.equal(store.orders.size, 1);
   await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(ordersSeen, ["ord-1"]); // the pipeline was started once
@@ -71,12 +71,17 @@ test("the same order_id twice is one order", async () => {
 test("order_status reports the order's state", async () => {
   const s = await call("order_status", { order_id: "ord-1" });
   assert.equal(s.state, "queued");
+  // No field is sent as null: there is no release yet, so release is left out (rule "output_schema").
+  assert.equal("release" in s, false);
+  assert.ok(Object.values(s).every((v) => v !== null));
 });
 
 test("deliver with no live version is rejected, and not kept as the final answer", async () => {
   const d = { product_id: "product-ord-1", request_id: "req-0", kind: "ticket.created", virtual_now: "t", payload: {} };
   const r = await call("deliver", d);
   assert.equal(r.status, "rejected");
+  assert.equal("served_by_version" in r, false); // no version served it, so the field is left out, not null
+  assert.ok(Object.values(r).every((v) => v !== null));
   assert.equal(store.deliveries.has("req-0"), false);
 });
 

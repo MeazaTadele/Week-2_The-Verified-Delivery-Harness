@@ -249,3 +249,15 @@ The registration screenshot shared in the working session showed the full relay 
 
 **Checks spent so far today:** 6 of 20. From now on: read the endpoint first (free), and only press Check contract once Check health passes on the right contract.
 
+### C6. First Factory contract check: 4 of 7 rules passed (15 Dec 2026)
+
+Passed: health, answers (submit_order, describe), change. Failed, all on the shape of our answers:
+
+| Rule | Tool | Cause | Fix |
+|---|---|---|---|
+| output_schema | order_status | `release` was sent as `null` before any release | Fields with no value are left out, never sent as `null` |
+| output_schema | deliver | `served_by_version` was sent as `null` when no version served the request | Same fix |
+| idempotent | submit_order | A repeated order got "Order already received." instead of the first answer | One function makes the answer, so a repeat is identical |
+
+Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 of 20.
+

@@ -52,7 +52,15 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
   // A request_id can arrive a second time while the first call is still being worked on.
   // Both callers then wait for the same work, so the request is acted on only once.
   const inFlight = new Map<string, Promise<DeliveryResult>>();
-  const ok = (data: Record<string, unknown>): ToolOutcome => ({ ok: true, data });
+  // The contract's optional output fields are strings: a field with no value is left out,
+  // never sent as null (Check contract failed order_status and deliver on null, 15 Dec 2026).
+  const ok = (data: Record<string, unknown>): ToolOutcome => ({
+    ok: true,
+    data: Object.fromEntries(Object.entries(data).filter(([, value]) => value !== null && value !== undefined)),
+  });
+  // The answer to an order. The same function gives the first answer and every repeat,
+  // so a repeated order_id gets exactly the first answer (Check contract rule "idempotent").
+  const orderAnswer = (product_id: string) => ({ accepted: true, product_id, message: "Order accepted." });
 
   // The four tools as plain functions. The HTTPS server (buildServer below) and the relay
   // loop (relay.ts, decision D15) both call these, so both transports behave the same way.
@@ -93,7 +101,7 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
         };
         // The same order_id again (for example Sim Hours' retry): the first answer, nothing new.
         const existing = store.orders.get(input.order_id);
-        if (existing) return ok({ accepted: true, product_id: existing.product_id, message: "Order already received." });
+        if (existing) return ok(orderAnswer(existing.product_id));
         if (input.kind === "change" && !input.product_id) return { ok: false, error: "A change order needs a product_id." };
 
         const order: Order = {
@@ -115,7 +123,7 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
         store.saveOrder(order);
         // Start the work after answering, so Sim Hours gets its answer within 10 s.
         setImmediate(() => config.onOrder(order));
-        return ok({ accepted: true, product_id: order.product_id, message: "Order accepted." });
+        return ok(orderAnswer(order.product_id));
       },
     },
 
