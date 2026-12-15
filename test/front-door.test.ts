@@ -1,6 +1,7 @@
 // End-to-end tests of the front door: a real server, called the way Sim Hours will call it.
 
 import { test, after } from "node:test";
+import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
@@ -10,7 +11,8 @@ import { startServer } from "../src/server.ts";
 import { Webhook } from "standardwebhooks";
 import { callTool } from "../scripts/call.ts";
 
-const SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
+// A fresh random secret on every run: no secret is ever stored in the repository.
+const SECRET = `whsec_${randomBytes(24).toString("base64")}`;
 const PORT = 18787;
 const URL_ = `http://localhost:${PORT}/mcp`;
 

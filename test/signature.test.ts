@@ -3,11 +3,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { Webhook } from "standardwebhooks";
 import { checkSignature } from "../src/signature.ts";
 
-const SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
-const OTHER_SECRET = "whsec_c2VjcmV0LWZvci1hLWRpZmZlcmVudC1oYXJuZXNz";
+// Fresh random secrets on every run: no secret is ever stored in the repository.
+const newSecret = () => `whsec_${randomBytes(24).toString("base64")}`;
+const SECRET = newSecret();
+const OTHER_SECRET = newSecret();
 const BODY = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"describe"}}';
 const NOW = 1_765_000_000; // a fixed moment, in Unix seconds
 

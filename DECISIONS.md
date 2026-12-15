@@ -110,3 +110,15 @@ These were needed to write working code. Each is a proposal until Meaza confirms
 - Where the hidden checks live (when they are written is D8).
 - A cut-off time for deciding a fallback for the interim run, if the agent-built app is not ready. (The interim date may move: the Halden Trail scenario is not open yet.)
 - Whether to commit the Slack screenshots themselves (they show classmates' names, and this repository is public). For now only a transcription of the tutor's answers is saved.
+
+## Challenges
+
+### C1. GitHub's secret scanner flagged the test files (15 Dec 2026)
+
+**What happened:** after the front door was pushed, GitHub emailed Meaza that a secret was detected. The tests held two made-up signing secrets in the `whsec_…` format. Stripe's webhook secrets use the same prefix, so the scanner treats any such string as a possible real key.
+
+**Were they real?** No. They were invented for the tests, never registered anywhere, and one decodes to the text `secret-for-a-different-harness`. No real key, `.env` file or `runtime/` folder has ever been committed (every commit was searched).
+
+**How it was handled:** the tests now make a fresh random secret each time they run, so no secret-shaped text is stored in the repository. The old fake values stay in the git history; since they protect nothing, rewriting the public history was not needed (Meaza's call). The alert can be closed on GitHub as "used in tests".
+
+**Lesson:** never put anything that looks like a real credential in a committed file, even a fake one; generate it at run time.
