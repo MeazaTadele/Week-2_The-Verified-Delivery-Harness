@@ -447,3 +447,23 @@ Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 
 - Cloud trials give Pi a placeholder key name, which the proxy replaces. On the laptop, .env must hold NVIDIA_API_KEY and GEMINI_API_KEY (names in .env.example).
 
 **Lesson:** a step that reports "no problems" must also prove it did something. Here "the product file changed" is that proof.
+
+### C11. Trial 12: the app was right; 9 of the 10 failed checks were the harness's own faults (investigation only, nothing fixed yet)
+
+**What happened:** for the first time Pi wrote a real app (433 lines plus helpers). The gate passed 3 of 13 checks and blocked it. Meaza asked to stop and find exactly why before fixing anything.
+
+**How it was investigated:** each failed check was read next to the mold's rules (R1-R15). Then the same build was replayed against the stand-in world, printing every call the app made, and finally the real gate was rerun on the same build with a steady judge model whose answers were printed (scripts in the session scratchpad, not committed).
+
+**Findings, by cause:**
+
+| Cause | Checks | Whose fault | Known gap |
+|---|---|---|---|
+| A. The stand-in world records only changing calls (refunds, replies, approvals). A check that expects a reading call such as `payments_get_order` can never pass. The app does read the order on every ticket. | r1-r2-on-limit, r2-outside-window, r10-order-read | Harness (stand-in world) | New: G44. Related to G35 |
+| B. Checks demand that a reply or approval summary contains a rule id ("R1", "R4", "R8"). The mold never says replies must name rules. P44's filter keeps any word that appears in the mold, and rule ids appear there as labels, so it let these through. | r1-r2-on-limit, r2-outside-window, r4-approval-needed, r6-approval-wrong-by, r7-approval-rejected, r8-not-damaged | Examiner, and a hole in P44 | G38 (named exactly this case) |
+| C. Checks that contradict the mold: r9 expects a $55 refund with no approval, but R4 says above $50 waits for Lena; r14's ticket never says the book was damaged, yet the check expects an approval and a refund, against R1. The app followed the mold in both. | r9-duplicate-ticket, r14-content-ignored | Examiner | G38 (the D13 quiz and agreement filter are not in the pipeline) |
+| D. In the trial's own gate, r4 and r15 also showed no refund after Lena approved. Replayed with a steady judge, both refund exactly once. Most likely cause: NVIDIA was rate-limiting at that moment (the next build attempt hit a rate limit 16 s later), so the judge chain answered with a fallback model or differently. Not proven: the judge's answers are not recorded anywhere. | r4, r15 (trial run only) | Harness (judge chain under rate limits) | New: G45 |
+| E. Real app mistake: to hand a ticket to a person, the app also calls `ask_person`, a discovery tool the app's token is not allowed to use. It also sets the ticket to with_person, so the handoff still happens; the extra call just fails. | none failed on it | App (builder) | New: G46 |
+
+**Result of the rerun:** every one of the 9 remaining failures is cause A, B or C. Judged against the mold, the app's behaviour was correct on all 13 checks. The judge also answered "unclear" for "Damaged book" on a day-15 ticket, so that refusal named the wrong reason (not damaged, instead of outside the window), although the outcome was still correct.
+
+**Lesson:** a gate that blocks a correct app is as harmful as one that passes a wrong one, and it also feeds the builder wrong feedback. The checks need checking before they gate (D13, D14).

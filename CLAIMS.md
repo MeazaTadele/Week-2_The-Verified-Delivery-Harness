@@ -55,6 +55,9 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G41 | 15 Dec 2026 | Only the relay (D15) is joined to the pipeline. The HTTPS server (`src/server.ts`) still only queues orders. | The HTTPS transport cannot run a scenario until it is joined too. |
 | G42 | 15 Dec 2026 | A change order waits for Meaza's approval of any new or changed money check (P38) while the shift goes on. | The change goes live later, which lowers the change score, if she is not at the laptop. |
 | G43 | The examiner's first model (Groq gpt-oss-120b, D9) refuses requests over 8,000 tokens a minute on the free tier; the examiner's input pack is about 12,400, so the chain falls to NVIDIA Nemotron 3 Ultra. D9's choice is in practice not the model writing the checks. | records of pipeline trial 9; P48 |
+| G44 | 15 Dec 2026 | The stand-in world (D20) records only calls that change something. The examiner may still write a check that expects a reading call (for example `payments_get_order`), and such a check can never pass. | A correct app is blocked (trial 12: 3 checks). |
+| G45 | 15 Dec 2026 | The judge's answers during a gate are not recorded, and under rate limits the judge chain may answer with a different model. In trial 12 two approval checks failed in the gate but passed when replayed with a steady judge. | A check can fail or pass by luck of which model answered, and nobody can see which. |
+| G46 | 15 Dec 2026 | The built app calls `ask_person` to hand a ticket over. That is a discovery tool; the app's token cannot use it in the shift. The app also sets the ticket to with_person, so the handoff still happens. | A wasted failing call per handoff; the builder is not told which tools the app's token may use. |
 
 ## Note to a client
 
