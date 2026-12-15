@@ -77,18 +77,19 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
         order_id: z.string(),
         run_id: z.string(),
         kind: z.enum(["new_product", "change"]),
-        product_id: z.string().optional(),
+        // Optional fields may also arrive as null; both mean "not given".
+        product_id: z.string().nullish(),
         client_name: z.string(),
         request_text: z.string(),
         // looseObject keeps every world field (tokens, webhook secrets, expires_at).
         world: z.looseObject({ mcp_url: z.string() }),
         virtual_now: z.string(),
-        model_gateway: z.looseObject({}).optional(),
+        model_gateway: z.looseObject({}).nullish(),
       },
       run: async (args) => {
         const input = args as {
-          order_id: string; run_id: string; kind: "new_product" | "change"; product_id?: string;
-          client_name: string; request_text: string; world: Order["world"]; virtual_now: string; model_gateway?: Record<string, unknown>;
+          order_id: string; run_id: string; kind: "new_product" | "change"; product_id?: string | null;
+          client_name: string; request_text: string; world: Order["world"]; virtual_now: string; model_gateway?: Record<string, unknown> | null;
         };
         // The same order_id again (for example Sim Hours' retry): the first answer, nothing new.
         const existing = store.orders.get(input.order_id);
@@ -104,7 +105,7 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
           request_text: input.request_text,
           world: input.world,
           virtual_now: input.virtual_now,
-          model_gateway: input.model_gateway,
+          model_gateway: input.model_gateway ?? undefined,
           received_at: new Date().toISOString(),
           state: "queued",
           stage: "received",
