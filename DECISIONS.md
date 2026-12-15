@@ -250,6 +250,22 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 
 **Why:** the plumbing is graded hardest (exactly once, availability, safety) and is easy to get subtly wrong; written once and tested, it is the same in every build. It also needs far fewer free model calls per build (an estimate, not measured).
 
+## D17. The builder uses a chain of Gemini models (15 Dec 2026)
+
+**Meaza's choice:** "Use the Gemini chain".
+
+**What it means:** the stage that writes app code (implement) tries, in order:
+1. Gemini 3.5 Flash-Lite
+2. Gemini 3.1 Flash-Lite, if the first is busy (503) or out of quota (429)
+3. Gemini 3.5 Flash, if both Lite models are unavailable
+4. NVIDIA Nemotron 3.5 Lightning, only as a last resort
+
+**Why (evidence: `records/builder-trial/`, summary above):** every Gemini answer that came back with code got all 12 hidden cases right; Groq qwen and NVIDIA Lightning were wrong on one of two calls each. Gemini's weakness is busy servers, so the chain moves to the next model instead of waiting. Each model is believed to have its own daily allowance (per model, per project), so the chain also spreads the load; this is from outside sources, not confirmed.
+
+**Where it stops holding:** the trial tested one small function, not a whole app; the free daily numbers are not published by Google (Meaza can read hers in AI Studio); Pi does not retry Gemini's "billing" 429 (Week 1), so the harness itself must move to the next model. Every build still goes through the gate, so a wrong answer from any model is caught.
+
+**Still open:** which models the discovery, analyse and plan stages use (see Open decisions).
+
 ## Open decisions
 
 - Which free model does each stage and discovery (D11).
