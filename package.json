@@ -1,0 +1,22 @@
+{
+  "name": "verified-delivery-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A delivery harness: takes a client's order through an MCP front door, has agents build the app, and serves its live traffic.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.ts",
+    "test": "node --test test/*.test.ts",
+    "call": "node scripts/call.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "standardwebhooks": "1.4.2"
+  }
+}

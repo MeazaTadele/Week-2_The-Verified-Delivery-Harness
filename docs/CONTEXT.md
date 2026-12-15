@@ -59,7 +59,7 @@ From the Lead Tutor (see `docs/brief/clarifications.md`):
 
 ## Where to start
 
-1. Front door skeleton: MCP over Streamable HTTP with `describe`, `submit_order`, `order_status` and `deliver`; Standard Webhooks signature check; same `order_id` / `request_id` / `webhook-id` protection; a log of every delivery. This does not depend on anything that is still missing.
+1. **Built (15 Dec 2026):** Front door skeleton: MCP over Streamable HTTP with `describe`, `submit_order`, `order_status` and `deliver`; Standard Webhooks signature check; same `order_id` / `request_id` / `webhook-id` protection; a log of every delivery. This does not depend on anything that is still missing. Code in `src/`, tests in `test/`, how to run it in `README.md`, gaps in `CLAIMS.md`, choices to confirm in `DECISIONS.md` (P1–P6).
 2. Run it on the laptop behind a tunnel and test it from outside, with a local test that signs calls the same way Sim Hours will.
 3. Set up the GitHub organization and the GitHub App (Meaza does the clicks), and test that the App can create a repository and an issue.
 4. When the tutors publish the full contract, check the skeleton against it. Then register and run the contract check.

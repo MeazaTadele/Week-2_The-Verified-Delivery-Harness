@@ -91,6 +91,17 @@ The Lead Tutor's answers in Slack are saved in `docs/brief/clarifications.md`. F
 - Calls to the front door are signed with Standard Webhooks; no bearer token. MCP over Streamable HTTP.
 - Harness registration, the contract check, the Halden Trail scenario and the full contract with JSON schemas are not released yet. The Halden Trail worked example will change; hold off building the $8 label, the exchange and replacement steps and the holiday window.
 
+## Proposed while building the front door (15 Dec 2026): not yet confirmed by Meaza
+
+These were needed to write working code. Each is a proposal until Meaza confirms or changes it.
+
+- **P1. Libraries.** The official MCP TypeScript SDK 1.32.2 for the server; zod 4.6.7 for tool inputs; the official `standardwebhooks` 1.4.2 only in tests, to prove our own signature check agrees with the standard. Pinned to exact versions. Alternative: write the MCP protocol handling ourselves (much more code to explain).
+- **P2. Our own signature check** (`src/signature.ts`, about 40 lines) rather than the library in the server, so every line can be explained.
+- **P3. A failed delivery is not final.** If there is no live version, or the app fails or is too slow, the answer is logged but not kept as "the first result", so Sim Hours' retry with the same `request_id` gets a fresh try. Alternative: keep every first answer, even a failure (the retry would then get the failure back).
+- **P4. A repeated `webhook-id` gets HTTP 409** and is not processed, as the tutor said. See gap G5 in `CLAIMS.md`: a question for the tutors.
+- **P5. Provisional app interface:** the front door passes a delivery to an app version as `POST {url}/deliver` with JSON. Until the tutors publish the app's webhooks and health checks.
+- **P6. Small defaults:** a new product's id is `product-<order_id>`; port 8787; the data folder `runtime/` (not committed, since orders hold the world's tokens).
+
 ## Open decisions
 
 - Which `gpt-oss` size the examiner uses (see D9).
