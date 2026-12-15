@@ -1,0 +1,102 @@
+// Discovery (brief item 2): ask the client's people questions until the harness knows
+// enough to build, then turn the answers into a mold.
+//
+//   1. view: read the scenario's brief and who the people are;
+//   2. loop: a model picks the next person and question (or says it is done);
+//      ask_person; every question and answer is written to conversations/ straight away;
+//   3. a model writes the mold from the request, the brief and the conversation;
+//      every item must say where it came from, or be marked a default with a reason;
+//   4. the mold is checked: a rule that cites a question nobody asked is refused.
+//
+// Which model asks and which writes the mold is the stage table's choice (open decision).
+// "People answer what they are asked, as people do" (brief): so the questioner is told to
+// ask every person about their own area, and about exceptions, limits, errors and changes.
+
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import type { WorldClient } from "./world-client.ts";
+import type { Guard } from "./guard.ts";
+import type { Usage } from "./ledger.ts";
+import { NO_USAGE } from "./ledger.ts";
+import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
+import { Mold, moldProblems, type QA } from "./mold.ts";
+
+export type DiscoveryInput = {
+  order: { order_id: string; run_id: string; product_id: string; client_name: string; request_text: string };
+  world: WorldClient; // connected with the factory token
+  questioner: ChatFn;
+  moldWriter: ChatFn;
+  guard: Guard;
+  conversationsDir: string;
+  maxQuestions: number; // our own cap; the world allows at most 60 per order
+};
+
+export type DiscoveryResult = { mold: Mold; conversation: QA[]; usage: Usage };
+
+const WORLD_QUESTION_LIMIT = 60;
+
+const QUESTIONER_RULES = `You are the discovery lead of a software delivery harness. You are finding out what a client's app must do, by asking the client's people questions, one at a time.
+People answer only what they are asked. Ask each person about their own area. Ask about rules, exact numbers and limits, exceptions, edge cases (exactly on a limit), what goes to a person, approvals, errors and retries, duplicate events, how success is measured, and what changes over time.
+Questions must be under 500 characters. Do not repeat a question.
+Reply with JSON only: {"persona_id": "...", "question": "..."} to ask, or {"done": true, "why": "..."} when you know enough.`;
+
+const MOLD_RULES = `You write the mold: the description an app is built from. Use only what the request, the brief and the people's answers say.
+Every rule, decision and success measure needs a source: {"kind":"answer","persona_id":"...","question_n":N} citing the numbered answer it comes from, or {"kind":"request"}, or {"kind":"default","reason":"..."} when nobody said and you chose. Never invent a citation.
+Rules are exact and testable (numbers, boundaries, who/when). Decisions also carry "reason".
+Reply with JSON only, in this shape:
+{"purpose":"...","rules":[{"id":"R1","text":"...","source":{...}}],"decisions":[{"id":"D1","text":"...","reason":"...","source":{...}}],"success":[{"id":"S1","text":"...","source":{...}}],"services":[{"name":"tool_name","use":"..."}],"delivery_kinds":[{"kind":"...","meaning":"..."}],"open_questions":["..."]}`;
+
+export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> {
+  const { order, world, guard } = input;
+  mkdirSync(input.conversationsDir, { recursive: true });
+  const logFile = join(input.conversationsDir, `${order.product_id}.jsonl`);
+  let usage = NO_USAGE;
+
+  const view = (await world.call("view")) as { brief?: string; people?: { persona_id: string; name?: string; role?: string }[] };
+  const tools = await world.tools();
+  const people = view.people ?? [];
+  const conversation: QA[] = [];
+  const limit = Math.min(input.maxQuestions, WORLD_QUESTION_LIMIT);
+
+  const context = () =>
+    [
+      `Client: ${order.client_name}`,
+      `Request: ${order.request_text}`,
+      `Brief: ${view.brief ?? "(none)"}`,
+      `People: ${people.map((p) => `${p.persona_id} (${p.name ?? ""}, ${p.role ?? ""})`).join("; ")}`,
+      `The world's tools: ${tools.map((t) => t.name).join(", ")}`,
+      `Questions and answers so far:`,
+      ...conversation.map((q) => `${q.n}. [${q.persona_id}] Q: ${q.question}\n   A: ${q.answer}`),
+    ].join("\n");
+
+  while (conversation.length < limit) {
+    guard.mayContinue(order.run_id);
+    const reply = await input.questioner([
+      { role: "system", content: QUESTIONER_RULES },
+      { role: "user", content: `${context()}\n\nQuestions left: ${limit - conversation.length}. What next?` },
+    ], { json: true });
+    usage = addUsage(usage, reply.usage);
+    const next = parseJsonReply(reply.text) as { done?: boolean; persona_id?: string; question?: string };
+    if (next.done) break;
+    if (!next.persona_id || !next.question || !people.some((p) => p.persona_id === next.persona_id)) continue;
+
+    const question = next.question.slice(0, 500);
+    const { answer } = (await world.call("ask_person", { persona_id: next.persona_id, question })) as { answer: string };
+    const qa: QA = { n: conversation.length + 1, persona_id: next.persona_id, question, answer };
+    conversation.push(qa);
+    appendFileSync(logFile, JSON.stringify({ order_id: order.order_id, run_id: order.run_id, at: new Date().toISOString(), ...qa }) + "\n");
+  }
+
+  guard.mayContinue(order.run_id);
+  const written = await input.moldWriter([
+    { role: "system", content: MOLD_RULES },
+    { role: "user", content: context() },
+  ], { json: true });
+  usage = addUsage(usage, written.usage);
+
+  const draft = parseJsonReply(written.text) as Record<string, unknown>;
+  const mold = Mold.parse({ ...draft, product_id: order.product_id, version: 1, client_name: order.client_name });
+  const problems = moldProblems(mold, conversation);
+  if (problems.length) throw new Error(`the mold is not trustworthy: ${problems.join("; ")}`);
+  return { mold, conversation, usage };
+}

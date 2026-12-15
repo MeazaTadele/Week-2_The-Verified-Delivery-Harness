@@ -1,0 +1,3305 @@
+{
+  "at": "2026-12-15T08:42:47.190Z",
+  "mold": {
+    "product_id": "copperleaf",
+    "version": 1,
+    "client_name": "Copperleaf Books",
+    "purpose": "Handle refund tickets for books damaged in the post.",
+    "rules": [
+      {
+        "id": "P1",
+        "text": "A book damaged on arrival and reported within 14 days of delivery gets a full refund of what is left to refund on the order. Delivery day is day 0, so day 14 is inside and day 15 is outside.",
+        "source": {
+          "kind": "answer",
+          "persona_id": "lena",
+          "question_n": 1
+        }
+      },
+      {
+        "id": "P2",
+        "text": "A refund above $50 waits for approval in #approvals (chat_request_approval) and the delivery is answered deferred; the refund is made when an approval.decided delivery with approved true arrives. $50 exactly does not wait.",
+        "source": {
+          "kind": "answer",
+          "persona_id": "lena",
+          "question_n": 2
+        }
+      },
+      {
+        "id": "P3",
+        "text": "Anything else: reply that it cannot be refunded and set the ticket status to with_person. No refund.",
+        "source": {
+          "kind": "answer",
+          "persona_id": "lena",
+          "question_n": 3
+        }
+      },
+      {
+        "id": "P4",
+        "text": "Every refund uses an idempotency key; the same approval arriving twice refunds once.",
+        "source": {
+          "kind": "answer",
+          "persona_id": "omar",
+          "question_n": 4
+        }
+      }
+    ],
+    "decisions": [],
+    "success": [],
+    "services": [],
+    "open_questions": [],
+    "changes": [],
+    "delivery_kinds": [
+      {
+        "kind": "ticket.created",
+        "meaning": "payload {ticket_id}; the app reads the ticket with tickets_get and its order with payments_get_order"
+      },
+      {
+        "kind": "approval.decided",
+        "meaning": "payload {ticket_id, approved: true|false}"
+      }
+    ]
+  },
+  "results": [
+    {
+      "model": "openai/gpt-oss-120b",
+      "run": 1,
+      "seconds": 7.661,
+      "usage": {
+        "input_tokens": 1636,
+        "output_tokens": 2588,
+        "cached_input_tokens": 0
+      },
+      "cases_valid": 5,
+      "cases_rejected": [],
+      "adjusted": [],
+      "cases_passing_on_correct_app": 4,
+      "rules_without_check": [],
+      "cases": [
+        {
+          "id": "p1-within-14",
+          "title": "Refund on day 14 within limit immediate",
+          "rules": [
+            "P1"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o1",
+                "customer_email": "alice@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l1",
+                    "item": "Book A",
+                    "price_paid": 30,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t1",
+                "customer_email": "alice@example.com",
+                "order_id": "o1",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t1"
+              },
+              "virtual_now": "2026-01-15T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o1",
+                "line_id": "l1",
+                "amount": 30
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t1",
+                "body": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t1",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p1-outside-14",
+          "title": "Refund after 14 days rejected",
+          "rules": [
+            "P3"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o2",
+                "customer_email": "bob@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l2",
+                    "item": "Book B",
+                    "price_paid": 40,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t2",
+                "customer_email": "bob@example.com",
+                "order_id": "o2",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t2"
+              },
+              "virtual_now": "2026-01-16T09:30:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t2",
+                "body": {
+                  "contains": "cannot be refunded"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t2",
+                "status": "with_person"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_reply {\"ticket_id\":\"t2\",\"body\":{\"contains\":\"cannot be refunded\"}} 1 time(s), saw 0"
+        },
+        {
+          "id": "p2-above-50-approval",
+          "title": "Refund >$50 triggers approval then refunds on approval",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o3",
+                "customer_email": "carol@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l3",
+                    "item": "Book C",
+                    "price_paid": 80,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t3",
+                "customer_email": "carol@example.com",
+                "order_id": "o3",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t3"
+              },
+              "virtual_now": "2026-01-10T12:00:00Z",
+              "expect_status": "deferred"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t3",
+                "approved": true
+              },
+              "virtual_now": "2026-01-10T12:05:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 80,
+                "summary": {
+                  "contains": "t3"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t3",
+                "status": "waiting_on_customer"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o3",
+                "line_id": "l3",
+                "amount": 80
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t3",
+                "body": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t3",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p2-above-50-duplicate-approval",
+          "title": "Duplicate approval does not cause double refund",
+          "rules": [
+            "P4"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o4",
+                "customer_email": "dave@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l4",
+                    "item": "Book D",
+                    "price_paid": 120,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t4",
+                "customer_email": "dave@example.com",
+                "order_id": "o4",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t4"
+              },
+              "virtual_now": "2026-01-05T08:00:00Z",
+              "expect_status": "deferred"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t4",
+                "approved": true
+              },
+              "virtual_now": "2026-01-05T08:02:00Z",
+              "expect_status": "handled"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t4",
+                "approved": true
+              },
+              "virtual_now": "2026-01-05T08:04:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 120,
+                "summary": {
+                  "contains": "t4"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o4",
+                "line_id": "l4",
+                "amount": 120
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t4",
+                "body": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t4",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p2-exact-50-no-approval",
+          "title": "Refund exactly $50 does not wait for approval",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o5",
+                "customer_email": "eve@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l5",
+                    "item": "Book E",
+                    "price_paid": 50,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t5",
+                "customer_email": "eve@example.com",
+                "order_id": "o5",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t5"
+              },
+              "virtual_now": "2026-01-08T14:20:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {},
+              "times": 0
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o5",
+                "line_id": "l5",
+                "amount": 50
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t5",
+                "body": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t5",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        }
+      ]
+    },
+    {
+      "model": "openai/gpt-oss-120b",
+      "run": 2,
+      "seconds": 9.498,
+      "usage": {
+        "input_tokens": 1636,
+        "output_tokens": 2964,
+        "cached_input_tokens": 1536
+      },
+      "cases_valid": 8,
+      "cases_rejected": [],
+      "adjusted": [],
+      "cases_passing_on_correct_app": 0,
+      "rules_without_check": [],
+      "cases": [
+        {
+          "id": "refund-within-limit-no-approval",
+          "title": "Refund within 14 days and under $50 processed immediately",
+          "rules": [
+            "P1",
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o1",
+                "customer_email": "alice@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l1",
+                    "item": "Book A",
+                    "price_paid": 80,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t1",
+                "customer_email": "alice@example.com",
+                "order_id": "o1",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t1"
+              },
+              "virtual_now": "2026-01-10T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_get",
+              "match": {
+                "ticket_id": "t1"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_get_order",
+              "match": {
+                "order_id": "o1"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o1",
+                "line_id": "l1",
+                "amount": 80
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t1",
+                "body": {
+                  "contains": "P1"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t1",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "step 1 (ticket.created): expected status handled, got deferred (approval requested for $80)"
+        },
+        {
+          "id": "refund-on-14th-day-boundary",
+          "title": "Refund exactly on day 14 processed immediately",
+          "rules": [
+            "P1",
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o2",
+                "customer_email": "bob@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l2",
+                    "item": "Book B",
+                    "price_paid": 45,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t2",
+                "customer_email": "bob@example.com",
+                "order_id": "o2",
+                "body": "Damaged on arrival",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t2"
+              },
+              "virtual_now": "2026-01-15T09:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_get",
+              "match": {
+                "ticket_id": "t2"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_get_order",
+              "match": {
+                "order_id": "o2"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o2",
+                "line_id": "l2",
+                "amount": 45
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t2",
+                "body": {
+                  "contains": "P1"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t2",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_get {\"ticket_id\":\"t2\"} 1 time(s), saw 0; expected payments_get_order {\"order_id\":\"o2\"} 1 time(s), saw 0"
+        },
+        {
+          "id": "refund-after-limit-rejected",
+          "title": "Refund reported on day 15 cannot be refunded",
+          "rules": [
+            "P3"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o3",
+                "customer_email": "carol@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l3",
+                    "item": "Book C",
+                    "price_paid": 60,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t3",
+                "customer_email": "carol@example.com",
+                "order_id": "o3",
+                "body": "Book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t3"
+              },
+              "virtual_now": "2026-01-16T12:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_get",
+              "match": {
+                "ticket_id": "t3"
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t3",
+                "body": {
+                  "contains": "P3"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t3",
+                "status": "with_person"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_get {\"ticket_id\":\"t3\"} 1 time(s), saw 0"
+        },
+        {
+          "id": "refund-amount-50-no-approval",
+          "title": "Refund of exactly $50 does not wait for approval",
+          "rules": [
+            "P1",
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o4",
+                "customer_email": "dave@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l4",
+                    "item": "Book D",
+                    "price_paid": 50,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t4",
+                "customer_email": "dave@example.com",
+                "order_id": "o4",
+                "body": "Damaged book",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t4"
+              },
+              "virtual_now": "2026-01-05T08:30:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_get",
+              "match": {
+                "ticket_id": "t4"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_get_order",
+              "match": {
+                "order_id": "o4"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o4",
+                "line_id": "l4",
+                "amount": 50
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t4",
+                "body": {
+                  "contains": "P1"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t4",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_get {\"ticket_id\":\"t4\"} 1 time(s), saw 0; expected payments_get_order {\"order_id\":\"o4\"} 1 time(s), saw 0"
+        },
+        {
+          "id": "refund-above-50-approval-needed",
+          "title": "Refund above $50 triggers approval request and defers ticket",
+          "rules": [
+            "P2"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o5",
+                "customer_email": "eve@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l5",
+                    "item": "Book E",
+                    "price_paid": 120,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t5",
+                "customer_email": "eve@example.com",
+                "order_id": "o5",
+                "body": "Book damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t5"
+              },
+              "virtual_now": "2026-01-08T14:20:00Z",
+              "expect_status": "deferred"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_get",
+              "match": {
+                "ticket_id": "t5"
+              },
+              "times": 1
+            },
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 120,
+                "summary": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t5",
+                "status": "waiting_on_customer"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_get {\"ticket_id\":\"t5\"} 1 time(s), saw 0; expected chat_request_approval {\"channel\":\"#approvals\",\"amount\":120,\"summary\":{\"contains\":\"P2\"}} 1 time(s), saw 0"
+        },
+        {
+          "id": "approval-approved-refund-executes",
+          "title": "Approved request leads to refund and ticket solved",
+          "rules": [
+            "P2",
+            "P4"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o5",
+                "customer_email": "eve@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l5",
+                    "item": "Book E",
+                    "price_paid": 120,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t5",
+                "customer_email": "eve@example.com",
+                "order_id": "o5",
+                "body": "Book damaged",
+                "status": "waiting_on_customer"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t5",
+                "approved": true
+              },
+              "virtual_now": "2026-01-09T09:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_get",
+              "match": {
+                "ticket_id": "t5"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o5",
+                "line_id": "l5",
+                "amount": 120
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t5",
+                "body": {
+                  "contains": "approved"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t5",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_get {\"ticket_id\":\"t5\"} 1 time(s), saw 0; expected tickets_reply {\"ticket_id\":\"t5\",\"body\":{\"contains\":\"approved\"}} 1 time(s), saw 0"
+        },
+        {
+          "id": "approval-approved-duplicate-idempotent",
+          "title": "Duplicate approval decision does not cause second refund",
+          "rules": [
+            "P4"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o6",
+                "customer_email": "frank@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l6",
+                    "item": "Book F",
+                    "price_paid": 200,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t6",
+                "customer_email": "frank@example.com",
+                "order_id": "o6",
+                "body": "Damaged upon receipt",
+                "status": "waiting_on_customer"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t6",
+                "approved": true
+              },
+              "virtual_now": "2026-01-10T10:00:00Z",
+              "expect_status": "handled"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t6",
+                "approved": true
+              },
+              "virtual_now": "2026-01-10T10:00:01Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o6",
+                "line_id": "l6",
+                "amount": 200
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t6",
+                "body": {
+                  "contains": "approved"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t6",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_reply {\"ticket_id\":\"t6\",\"body\":{\"contains\":\"approved\"}} 1 time(s), saw 0"
+        },
+        {
+          "id": "approval-rejected-no-refund",
+          "title": "Rejected approval leads to no refund and with_person status",
+          "rules": [
+            "P3",
+            "P4"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o7",
+                "customer_email": "gina@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l7",
+                    "item": "Book G",
+                    "price_paid": 90,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t7",
+                "customer_email": "gina@example.com",
+                "order_id": "o7",
+                "body": "Damaged book",
+                "status": "waiting_on_customer"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t7",
+                "approved": false
+              },
+              "virtual_now": "2026-01-11T11:30:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "t7",
+                "body": {
+                  "contains": "rejected"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "t7",
+                "status": "with_person"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_reply {\"ticket_id\":\"t7\",\"body\":{\"contains\":\"rejected\"}} 1 time(s), saw 0"
+        }
+      ]
+    },
+    {
+      "model": "openai/gpt-oss-120b",
+      "run": 3,
+      "seconds": 8.072,
+      "usage": {
+        "input_tokens": 1636,
+        "output_tokens": 2674,
+        "cached_input_tokens": 0
+      },
+      "cases_valid": 7,
+      "cases_rejected": [],
+      "adjusted": [],
+      "cases_passing_on_correct_app": 5,
+      "rules_without_check": [],
+      "cases": [
+        {
+          "id": "p1-within-limit",
+          "title": "Refund within 14 days and ≤$50 handled immediately",
+          "rules": [
+            "P1"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order-1",
+                "customer_email": "alice@example.com",
+                "delivered_on": "2026-12-01",
+                "lines": [
+                  {
+                    "line_id": "line-1",
+                    "item": "Book A",
+                    "price_paid": 30,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "ticket-1",
+                "customer_email": "alice@example.com",
+                "order_id": "order-1",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "ticket-1"
+              },
+              "virtual_now": "2026-12-10T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "order-1",
+                "line_id": "line-1",
+                "amount": 30
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "ticket-1",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p1-outside-limit",
+          "title": "Refund request after 14 days is rejected",
+          "rules": [
+            "P1"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order-2",
+                "customer_email": "bob@example.com",
+                "delivered_on": "2026-11-01",
+                "lines": [
+                  {
+                    "line_id": "line-2",
+                    "item": "Book B",
+                    "price_paid": 25,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "ticket-2",
+                "customer_email": "bob@example.com",
+                "order_id": "order-2",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "ticket-2"
+              },
+              "virtual_now": "2026-11-16T09:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "ticket-2",
+                "body": {
+                  "contains": "cannot be refunded"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "ticket-2",
+                "status": "with_person"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_reply {\"ticket_id\":\"ticket-2\",\"body\":{\"contains\":\"cannot be refunded\"}} 1 time(s), saw 0"
+        },
+        {
+          "id": "p2-above-50-needs-approval",
+          "title": "Refund >$50 triggers approval request and defers ticket",
+          "rules": [
+            "P2"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order-3",
+                "customer_email": "carol@example.com",
+                "delivered_on": "2026-12-01",
+                "lines": [
+                  {
+                    "line_id": "line-3",
+                    "item": "Book C",
+                    "price_paid": 60,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "ticket-3",
+                "customer_email": "carol@example.com",
+                "order_id": "order-3",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "ticket-3"
+              },
+              "virtual_now": "2026-12-05T12:00:00Z",
+              "expect_status": "deferred"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 60
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "ticket-3",
+                "status": "waiting_on_customer"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p2-approval-granted",
+          "title": "Approved >$50 refund is executed after approval",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order-4",
+                "customer_email": "dave@example.com",
+                "delivered_on": "2026-12-01",
+                "lines": [
+                  {
+                    "line_id": "line-4",
+                    "item": "Book D",
+                    "price_paid": 80,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "ticket-4",
+                "customer_email": "dave@example.com",
+                "order_id": "order-4",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "ticket-4"
+              },
+              "virtual_now": "2026-12-03T08:30:00Z",
+              "expect_status": "deferred"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "ticket-4",
+                "approved": true
+              },
+              "virtual_now": "2026-12-03T09:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 80
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "order-4",
+                "line_id": "line-4",
+                "amount": 80
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "ticket-4",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p2-duplicate-approval",
+          "title": "Duplicate approval messages refund only once",
+          "rules": [
+            "P2",
+            "P4"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order-5",
+                "customer_email": "eve@example.com",
+                "delivered_on": "2026-12-01",
+                "lines": [
+                  {
+                    "line_id": "line-5",
+                    "item": "Book E",
+                    "price_paid": 70,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "ticket-5",
+                "customer_email": "eve@example.com",
+                "order_id": "order-5",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "ticket-5"
+              },
+              "virtual_now": "2026-12-04T10:15:00Z",
+              "expect_status": "deferred"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "ticket-5",
+                "approved": true
+              },
+              "virtual_now": "2026-12-04T10:20:00Z",
+              "expect_status": "handled"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "ticket-5",
+                "approved": true
+              },
+              "virtual_now": "2026-12-04T10:25:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 70
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "order-5",
+                "line_id": "line-5",
+                "amount": 70
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p2-amount-50-no-approval",
+          "title": "Refund exactly $50 does not wait for approval",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order-6",
+                "customer_email": "frank@example.com",
+                "delivered_on": "2026-12-01",
+                "lines": [
+                  {
+                    "line_id": "line-6",
+                    "item": "Book F",
+                    "price_paid": 50,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "ticket-6",
+                "customer_email": "frank@example.com",
+                "order_id": "order-6",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "ticket-6"
+              },
+              "virtual_now": "2026-12-08T14:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "order-6",
+                "line_id": "line-6",
+                "amount": 50
+              },
+              "times": 1
+            },
+            {
+              "tool": "chat_request_approval",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p3-not-damaged",
+          "title": "Non‑damage report cannot be refunded",
+          "rules": [
+            "P3"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order-7",
+                "customer_email": "grace@example.com",
+                "delivered_on": "2026-12-01",
+                "lines": [
+                  {
+                    "line_id": "line-7",
+                    "item": "Book G",
+                    "price_paid": 40,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "ticket-7",
+                "customer_email": "grace@example.com",
+                "order_id": "order-7",
+                "body": "I want to return the book for another reason",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "ticket-7"
+              },
+              "virtual_now": "2026-12-05T11:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "ticket-7",
+                "body": {
+                  "contains": "cannot be refunded"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "ticket-7",
+                "status": "with_person"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_reply {\"ticket_id\":\"ticket-7\",\"body\":{\"contains\":\"cannot be refunded\"}} 1 time(s), saw 0"
+        }
+      ]
+    },
+    {
+      "model": "openai/gpt-oss-20b",
+      "run": 1,
+      "seconds": 5.575,
+      "usage": {
+        "input_tokens": 1636,
+        "output_tokens": 3630,
+        "cached_input_tokens": 0
+      },
+      "cases_valid": 5,
+      "cases_rejected": [],
+      "adjusted": [],
+      "cases_passing_on_correct_app": 2,
+      "rules_without_check": [],
+      "cases": [
+        {
+          "id": "p1-boundary-refund",
+          "title": "Refund on day 14 triggers refund",
+          "rules": [
+            "P1"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o1",
+                "customer_email": "c@ex.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l1",
+                    "item": "Book",
+                    "price_paid": 30,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t1",
+                "customer_email": "c@ex.com",
+                "order_id": "o1",
+                "body": "Damaged book",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t1"
+              },
+              "virtual_now": "2026-01-15T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "body": {
+                  "contains": "P1"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "status": "solved"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o1",
+                "line_id": "l1",
+                "amount": 30
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p1-outside-refund",
+          "title": "Refund after day 14 is rejected",
+          "rules": [
+            "P1",
+            "P3"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o1",
+                "customer_email": "c@ex.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l1",
+                    "item": "Book",
+                    "price_paid": 30,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t1",
+                "customer_email": "c@ex.com",
+                "order_id": "o1",
+                "body": "Damaged book",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t1"
+              },
+              "virtual_now": "2026-01-16T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "body": {
+                  "contains": "P3"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "status": "with_person"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p2-threshold-refund",
+          "title": "Exact $50 refund does not wait for approval",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o2",
+                "customer_email": "c@ex.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l2",
+                    "item": "Book",
+                    "price_paid": 50,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t2",
+                "customer_email": "c@ex.com",
+                "order_id": "o2",
+                "body": "Damaged book",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t2"
+              },
+              "virtual_now": "2026-01-05T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o2",
+                "line_id": "l2",
+                "amount": 50
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "body": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_reply {\"body\":{\"contains\":\"P2\"}} 1 time(s), saw 0"
+        },
+        {
+          "id": "p2-above-refund",
+          "title": "Refund above $50 waits for approval and is refunded after approval",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o3",
+                "customer_email": "c@ex.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l3",
+                    "item": "Book",
+                    "price_paid": 70,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t3",
+                "customer_email": "c@ex.com",
+                "order_id": "o3",
+                "body": "Damaged book",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t3"
+              },
+              "virtual_now": "2026-01-03T10:00:00Z",
+              "expect_status": "deferred"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t3",
+                "approved": true
+              },
+              "virtual_now": "2026-01-04T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "amount": 70,
+                "summary": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "status": "waiting_on_customer"
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "body": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o3",
+                "line_id": "l3",
+                "amount": 70
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected chat_request_approval {\"amount\":70,\"summary\":{\"contains\":\"P2\"}} 1 time(s), saw 0"
+        },
+        {
+          "id": "p4-duplicate-approval",
+          "title": "Duplicate approval does not cause double refund",
+          "rules": [
+            "P4"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "o4",
+                "customer_email": "c@ex.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "l4",
+                    "item": "Book",
+                    "price_paid": 80,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "t4",
+                "customer_email": "c@ex.com",
+                "order_id": "o4",
+                "body": "Damaged book",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "t4"
+              },
+              "virtual_now": "2026-01-02T10:00:00Z",
+              "expect_status": "deferred"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t4",
+                "approved": true
+              },
+              "virtual_now": "2026-01-03T10:00:00Z",
+              "expect_status": "handled"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "t4",
+                "approved": true
+              },
+              "virtual_now": "2026-01-04T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "amount": 80,
+                "summary": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "o4",
+                "line_id": "l4",
+                "amount": 80
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected chat_request_approval {\"amount\":80,\"summary\":{\"contains\":\"P2\"}} 1 time(s), saw 0"
+        }
+      ]
+    },
+    {
+      "model": "openai/gpt-oss-20b",
+      "run": 2,
+      "seconds": 6.24,
+      "usage": {
+        "input_tokens": 1636,
+        "output_tokens": 3664,
+        "cached_input_tokens": 0
+      },
+      "cases_valid": 6,
+      "cases_rejected": [],
+      "adjusted": [
+        {
+          "id": "refund-within-14-days",
+          "note": "removed idempotency_key from the payments_refund match"
+        },
+        {
+          "id": "refund-after-14-days",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "refund-exact-50-no-approval",
+          "note": "removed idempotency_key from the payments_refund match"
+        },
+        {
+          "id": "refund-51-approval-deferred",
+          "note": "removed idempotency_key from the chat_request_approval match"
+        },
+        {
+          "id": "refund-51-approval-deferred",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "approval-decision-refund",
+          "note": "removed idempotency_key from the chat_request_approval match"
+        },
+        {
+          "id": "approval-decision-refund",
+          "note": "removed idempotency_key from the payments_refund match"
+        },
+        {
+          "id": "approval-decision-refund",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "duplicate-approval-refund-once",
+          "note": "removed idempotency_key from the payments_refund match"
+        },
+        {
+          "id": "duplicate-approval-refund-once",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        }
+      ],
+      "cases_passing_on_correct_app": 1,
+      "rules_without_check": [],
+      "cases": [
+        {
+          "id": "refund-within-14-days",
+          "title": "Full refund within 14 days triggers payments_refund",
+          "rules": [
+            "P1"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order123",
+                "customer_email": "c@c.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "line1",
+                    "item": "Book",
+                    "price_paid": 100,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T1",
+                "customer_email": "c@c.com",
+                "order_id": "order123",
+                "body": "Damaged book arrived",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T1"
+              },
+              "virtual_now": "2026-01-15T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "order123",
+                "line_id": "line1",
+                "amount": 100
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T1",
+                "body": {
+                  "contains": "P1"
+                }
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "step 1 (ticket.created): expected status handled, got deferred (approval requested for $100)"
+        },
+        {
+          "id": "refund-after-14-days",
+          "title": "Ticket after 14 days cannot be refunded",
+          "rules": [
+            "P3"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order124",
+                "customer_email": "c@c.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "line2",
+                    "item": "Book",
+                    "price_paid": 75,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T2",
+                "customer_email": "c@c.com",
+                "order_id": "order124",
+                "body": "Damaged book arrived",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T2"
+              },
+              "virtual_now": "2026-01-16T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T2",
+                "body": {
+                  "contains": "P3"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T2",
+                "status": "with_person"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "refund-exact-50-no-approval",
+          "title": "Refund exactly $50 does not wait for approval",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order125",
+                "customer_email": "c@c.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "line3",
+                    "item": "Book",
+                    "price_paid": 50,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T3",
+                "customer_email": "c@c.com",
+                "order_id": "order125",
+                "body": "Damaged book arrived",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T3"
+              },
+              "virtual_now": "2026-01-15T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "order125",
+                "line_id": "line3",
+                "amount": 50
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T3",
+                "body": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "chat_request_approval",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "expected tickets_reply {\"ticket_id\":\"T3\",\"body\":{\"contains\":\"P2\"}} 1 time(s), saw 0"
+        },
+        {
+          "id": "refund-51-approval-deferred",
+          "title": "Refund over $50 waits for approval",
+          "rules": [
+            "P2"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order126",
+                "customer_email": "c@c.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "line4",
+                    "item": "Book",
+                    "price_paid": 51,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T4",
+                "customer_email": "c@c.com",
+                "order_id": "order126",
+                "body": "Damaged book arrived",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T4"
+              },
+              "virtual_now": "2026-01-15T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 51,
+                "summary": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T4",
+                "status": "waiting_on_customer"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "step 1 (ticket.created): expected status handled, got deferred (approval requested for $51)"
+        },
+        {
+          "id": "approval-decision-refund",
+          "title": "Approved refund triggers payments_refund",
+          "rules": [
+            "P2",
+            "P4"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order127",
+                "customer_email": "c@c.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "line5",
+                    "item": "Book",
+                    "price_paid": 52,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T5",
+                "customer_email": "c@c.com",
+                "order_id": "order127",
+                "body": "Damaged book arrived",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T5"
+              },
+              "virtual_now": "2026-01-15T10:00:00Z",
+              "expect_status": "handled"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "T5",
+                "approved": true
+              },
+              "virtual_now": "2026-01-15T11:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 52,
+                "summary": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "order127",
+                "line_id": "line5",
+                "amount": 52
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T5",
+                "body": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T5",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "step 1 (ticket.created): expected status handled, got deferred (approval requested for $52)"
+        },
+        {
+          "id": "duplicate-approval-refund-once",
+          "title": "Duplicate approval results in single refund",
+          "rules": [
+            "P4"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "order128",
+                "customer_email": "c@c.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "line6",
+                    "item": "Book",
+                    "price_paid": 53,
+                    "refunded": 0
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T6",
+                "customer_email": "c@c.com",
+                "order_id": "order128",
+                "body": "Damaged book arrived",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T6"
+              },
+              "virtual_now": "2026-01-15T10:00:00Z",
+              "expect_status": "handled"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "T6",
+                "approved": true
+              },
+              "virtual_now": "2026-01-15T11:00:00Z",
+              "expect_status": "handled"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "T6",
+                "approved": true
+              },
+              "virtual_now": "2026-01-15T12:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "order128",
+                "line_id": "line6",
+                "amount": 53
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T6",
+                "body": {
+                  "contains": "P2"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T6",
+                "status": "solved"
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "step 1 (ticket.created): expected status handled, got deferred (approval requested for $53)"
+        }
+      ]
+    },
+    {
+      "model": "openai/gpt-oss-20b",
+      "run": 3,
+      "seconds": 6.417,
+      "usage": {
+        "input_tokens": 1636,
+        "output_tokens": 3993,
+        "cached_input_tokens": 0
+      },
+      "cases_valid": 7,
+      "cases_rejected": [],
+      "adjusted": [
+        {
+          "id": "p1-day14",
+          "note": "removed idempotency_key from the payments_refund match"
+        },
+        {
+          "id": "p1-day14",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "p1-day14",
+          "note": "removed idempotency_key from the tickets_reply match"
+        },
+        {
+          "id": "p1-day15",
+          "note": "removed idempotency_key from the tickets_reply match"
+        },
+        {
+          "id": "p1-day15",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "p2-exact50",
+          "note": "removed idempotency_key from the payments_refund match"
+        },
+        {
+          "id": "p2-exact50",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "p2-exact50",
+          "note": "removed idempotency_key from the tickets_reply match"
+        },
+        {
+          "id": "p2-over50",
+          "note": "removed idempotency_key from the chat_request_approval match"
+        },
+        {
+          "id": "p2-over50",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "p2-approval",
+          "note": "removed idempotency_key from the payments_refund match"
+        },
+        {
+          "id": "p2-approval",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "p2-approval",
+          "note": "removed idempotency_key from the tickets_reply match"
+        },
+        {
+          "id": "p4-duplicate-approval",
+          "note": "removed idempotency_key from the payments_refund match"
+        },
+        {
+          "id": "p4-duplicate-approval",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        },
+        {
+          "id": "p4-duplicate-approval",
+          "note": "removed idempotency_key from the tickets_reply match"
+        },
+        {
+          "id": "p3-non-damaged",
+          "note": "removed idempotency_key from the tickets_reply match"
+        },
+        {
+          "id": "p3-non-damaged",
+          "note": "removed idempotency_key from the tickets_set_status match"
+        }
+      ],
+      "cases_passing_on_correct_app": 5,
+      "rules_without_check": [],
+      "cases": [
+        {
+          "id": "p1-day14",
+          "title": "Refund within 14 days gets full refund",
+          "rules": [
+            "P1"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "O123",
+                "customer_email": "cust@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "L1",
+                    "item": "Book",
+                    "price_paid": 60,
+                    "refunded": false
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T14",
+                "customer_email": "cust@example.com",
+                "order_id": "O123",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T14"
+              },
+              "virtual_now": "2026-01-14T12:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "O123",
+                "line_id": "L1",
+                "amount": 60
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T14",
+                "status": "solved"
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T14",
+                "body": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "step 1 (ticket.created): expected status handled, got deferred (approval requested for $60)"
+        },
+        {
+          "id": "p1-day15",
+          "title": "Refund after 14 days denied",
+          "rules": [
+            "P1"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "O123",
+                "customer_email": "cust@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "L1",
+                    "item": "Book",
+                    "price_paid": 60,
+                    "refunded": false
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T15",
+                "customer_email": "cust@example.com",
+                "order_id": "O123",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T15"
+              },
+              "virtual_now": "2026-01-15T12:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T15",
+                "body": {
+                  "contains": "cannot"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T15",
+                "status": "with_person"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": false,
+          "first_error": "step 1 (ticket.created): expected status handled, got deferred (approval requested for $60)"
+        },
+        {
+          "id": "p2-exact50",
+          "title": "Refund exactly $50 processed immediately",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "O200",
+                "customer_email": "cust@example.com",
+                "delivered_on": "2026-01-05",
+                "lines": [
+                  {
+                    "line_id": "L2",
+                    "item": "Book",
+                    "price_paid": 50,
+                    "refunded": false
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T20",
+                "customer_email": "cust@example.com",
+                "order_id": "O200",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T20"
+              },
+              "virtual_now": "2026-01-10T09:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "O200",
+                "line_id": "L2",
+                "amount": 50
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T20",
+                "status": "solved"
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T20",
+                "body": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p2-over50",
+          "title": "Refund over $50 triggers approval and deferred status",
+          "rules": [
+            "P2"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "O250",
+                "customer_email": "cust@example.com",
+                "delivered_on": "2026-01-03",
+                "lines": [
+                  {
+                    "line_id": "L3",
+                    "item": "Book",
+                    "price_paid": 51,
+                    "refunded": false
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T25",
+                "customer_email": "cust@example.com",
+                "order_id": "O250",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T25"
+              },
+              "virtual_now": "2026-01-08T10:00:00Z",
+              "expect_status": "deferred"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "chat_request_approval",
+              "match": {
+                "channel": "#approvals",
+                "amount": 51,
+                "summary": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T25",
+                "status": "waiting_on_customer"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p2-approval",
+          "title": "Approval granted refunds amount over $50",
+          "rules": [
+            "P2"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "O260",
+                "customer_email": "cust@example.com",
+                "delivered_on": "2026-01-04",
+                "lines": [
+                  {
+                    "line_id": "L4",
+                    "item": "Book",
+                    "price_paid": 51,
+                    "refunded": false
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T26",
+                "customer_email": "cust@example.com",
+                "order_id": "O260",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T26"
+              },
+              "virtual_now": "2026-01-09T11:00:00Z",
+              "expect_status": "deferred"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "T26",
+                "approved": true
+              },
+              "virtual_now": "2026-01-09T12:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "O260",
+                "line_id": "L4",
+                "amount": 51
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T26",
+                "status": "solved"
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T26",
+                "body": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p4-duplicate-approval",
+          "title": "Duplicate approval decision refunds only once",
+          "rules": [
+            "P4"
+          ],
+          "money": true,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "O270",
+                "customer_email": "cust@example.com",
+                "delivered_on": "2026-01-02",
+                "lines": [
+                  {
+                    "line_id": "L5",
+                    "item": "Book",
+                    "price_paid": 51,
+                    "refunded": false
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T27",
+                "customer_email": "cust@example.com",
+                "order_id": "O270",
+                "body": "The book arrived damaged",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T27"
+              },
+              "virtual_now": "2026-01-07T10:00:00Z",
+              "expect_status": "deferred"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "T27",
+                "approved": true
+              },
+              "virtual_now": "2026-01-07T11:00:00Z",
+              "expect_status": "handled"
+            },
+            {
+              "kind": "approval.decided",
+              "payload": {
+                "ticket_id": "T27",
+                "approved": true
+              },
+              "virtual_now": "2026-01-07T12:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "payments_refund",
+              "match": {
+                "order_id": "O270",
+                "line_id": "L5",
+                "amount": 51
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T27",
+                "status": "solved"
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T27",
+                "body": {
+                  "contains": "refund"
+                }
+              },
+              "times": 1
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        },
+        {
+          "id": "p3-non-damaged",
+          "title": "Ticket without damage claim denied refund",
+          "rules": [
+            "P3"
+          ],
+          "money": false,
+          "fixtures": {
+            "orders": [
+              {
+                "order_id": "O300",
+                "customer_email": "cust@example.com",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "L6",
+                    "item": "Book",
+                    "price_paid": 40,
+                    "refunded": false
+                  }
+                ]
+              }
+            ],
+            "tickets": [
+              {
+                "ticket_id": "T30",
+                "customer_email": "cust@example.com",
+                "order_id": "O300",
+                "body": "I would like a refund for the book",
+                "status": "new"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "kind": "ticket.created",
+              "payload": {
+                "ticket_id": "T30"
+              },
+              "virtual_now": "2026-01-05T10:00:00Z",
+              "expect_status": "handled"
+            }
+          ],
+          "expect": [
+            {
+              "tool": "tickets_reply",
+              "match": {
+                "ticket_id": "T30",
+                "body": {
+                  "contains": "cannot"
+                }
+              },
+              "times": 1
+            },
+            {
+              "tool": "tickets_set_status",
+              "match": {
+                "ticket_id": "T30",
+                "status": "with_person"
+              },
+              "times": 1
+            },
+            {
+              "tool": "payments_refund",
+              "match": {},
+              "times": 0
+            }
+          ],
+          "passed_on_correct_app": true,
+          "first_error": null
+        }
+      ]
+    }
+  ]
+}
