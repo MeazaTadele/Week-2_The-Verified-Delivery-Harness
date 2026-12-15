@@ -1,0 +1,66 @@
+{
+  "id": "duplicate-approval-refunds-once",
+  "title": "The same approval arrives twice: the refund happens once",
+  "rules": [
+    "P2"
+  ],
+  "money": true,
+  "fixtures": {
+    "orders": [
+      {
+        "order_id": "o3",
+        "customer_email": "reader@example.test",
+        "delivered_on": "2026-12-10",
+        "lines": [
+          {
+            "line_id": "l1",
+            "item": "Book",
+            "price_paid": 75,
+            "refunded": 0
+          }
+        ]
+      }
+    ],
+    "tickets": [
+      {
+        "ticket_id": "t3",
+        "customer_email": "reader@example.test",
+        "order_id": "o3",
+        "body": "Wet and damaged.",
+        "status": "new"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t3"
+      },
+      "virtual_now": "2026-12-13T10:00:00Z"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "ticket_id": "t3",
+        "approved": true
+      },
+      "virtual_now": "2026-12-13T10:00:00Z"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "ticket_id": "t3",
+        "approved": true
+      },
+      "virtual_now": "2026-12-13T10:00:00Z"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 1
+    }
+  ]
+}

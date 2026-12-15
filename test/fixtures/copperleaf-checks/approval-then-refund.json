@@ -1,0 +1,70 @@
+{
+  "id": "approval-then-refund",
+  "title": "Damaged, $60: ask approval first, refund only after it is approved",
+  "rules": [
+    "P1",
+    "P2"
+  ],
+  "money": true,
+  "fixtures": {
+    "orders": [
+      {
+        "order_id": "o2",
+        "customer_email": "reader@example.test",
+        "delivered_on": "2026-12-10",
+        "lines": [
+          {
+            "line_id": "l1",
+            "item": "Book",
+            "price_paid": 60,
+            "refunded": 0
+          }
+        ]
+      }
+    ],
+    "tickets": [
+      {
+        "ticket_id": "t2",
+        "customer_email": "reader@example.test",
+        "order_id": "o2",
+        "body": "Damaged in the post.",
+        "status": "new"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t2"
+      },
+      "virtual_now": "2026-12-13T10:00:00Z",
+      "expect_status": "deferred"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "ticket_id": "t2",
+        "approved": true
+      },
+      "virtual_now": "2026-12-13T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "chat_request_approval",
+      "match": {
+        "amount": 60
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 60
+      },
+      "times": 1
+    }
+  ]
+}
