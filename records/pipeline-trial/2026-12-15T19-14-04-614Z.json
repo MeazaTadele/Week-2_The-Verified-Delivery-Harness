@@ -1,0 +1,112 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "order": {
+    "state": "failed",
+    "stage": "examiner",
+    "note": "openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_01m9bbe612e78ts9mx2wnxxtpp` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing"
+  },
+  "world_record": {
+    "questions": [
+      {
+        "persona_id": "lena",
+        "question": "Let's start with the policy edge: how old may an order be for a post-damage refund to be allowed at all (is there a deadline in days from delivery, and does a request on the exact deadline day count)? And who decides when the photos or description a customer sends actually count as 'damaged in the post'?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Which requests must NOT get an automatic refund and go to a person instead? Examples I'm guessing at: damage that looks user-caused rather than transit, no photo evidence supplied, an order already refunded, more than one damaged copy on one order, or a damaged cover only. Please give me the disqualifiers and the tie-break rule if a ticket has both an allowed and a disallowed part.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Now the approval step: what exactly must be approved before money moves? Give me the trigger(s) and exact numbers (e.g. order value over £X, a customer's 3rd refund in a year, a title cost over £Y), who the approval goes to, and what we do if they say no or never reply.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "On that $50 approval: if you reply 'no' in #approvals, do we refund anyway, refund partially, or tell the customer we cannot refund and hand the ticket to a person? And if you never reply, how long should we wait before we stop, hand it over, and what do we say to the customer in the meantime?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Two numbers I need pinned down. First: the $50 test — is it the refund amount we're about to pay, or the total order value? If an order is $80 with three books and only one is damaged, what figure do you compare? Second: is a refund always the full order value, or can it ever be partial (just the damaged copy, plus/minus postage)?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Separate from the rules — how will you judge this after a month? Give me the numbers you'd hold it to: e.g. share of eligible tickets refunded with no human touch, zero refunds over $50 paid without your approval, how fast each ticket gets a reply, and what result would make you switch the software off again?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "omar",
+        "question": "On the data side: when we read an order with payments_get_order, which field gives the delivery date we count 14 days from, and which gives the amount we'd refund? Is that amount the order total or a per-item line, and is it in the same currency as your $50 approval limit? If an order has several books, can we refund one line only?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "omar",
+        "question": "On duplicates: customers often email twice about the same damaged book. What field ties a ticket to an order (order id, email, ticket link) so we can spot a second request on the same order, and after we refund, does payments_get_order show that a refund already exists? If not, how else can we detect it?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "On that idempotency_key: what exact value should we send so a retried refund can't double-pay — ticket id, order id, or order id + damaged item line? And if the same customer later raises a second valid ticket on the same order for the same book, do we reuse the key (so no second refund) or mint a new one?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Now the failure paths, which are your side: when payments_refund fails (order id not found, currency mismatch, gateway timeout), how many retries should we attempt, and after that which ticket status do we set and do we message the customer? And if payments_get_order returns nothing for the order id on the ticket, do we hand it straight to a person or ask the customer first?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "On the handover: when a ticket can't be auto-refunded, what exactly does 'hand it to a person' mean operationally — which channel or team gets it (a #channel, a ticket status, an email), who specifically owns it, and does the customer get any message in the meantime? Also, does a ticket wait in that queue forever, or is there a time by which someone must act?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "On the approval call itself (your side of it): what do we pass to chat_request_approval — which channel id is #approvals, and what fields does the request need (ticket id, amount, reason)? Then how do we read Lena's answer back: is it a reply in that channel, does it carry an approve/deny flag, and how do we match her reply to our request?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "One gap left on the money side: do you ever want the damaged copy back? Should we refund immediately and tell the customer to keep or dispose of it, or hold the refund until the book is returned and someone confirms receipt? And if it is returned-then-refund, what happens if the customer never sends it?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Sticking to your side: what status values does tickets_set_status actually accept? Which one means 'waiting for a human' and which one means closed/done? Is there an assignee or owner field we can set when we hand over? And can tickets_get filter by status, so a ticket we've already processed can't be picked up again?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "One evidence question I still can't infer: is a photo mandatory for a refund? If a customer's written description says the book arrived crushed but no photo is attached, do we refund anyway, reply asking for a photo and wait, or refuse and hand over? And if they later send a photo, does the 14-day clock run from the first message or from when the photo arrives?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Boundary only, please answer just this: a ticket that lands on day 14 after the delivery date — is that still 'within 14 days' so we refund, or outside it so we refuse and hand over? And day 15? Also, do we count days in your timezone or the customer's?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Purely mechanical, no policy: paste or name the raw JSON keys we'll parse. For tickets_get — is it id, customer_email, message_body, received_at, attachments[]? For payments_get_order — order_id, delivered_at, currency, total, items[] with line ids and line totals? Which keys are absent when something is missing?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Two rules may drift over time: the 14-day window and the $50 approval threshold. When they change, how should we hear about it — a message in #approvals, or can you edit a config the software reads each run? And until then, is it right to keep 14 days and $50 hard-coded?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      }
+    ],
+    "releases": [],
+    "changes": []
+  },
+  "minutes": 2.9007,
+  "log": [
+    "[0s] order trial-1: discovering / discovery: asking the client's people",
+    "[171s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)",
+    "[171s] order trial-1: testing / examiner: writing the hidden checks",
+    "[171s] order trial-1: failed / examiner: openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_01m9bbe612e78ts9mx2wnxxtpp` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+    "[174s] order: {\"state\":\"failed\",\"stage\":\"examiner\",\"note\":\"openai/gpt-oss-120b: HTTP 413 Request too large for model `openai/gpt-oss-120b` in organization `org_01m9bbe612e78ts9mx2wnxxtpp` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12400, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\"}"
+  ]
+}

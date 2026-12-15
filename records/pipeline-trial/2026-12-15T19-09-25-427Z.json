@@ -1,0 +1,137 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "order": {
+    "state": "failed",
+    "stage": "examiner",
+    "note": "Unexpected non-whitespace character after JSON at position 14922 (line 1 column 14923)"
+  },
+  "world_record": {
+    "questions": [
+      {
+        "persona_id": "lena",
+        "question": "When may the software refund a ticket entirely on its own, without asking anyone? Please give the exact rules: any order-value cap, how many days after delivery, and which damage cases qualify.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Which damage cases count as 'damaged on arrival' for an automatic refund? Please name what qualifies (e.g. water damage, torn cover, bent corner, missing pages, wrong title) and what must never be auto-refunded and instead goes to a person.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "You said some cases must ask for approval before refunding. Which ones exactly, with numbers: is there an order-value or refund-amount cap that triggers it? Who approves (you or someone else), how long do they get to reply, and what happens to the ticket if they never answer?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "On the 14-day limit: a request filed exactly 14 days after delivery day 0 counts as in time, but 15 does not, correct? And if delivery can't be found for an order, does that go to a person instead of a refund?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Does the customer have to prove the damage before we refund? E.g. must they attach a photo, and must they send the book back? If they refuse or the photo isn't attached, does it still auto-refund or go to a person?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Duplicate handling: if a customer opens a second ticket for the same order after a refund has already been paid (or two tickets arrive at once), what should the software do — refund again, or refuse and hand the ticket to a person? Should it check the order for a prior refund, and what wording goes to the customer?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "On the refund step: if payments_refund fails (order not found, payment method expired, gateway error), should the software retry — how many times and after how long — before handing the ticket to Lena's team? And what, if anything, does the customer get told in the meantime? Does a retry risk double-refunding if the first attempt actually went through?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "lena",
+        "question": "For every ticket that must not be auto-refunded: who exactly receives it and where (which channel or team), and what must the handover include — order number, customer's words, delivery date, screenshot? Also: does the customer still get the 'we cannot refund' message in that case, or does silence wait until the person replies?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Orders with more than one book: if only one of three books arrived damaged, is the refund the single book's price or the whole order? And how is the refund amount worked out — order total, item price, plus postage? Please give the exact figure rule, including a case at the $50 approval line.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "How will you judge that this is working? Give exact targets: what percentage of damaged-in-post tickets should the software close itself, and what must never happen (e.g. one refund over $50 without your approval, one refund outside the 14-day window, one duplicate refund)? Counted per day, week or month?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Where does the software get the delivery date and order total from (payments_get_order, a ticket field, another system)? If the order lookup fails or the order shows no delivery date, should it retry, and how many times, before handing the ticket to Lena's team?",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only. Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "How should the idempotency_key be built so a repeat ticket can't double-refund — order id, ticket id, or order id plus refund amount? And before calling payments_refund, should the software check the order for a refund already made on it? What do we do if that check isn't possible in test mode?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Which ticket statuses exist, and which values mean what: 'closed as refunded', 'closed as declined', and 'handed to a human'? While waiting on Lena's approval in #approvals, what status should the ticket sit in, and should the status be set before or after we reply to the customer?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "omar",
+        "question": "How does the software decide a ticket is 'book damaged in the post'? Is there a ticket field/category to trust, or must it read the customer's free text (and which words signal damage vs. e.g. late delivery, wrong address, want-a-refund-because-i-changed-my-mind)? And for an ambiguous ticket, should the safe default be hand-to-a-person?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Omar says ticket statuses are your call. When a ticket goes to a person, or sits waiting for your approval in #approvals, what should the ticket say? And in each case, do you want the customer replied to first and then the status changed, or the status set first? If the customer's message is unclear, which status marks 'handed to a human'?",
+        "answer": "Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Scenario check, please pick from the options: a $75 refund request waits for your approval in #approvals and you never reply. How many hours should the software wait before it stops, and then what happens — (a) refund anyway, (b) decline the customer and hand the ticket to a person, (c) leave it parked? Give the number of hours plus one of a/b/c.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Approval step, just this bit: when the software posts to #approvals for a refund over $50, what exactly must it show you for you to say yes — order number, customer name, refund amount, delivery date, the customer's own words about the damage, a link to the ticket? And is replying \"yes\"/\"no\" enough, or must you use a specific word?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Please answer with only 'yes' or 'no': is a book that arrived with a bent/dented corner, cover intact and all pages present, eligible for an automatic full refund under 'damaged on arrival'?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Mechanically: how does the software learn about new tickets — do we poll tickets_get on a timer, and how often? And how do we mark one as already processed so the same ticket is never handled twice: a specific status value or tag? In test mode, can tickets_set_status write any text, or only a fixed list of statuses?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Scope check, one line please: is a refund the ONLY thing the software should give out, or do you also want a free replacement book offered? And if a customer explicitly asks for a replacement instead of money back, does the software send it straight to a person, or try to help?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Confirm or correct in one line: I will poll tickets_get every 60s for tickets not yet handled, judge damaged-vs-not from the customer's text, and mark a ticket handled via tickets_set_status using an idempotency_key built from the order id. What exactly is wrong here, and which status values does tickets_set_status actually accept in test mode?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Three specific tickets - answer each with just 'refund' or 'person': (a) book arrived wet/mouldy but customer admits it sat outside in the rain; (b) book arrived complete but with the wrong title or missing chapters; (c) vague ticket that only says 'my book arrived bad' with no detail.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Last thing, about change over time: do the 14-day window and the $50 approval line ever change? If yes, how will you tell me (a message in #approvals, a note in the brief), and if a request is already sitting waiting for your approval when the number changes, does the new number apply to it or the old one?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      }
+    ],
+    "releases": [],
+    "changes": []
+  },
+  "minutes": 3.0005166666666665,
+  "log": [
+    "[0s] order trial-1: discovering / discovery: asking the client's people",
+    "[162s] no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)",
+    "[162s] order trial-1: testing / examiner: writing the hidden checks",
+    "[179s] order trial-1: failed / examiner: Unexpected non-whitespace character after JSON at position 14922 (line 1 column 14923)",
+    "[180s] order: {\"state\":\"failed\",\"stage\":\"examiner\",\"note\":\"Unexpected non-whitespace character after JSON at position 14922 (line 1 column 14923)\"}"
+  ]
+}

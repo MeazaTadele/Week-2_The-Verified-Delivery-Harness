@@ -1,0 +1,130 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "order": {
+    "state": "failed",
+    "stage": "discovery",
+    "note": "the mold is not trustworthy: your reply held no JSON object; reply with the JSON mold only"
+  },
+  "world_record": {
+    "questions": [
+      {
+        "persona_id": "lena",
+        "question": "First, the time window: how many days after the delivery date must a damage claim arrive to qualify for a refund? And is a claim arriving on the very last allowed day accepted or rejected?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Which damage types qualify (crushed spine, water, torn pages, missing pages, cover bent but readable)? And which are refused — e.g. reader-caused damage, rain left out, or books ordered as 'seconds'/sale items? Please name any case where a person must still decide.",
+        "answer": "Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Approval: exactly when must a human sign off before money moves? Is there a refund value limit (and is a refund at exactly that amount auto-approved or sent up)? Also: repeat claimants, high-value orders, partial refunds, or anything else that needs approval?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "On an approved claim, what does \"full refund\" include? The damaged book's price only, or also shipping and any discount? And if an order had several books and only one arrived damaged, do you refund that one item, or the whole order? Please be exact.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Concrete case: an order of 3 books totalling $62, one crushed on arrival, reported on day 14. Do we refund just that book's price, or the full $62? And does Lena's approval trigger on the order total ($62) or on the refund amount actually sent (say $19)?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Let me propose a default so you can just confirm or correct one word: for a multi-book order, we refund only the damaged item's price (no shipping, no rest of the order), and Lena's approval is triggered by the refund amount, not the order total. Right or wrong - and if wrong, which half?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "omar",
+        "question": "When a ticket arrives, how do we reliably link it to an order (order number in the ticket body? customer email?), and what should the software do when there's no matching order, or the order exists but has no delivery date recorded — hand to a person, or ask the customer for more info?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Duplicate rule: if the same customer emails a second ticket about the same order and same damaged book, do we refund twice, or refuse the second and hand it to a person? And if they claim again on a different order that week, is there a cap on claims (e.g. 3 in 90 days) that needs your approval?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Approval mechanics: for a refund above $50, do we hold the ticket unanswered until you reply in #approvals, and if you don't reply, how long do we wait before giving up — replying to the customer and handing the ticket to a person? Give me the exact waiting time and what the customer is told.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Two mechanics from your side: (1) when we hand a ticket to the team, what exactly should the software do — set a ticket status, apply a tag, or post somewhere? Name the one you want. (2) If payments_refund fails or times out, how many retries should we attempt before handing to a person, and should the customer be told right away or left waiting?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Let me propose defaults so you can just confirm or correct: (1) 'hand to a person' = set the ticket status to needs_review and leave a summary reply explaining why; (2) a second ticket with the same customer email + same order number counts as the same claim, so we do not refund twice and hand it to a person. Are both right, and if not, which one and what is the correct behaviour?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Technical side of the refund amount: when we call payments_get_order for a multi-book order, can we see the price of each individual item, or only the order total? Is there a reliable delivery-date field (and what does it look like — date or timestamp)? And in #approvals, how do we match Lena's reply to the right ticket: do we post a ticket ID in the approval message and look for that ID in her reply?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Two closing points, one answer please: (1) How do you judge this working at the end of a week — e.g. zero refunds issued outside the rule, and no ticket left unattended longer than how many hours? (2) Will the 14-day rule or the $50 approval limit change over time, and how will you tell us to change it?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "One narrow question: what must a claim include to count as 'damaged on arrival' — must the customer attach photos, or do we take their word? If there's no photo evidence, do we refund anyway, ask the customer for photos, or hand the ticket to a person?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Thanks on the idempotency key. Building on it: if a refund succeeds but the run crashes before we reply to the customer, should the next run detect the completed refund, just reply and close, and never refund again? And what should the key be built from - the ticket ID, the order number plus item, or something else you already have?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Since payments_refund is idempotent by key, I can build the key from the ticket ID, so a re-run never double-refunds even if the crash happened before we replied. Confirm that: key = ticket ID. And what should we do if the order status in the system is not 'delivered' (e.g. still in transit) - hand to a person?",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only."
+      },
+      {
+        "persona_id": "lena",
+        "question": "One gap left: if the order can't be matched, or it has no delivery date recorded, or it still shows in-transit rather than delivered, do we hand the ticket to a person, or reply asking the customer for the delivery date first? Which of the two, and is the customer message sent in that case?",
+        "answer": "Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Two technical points, not policy: (1) if payments_refund times out, can the refund still have gone through on their side — so is retrying with the same idempotency_key safe, and how many attempts before we stop? (2) Do you want any delay between attempts, or one immediate retry and then hand the ticket to a person?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Two mechanics I need for the build: (1) does tickets_set_status accept 'needs_review', and does tickets_get show the current status so a run can skip tickets already refunded or already handed over? (2) For payments_refund, do we pass the amount explicitly (in what unit — cents or dollars), or is it taken from the order?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Boundary exception, one answer: a claim that arrives on day 15 — one day past the 14-day limit — do we simply refuse it and hand it to a person, or do you want to see near-miss claims (say up to 21 days) so you can approve goodwill refunds yourself?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "One boundary test, yes or no: single book, $48, order shows delivered, customer reports a crushed spine on day 7 with a photo attached. Should the software refund the $48 automatically (no approval needed, since it's not above $50) and close the ticket? Or do you still want a human to look at it first?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Systems, not policy - the refund rules are settled. When a run calls tickets_get, what comes back (all tickets ever, or a filtered list?), and which ticket statuses actually exist? I want to know how a run decides which tickets are new work vs already refunded/already handed to your team, and which status value you want set when money has gone out.",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only."
+      }
+    ],
+    "releases": [],
+    "changes": []
+  },
+  "minutes": 3.9509666666666665,
+  "log": [
+    "[0s] order trial-1: discovering / discovery: asking the client's people",
+    "[236s] order trial-1: failed / discovery: the mold is not trustworthy: your reply held no JSON object; reply with the JSON mold only",
+    "[237s] order: {\"state\":\"failed\",\"stage\":\"discovery\",\"note\":\"the mold is not trustworthy: your reply held no JSON object; reply with the JSON mold only\"}"
+  ]
+}

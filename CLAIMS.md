@@ -54,6 +54,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G40 | 15 Dec 2026 | The running apps are child processes of the harness, and what is live is kept in memory. If the harness stops during a run, the apps stop with it and a restart does not bring them back. | A crash or a closed laptop during the shift means missed deliveries until the product is released again. |
 | G41 | 15 Dec 2026 | Only the relay (D15) is joined to the pipeline. The HTTPS server (`src/server.ts`) still only queues orders. | The HTTPS transport cannot run a scenario until it is joined too. |
 | G42 | 15 Dec 2026 | A change order waits for Meaza's approval of any new or changed money check (P38) while the shift goes on. | The change goes live later, which lowers the change score, if she is not at the laptop. |
+| G43 | The examiner's first model (Groq gpt-oss-120b, D9) refuses requests over 8,000 tokens a minute on the free tier; the examiner's input pack is about 12,400, so the chain falls to NVIDIA Nemotron 3 Ultra. D9's choice is in practice not the model writing the checks. | records of pipeline trial 9; P48 |
 
 ## Note to a client
 

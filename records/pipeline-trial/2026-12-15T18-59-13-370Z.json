@@ -1,0 +1,105 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "order": {
+    "state": "failed",
+    "stage": "discovery",
+    "note": "the model's reply holds no JSON object"
+  },
+  "world_record": {
+    "questions": [
+      {
+        "persona_id": "lena",
+        "question": "Under your policy, what exactly counts as 'damaged in the post' so a refund is allowed, and what does NOT count (for example: damaged before shipping, wrong item, buyer's remorse, cosmetic damage) so the ticket must go to a person instead? Please give the rule as you'd state it to staff.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "On the 14-day rule: if a ticket arrives exactly 14 days after delivery day (day 0), is that still refundable, or only day 1-13? Also, where does the delivery date come from (carrier tracking, our order record, the customer's claim), and which time zone or daily cut-off decides whether the deadline has passed?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "When you say 'full refund', what does the amount include — just the book's price, or also the postage/delivery the customer paid, plus any tax? If the order had a discount code or the book was part of a bundle, how is the refund figure worked out?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Concrete case please: a £24 book, damaged, reported on day 3. Should the software refund it immediately, or ask a person first? In other words, is there a money limit above which you (or someone else) must approve the refund — and who is that approver?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "You mentioned a $50 approval limit, but earlier examples used £. Which currency is that threshold in, and if orders are in different currencies, how is it compared? Also, is the limit based on the refund amount you'd issue, or the order's total value? Does the limit apply per order, or across several tickets from the same customer?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "One order can hold several books. If only one of them arrived damaged, do we refund just that book's price, or the whole order? And if that one book is over $50, or the order total is over $50 but the damaged book isn't, which figure triggers your approval in #approvals?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Duplicate rule please: the same customer opens a second refund ticket for a book already refunded (or the same ticket text arrives twice). Should the software refund again, or spot the duplicate and hand it to a person? And is there a limit on refunds per customer, e.g. more than 3 in a year?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "On success: of every 100 refund tickets, how many do you expect the software to settle on its own, and what result would make you call the system a failure? And how should it prove that — a daily count posted somewhere, or a weekly summary you review yourself?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0."
+      },
+      {
+        "persona_id": "omar",
+        "question": "When the software calls payments_get_order on a ticket, what happens if the order can't be found, is already refunded, or the payment tool errors? Do you retry (how many times, how long to wait), and what should the ticket say and do meanwhile? Also: which field in the order record holds the delivery date, or must that come from carrier tracking?",
+        "answer": "Use tickets_* for the help desk and payments_* for orders and refunds. Test mode only. Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Idempotency key: what exactly should it be built from, so a retry of the same ticket never double-refunds but two genuinely different tickets can each refund once — ticket ID, order ID, or ticket+order combined? And if payments_refund fails or times out, how many retries and after what delay, before handing the ticket to a person instead?",
+        "answer": "Every refund takes an idempotency_key. The same key twice refunds once."
+      },
+      {
+        "persona_id": "lena",
+        "question": "For a refund over $50, what should the software post in #approvals (which details do you need to see), and how long should it wait? If you reply 'approve' versus 'deny' — or never reply — what should happen to the ticket and to the customer in each case?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Handoff details, please: when a ticket is not refundable (or can't be decided), who exactly receives it — you, a named team member, or a queue — and by what route (ticket reassigned to a human, chat message, email)? And what must the customer be told in that case: the exact wording or template, the tone, and the language?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Operationally: how often should the software check the help desk for tickets, and which ones should it act on (only newly arrived, or every open ticket)? What ticket status should it set for each outcome — refunded, refused, awaiting approval, handed to a human — and is there a status or tag your team watches?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Only the data side, no policy: in test mode, what fields does payments_get_order actually return, and which one carries the delivery date (name and format, e.g. ISO date)? If there is no delivery date on the order, how should we establish delivery day 0 — carrier tracking, or fall back to something else?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "omar",
+        "question": "Technical detail on payments_refund: can it refund a partial amount (e.g. one damaged book from a multi-book order), or only the full order value? And on success, what does it return — refund ID, amount, status — so we can record it on the ticket? Also, does it error if a key is reused against a different order, and what does that error look like?",
+        "answer": "That's a policy question, ask Lena."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Approval timeout, with numbers please: if you don't reply in #approvals within 24 hours, should the software (a) refund anyway, (b) keep waiting, or (c) hand the ticket to a person and tell the customer we're still looking? And if you reply 'deny', is the customer told 'we cannot refund it' and the ticket handed to a person?",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Any refund above $50 needs my approval in #approvals first. $50 exactly does not. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      },
+      {
+        "persona_id": "lena",
+        "question": "Lena, quick multiple choice — just reply with the letters. Where does 'day 0' (the delivery date) come from? A: delivery date on our order record; B: carrier tracking's 'delivered' scan; C: the date the customer claims it arrived; D: no delivery date is recorded, so every damaged ticket goes to a person. If none of these fit, tell us the real answer in one line.",
+        "answer": "A book damaged on arrival and reported within 14 days of delivery gets a full refund. Delivery day is day 0. Anything else: tell the customer we cannot refund it and hand the ticket to a person."
+      }
+    ],
+    "releases": [],
+    "changes": []
+  },
+  "minutes": 1.9004666666666667,
+  "log": [
+    "[0s] order trial-1: discovering / discovery: asking the client's people",
+    "[113s] order trial-1: failed / discovery: the model's reply holds no JSON object",
+    "[114s] order: {\"state\":\"failed\",\"stage\":\"discovery\",\"note\":\"the model's reply holds no JSON object\"}"
+  ]
+}
