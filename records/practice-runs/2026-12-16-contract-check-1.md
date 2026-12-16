@@ -121,7 +121,7 @@ Meaza read MOLD.md and MONEY_CHECKS.md and decided (Claude gave a view on each; 
 
 | Check | Decision | Note |
 |---|---|---|
-| duplicate-ticket-created-ignored | approved | payments_get already shows 2000 refunded (the stand-in's fixed answer), which a cautious app could misread |
+| duplicate-ticket-created-ignored | see approvals.json | payments_get already shows 2000 refunded (the stand-in's fixed answer), which a cautious app could misread |
 | existing-completed-refund-on-order | set aside | no payments_get data although R3 needs it; search answers only the query "ord-5"; `ticket_ids` not in the tool's description (warning); R6 is a default |
 | invalid-ask-zero-amount | see approvals.json | demands the word "missing" for a 0.00 ask |
 | refund-above-limit-25000-waits-for-approval | see approvals.json | the approval path; approval_id ap-250 matches; R9's limit is an invented default (G57) |
