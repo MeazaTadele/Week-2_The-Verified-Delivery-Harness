@@ -1,6 +1,7 @@
 // The checks, the gate and mutation testing, run end to end against the practice world
 // and a hand-written correct app for the made-up Copperleaf Books client.
 
+import { fileURLToPath } from "node:url";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync } from "node:fs";
@@ -19,8 +20,8 @@ import { Traffic } from "../src/traffic.ts";
 const WORLD_PORT = 18797;
 const WORLD = `http://localhost:${WORLD_PORT}`;
 const world = startPracticeWorld({ port: WORLD_PORT, factoryToken: "factory-t", appToken: "app-t", scenario: copperleaf, virtualNow: "2026-12-13T10:00:00Z" });
-const APP = new URL("./fixtures/copperleaf-app", import.meta.url).pathname;
-const CASES = loadCases(new URL("./fixtures/copperleaf-checks", import.meta.url).pathname);
+const APP = fileURLToPath(new URL("./fixtures/copperleaf-app", import.meta.url));
+const CASES = loadCases(fileURLToPath(new URL("./fixtures/copperleaf-checks", import.meta.url)));
 const work = mkdtempSync(join(tmpdir(), "gate-"));
 const deployer = new Deployer(new Store(join(work, "store")), new Traffic(), { logsDir: join(work, "logs"), healthTimeoutMs: 10_000, drainTimeoutMs: 5_000 });
 // During the gate the app works on the practice copy, reached with the factory token.

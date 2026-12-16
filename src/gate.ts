@@ -9,6 +9,7 @@
 // approvals file is given, every money check has Meaza's approval of its current text (D13).
 // Rules with no check are listed in the record but do not block the release.
 
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +17,7 @@ import type { CheckCase } from "./checks/case.ts";
 import { generateTests } from "./checks/generate.ts";
 import { pendingApprovals } from "./check-review.ts";
 
-const REPORTER = new URL("./checks/reporter.ts", import.meta.url).pathname;
+const REPORTER = fileURLToPath(new URL("./checks/reporter.ts", import.meta.url));
 
 export type GateInput = {
   product_id: string;

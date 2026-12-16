@@ -506,3 +506,21 @@ Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 
 **Root cause:** one examiner request asks for every check plus the samples at once (5,000-8,000 tokens of answer). NVIDIA's thinking models spend much of their allowance thinking, and cannot finish within NVIDIA's 300 s. Gemini answers the same request in seconds.
 
 **What changed:** D24 (no Groq), P54 (Gemini first for the examiner, Gemma added), P55 (coverage retry, decision ids, kept reasons), P56 (gateway errors move on). A second option, splitting the examiner's work into smaller requests, was not built; it would let NVIDIA's models finish too.
+
+
+### C13. Tests failed on Meaza's Windows laptop (16 Dec 2026)
+
+**What happened:** `npm test` on Windows: 70 pass, 8 fail, 3 test files crashed. Two causes.
+1. `new URL(..., import.meta.url).pathname` gives `/C:/Users/...` on Windows, which Node turns into
+   `C:\C:\Users\...`. This was in the real gate (`src/gate.ts`, the path of the check reporter), in
+   three tests and in one trial script. Every test here runs on Linux, where the same code works, so
+   nothing caught it.
+2. `test/template.test.ts` and `test/practice-world.test.ts` both used port 18795, and Node runs test
+   files side by side, so one of them found the port taken.
+
+**How it was handled:** `fileURLToPath(...)` in place of `.pathname` (it gives a correct path on both
+systems), and port 18796 for the template test. 88 tests pass on Linux.
+
+**Where it stops holding:** I cannot run Windows from the cloud session, so only Meaza's `npm test`
+shows whether anything else is Linux-only. The lesson: run the tests on the machine the harness will
+run on before every Sim Hours run.

@@ -1,5 +1,6 @@
 // Tests of the deploy manager: least access, health, and a blue-green switch that drops nothing.
 
+import { fileURLToPath } from "node:url";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -10,7 +11,7 @@ import { startServer } from "../src/server.ts";
 import { Deployer } from "../src/deploy.ts";
 import { callTool } from "../scripts/call.ts";
 
-const APP = new URL("./fixtures/sample-app", import.meta.url).pathname;
+const APP = fileURLToPath(new URL("./fixtures/sample-app", import.meta.url));
 const SECRET = `whsec_${randomBytes(24).toString("base64")}`;
 const PORT = 18790;
 const work = mkdtempSync(join(tmpdir(), "deploy-"));

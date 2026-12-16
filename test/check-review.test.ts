@@ -1,6 +1,7 @@
 // Checking the checks (D13): the examiner's quiz on worked examples, dropping untrusted checks,
 // and a person's approval of money checks.
 
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -10,7 +11,7 @@ import { loadCases } from "../src/checks/case.ts";
 import { compareAnswers, quizExaminer, reviewChecks, pendingApprovals, approve, moneyReviewSheet, type WorkedExample } from "../src/check-review.ts";
 import type { ChatFn } from "../src/llm.ts";
 
-const CASES = loadCases(new URL("./fixtures/copperleaf-checks", import.meta.url).pathname);
+const CASES = loadCases(fileURLToPath(new URL("./fixtures/copperleaf-checks", import.meta.url)));
 const byId = (id: string) => CASES.find((c) => c.id === id)!;
 
 // Two worked examples, made from the hand-written Copperleaf checks, whose answers we know.

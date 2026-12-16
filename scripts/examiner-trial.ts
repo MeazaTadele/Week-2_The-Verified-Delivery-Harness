@@ -7,10 +7,11 @@
 //
 // Run: node scripts/examiner-trial.ts [runs per model, default 3]
 // Needs GROQ_API_KEY (or a proxy that adds it).
+import { fileURLToPath } from "node:url";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-const R = new URL("../", import.meta.url).pathname;
+const R = fileURLToPath(new URL("../", import.meta.url));
 const RUNS = Number(process.argv[2] ?? 3);
 const PAUSE_MS = 65_000;
 const { startPracticeWorld } = await import(R + "src/practice-world/world.ts");

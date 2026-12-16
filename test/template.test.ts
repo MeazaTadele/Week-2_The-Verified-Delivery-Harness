@@ -18,7 +18,7 @@ import { Store } from "../src/store.ts";
 import { Traffic } from "../src/traffic.ts";
 
 const TOKEN = "app-token-for-test";
-const PORT = 18795;
+const PORT = 18796; // not 18795: practice-world.test.ts uses that, and test files run side by side
 const actions: string[] = []; // idempotency keys of actions the world carried out
 let flakyCalls = 0;
 
