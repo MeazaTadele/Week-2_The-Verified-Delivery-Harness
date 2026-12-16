@@ -109,6 +109,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G95 | 16 Dec 2026 | Graded Halden attempt 2 (run 01a27fed…, score 49): a reply that failed to send was dropped; 6 tickets and the change order counted as unanswered or late during two network outages on Meaza's connection. | P112 retries replies; a stable connection is needed. | fixed in code for short outages |
 | G96 | 16 Dec 2026 | Same run: after a long outage the relay kept printing "reconnecting failed (fetch failed)" although the internet was back; Ctrl+C and a restart fixed it at once. Cause not known (possibly dead connections kept by Node's fetch). | Workaround: restart the relay. | open |
 | G97 | 16 Dec 2026 | Same run: outcome 4 of 41; the app never read the policy (looked for page_id, the real list gives id) and escalated every ticket; discovery read no policy page either (sent {id} to policy_read, which takes page_id); discovery 0 of 17 hidden requirements. | P110, P111. Discovery's questions still to be checked against the conversations file. | partly fixed |
+| G98 | 16 Dec 2026 | Discovery asked nobody in graded Halden attempt 2 (0 of 17 hidden requirements) and has never saved an answer on Meaza's laptop; the cause was not visible. | P113: wider people search, view's answer saved, progress shown. | to confirm on the next run |
 
 ## Note to a client
 

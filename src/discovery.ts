@@ -12,7 +12,7 @@
 // "People answer what they are asked, as people do" (brief): so the questioner is told to
 // ask every person about their own area, and about exceptions, limits, errors and changes.
 
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { WorldClient } from "./world-client.ts";
 import type { Guard } from "./guard.ts";
@@ -29,6 +29,7 @@ export type DiscoveryInput = {
   guard: Guard;
   conversationsDir: string;
   maxQuestions: number; // our own cap; the world allows at most 60 per order
+  log?: (m: string) => void; // progress lines for the relay window (P113)
 };
 
 export type DiscoveryResult = { mold: Mold; conversation: QA[]; usage: Usage };
@@ -61,6 +62,35 @@ delivery_kinds lists the kinds of delivery and webhook the app must handle, with
 Reply with JSON only, in this shape:
 {"purpose":"...","rules":[{"id":"R1","text":"...","source":{...}}],"decisions":[{"id":"D1","text":"...","reason":"...","source":{...}}],"success":[{"id":"S1","text":"...","source":{...}}],"services":[{"name":"tool_name","use":"..."}],"delivery_kinds":[{"kind":"...","meaning":"..."}],"open_questions":["..."]}`;
 
+// view's answer as { brief, people } whatever its exact shape (P113): the people may sit under
+// "people", "personas" or another key, or one level down (for example under "view" or "scenario"),
+// and the answer may arrive as JSON text.
+export function normaliseView(raw: unknown): { brief?: unknown; people?: Record<string, unknown>[] } {
+  let v: unknown = raw;
+  if (typeof v === "string") {
+    try { v = JSON.parse(v); } catch { return { brief: raw, people: [] }; }
+  }
+  const isPerson = (x: unknown) => !!x && typeof x === "object" && ((x as Record<string, unknown>).persona_id !== undefined || (x as Record<string, unknown>).id !== undefined) &&
+    ((x as Record<string, unknown>).role !== undefined || (x as Record<string, unknown>).display_name !== undefined || (x as Record<string, unknown>).name !== undefined || (x as Record<string, unknown>).persona_id !== undefined);
+  let people: Record<string, unknown>[] | undefined;
+  const seen = new Set<unknown>();
+  const find = (o: unknown, depth: number) => {
+    if (people || depth > 4 || !o || typeof o !== "object" || seen.has(o)) return;
+    seen.add(o);
+    if (Array.isArray(o)) {
+      if (o.length && o.every(isPerson)) people = o as Record<string, unknown>[];
+      else for (const x of o) find(x, depth + 1);
+      return;
+    }
+    const obj = o as Record<string, unknown>;
+    for (const key of ["people", "personas", "persons", "stakeholders", "contacts"]) find(obj[key], depth + 1);
+    for (const x of Object.values(obj)) find(x, depth + 1);
+  };
+  find(v, 0);
+  const obj = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return { brief: obj.brief ?? (obj.view as Record<string, unknown> | undefined)?.brief ?? obj.scenario ?? v, people: people ?? [] };
+}
+
 export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> {
   const { order, world, guard } = input;
   mkdirSync(input.conversationsDir, { recursive: true });
@@ -69,7 +99,11 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
 
   // view: the contract lists people as {id, display_name, role, suggested_questions}; older
   // shapes (persona_id, name) are accepted too.
-  const view = (await world.call("view")) as { brief?: unknown; people?: Record<string, unknown>[] };
+  const rawView = await world.call("view");
+  // Kept for diagnosis (P113, G98): in graded Halden attempt 2 nobody was asked anything, and the
+  // shape view returned could not be seen afterwards.
+  try { writeFileSync(join(input.conversationsDir, `${order.product_id}-view.json`), JSON.stringify(rawView, null, 2)); } catch { /* best effort */ }
+  const view = normaliseView(rawView);
   const tools = await world.tools();
   const people = (view.people ?? []).map((p) => ({
     persona_id: String(p.id ?? p.persona_id ?? ""),
@@ -77,6 +111,10 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
     role: String(p.role ?? ""),
     suggested: Array.isArray(p.suggested_questions) ? (p.suggested_questions as unknown[]).map(String) : [],
   })).filter((p) => p.persona_id);
+  const log = input.log ?? (() => {});
+  log(people.length
+    ? `discovery: ${people.length} people to ask: ${people.map((p) => p.persona_id).join(", ")}`
+    : `discovery: WARNING: no people found in view's answer (saved to ${order.product_id}-view.json); nobody can be asked`);
   const brief = typeof view.brief === "string" ? view.brief : JSON.stringify(view.brief ?? "(none)");
   // Published policy pages are read in full (they are part of what the client wrote down).
   const policies: string[] = [];
@@ -130,6 +168,7 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
     usage = addUsage(usage, reply.usage);
     const next = parseJsonReply(reply.text) as { done?: boolean; persona_id?: string; question?: string };
     if (next.done) {
+      log(`discovery: the questioner says done after ${conversation.length} questions${(next as { why?: string }).why ? ` (${String((next as { why?: string }).why).slice(0, 150)})` : ""}`);
       const pending = missingTopics(conversation, people.map((p) => p.persona_id)).filter((t) => !reminded.has(t.key));
       if (pending.length && people.length && conversation.length < limit) {
         for (const t of pending) reminded.add(t.key);
@@ -141,6 +180,7 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
     reminder = "";
     if (!next.persona_id || !next.question || !people.some((p) => p.persona_id === next.persona_id)) {
       unusable++;
+      log(`discovery: unusable question (person "${String(next.persona_id ?? "")}" is not in the list); ${3 - unusable} tries left`);
       continue;
     }
 

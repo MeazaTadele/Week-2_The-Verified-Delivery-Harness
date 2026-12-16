@@ -174,8 +174,9 @@ async function newProduct(order: Order, world: WorldClient, config: PipelineConf
     const r = await discover({
       order: { order_id: order.order_id, run_id: order.run_id, product_id: pid, client_name: order.client_name, request_text: order.request_text },
       world, questioner: config.models.questioner, moldWriter: config.models.moldWriter, guard: config.guard,
-      conversationsDir: join(config.dataDir, "conversations"), maxQuestions: config.maxQuestions,
+      conversationsDir: join(config.dataDir, "conversations"), maxQuestions: config.maxQuestions, log: config.log,
     });
+    config.log(`order ${order.order_id}: discovery asked ${r.conversation.length} questions; mold has ${r.mold.rules.length} rules`);
     return { value: r, usage: r.usage, outcome: "passed" as const, note: `${r.conversation.length} questions, ${r.mold.rules.length} rules` };
   });
   const mold = found.mold;
