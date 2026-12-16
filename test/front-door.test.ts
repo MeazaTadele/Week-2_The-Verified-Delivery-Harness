@@ -68,6 +68,18 @@ test("the same order_id twice is one order", async () => {
   assert.equal(store.orders.get("ord-1")!.world.inbound_url, "kept"); // unknown world fields are kept
 });
 
+test("a new run that reuses an order id starts a new order (P67)", async () => {
+  const again = await call("submit_order", { ...order, run_id: "run-2" });
+  assert.equal(again.accepted, true);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(ordersSeen, ["ord-1", "ord-1"]); // started a second time, for the new run
+  assert.equal(store.orders.get("ord-1")!.run_id, "run-2");
+  // Back to the first run's state for the tests below.
+  await call("submit_order", order);
+  ordersSeen.splice(0);
+  ordersSeen.push("ord-1");
+});
+
 test("order_status reports the order's state", async () => {
   const s = await call("order_status", { order_id: "ord-1" });
   assert.equal(s.state, "queued");

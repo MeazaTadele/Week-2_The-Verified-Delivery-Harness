@@ -119,6 +119,7 @@ export async function startHarness(input: { dataDir: string; log?: (m: string) =
     deliverDeadlineSeconds: Number(process.env.DELIVER_DEADLINE_SECONDS ?? 60),
     traffic,
     onOrder,
+    log,
   });
 
   // A webhook from the world (approval.decided, refund.settled) goes to the live version of the

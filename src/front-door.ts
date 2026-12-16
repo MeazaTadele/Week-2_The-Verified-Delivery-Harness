@@ -24,6 +24,7 @@ export type FrontDoorConfig = {
   onOrder: (order: Order) => void;
   // Counts deliveries in progress per version, so a switch can let the old version finish them.
   traffic: Traffic;
+  log?: (message: string) => void;
 };
 
 // Seconds kept back from the deadline so our answer reaches Sim Hours in time.
@@ -99,9 +100,15 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
           order_id: string; run_id: string; kind: "new_product" | "change"; product_id?: string | null;
           client_name: string; request_text: string; world: Order["world"]; virtual_now: string; model_gateway?: Record<string, unknown> | null;
         };
-        // The same order_id again (for example Sim Hours' retry): the first answer, nothing new.
+        // The same order_id again IN THE SAME RUN (for example Sim Hours' retry): the first answer,
+        // nothing new. A new run may reuse an order id (practice run 2 sent "check-order-1" again,
+        // 16 Dec): that is a new order, and it replaces the old run's record (P67).
         const existing = store.orders.get(input.order_id);
-        if (existing) return ok(orderAnswer(existing.product_id));
+        if (existing && existing.run_id === input.run_id) {
+          config.log?.(`order ${input.order_id}: repeated in run ${input.run_id}; answered with its status, nothing new started`);
+          return ok(orderAnswer(existing.product_id));
+        }
+        if (existing) config.log?.(`order ${input.order_id}: seen before in run ${existing.run_id}; run ${input.run_id} is new, so this is a new order`);
         if (input.kind === "change" && !input.product_id) return { ok: false, error: "A change order needs a product_id." };
 
         const order: Order = {
