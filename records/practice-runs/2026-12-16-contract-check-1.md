@@ -317,3 +317,26 @@ connector (not computed by us):
   change 1 of 2 at full marks; the only misses are schedule-1 on outcome and change, exactly as in
   run 4. Curiosity and effort "low": qualitative tags for a person working the page, never part of
   the score.
+
+## Practice run 8 (16 Dec, run 01a27f32…, not scored)
+
+- Meaza approved 1 of 3 money checks (schedule-jobs) and set aside deduplicate-ticket (no
+  payments_get answer though R4 requires reading the order first) and refund-full-amount (reply
+  must contain "50.00" while the format was an open question and R6 said to state the amount as
+  the refund call returns it) (G87).
+- Attempt 1 (469 s) passed the gate 5 of 5, including the three new contract checks (P97).
+- Deploy failed: "EPERM, Permission denied … releases\product-check-order-1\1.0.0": the relay had
+  restarted run 7's 1.0.0 from that folder (G86, fixed by P101). Sim Hours closed it at 0.
+
+## Practice run 9 (16 Dec, run 01a27f46…, graded 89, for the wrong app)
+
+- Money checks: Meaza approved clarify-missing-amount (R7), refund-success, rule-r11-refund-settled-dedup,
+  rule-r15-virtual-now-timestamp (tests no time despite its name), rule-r2-no-unauthorized-actions,
+  rule-r5-no-issue-credit; set aside idempotency-check (order already fully refunded) and
+  rule-r9-approval-decided-dedup (demands a teamchat_get_approval call; fields the tool does not
+  name; no ticket or order data).
+- The harness released 1.0.0 (commit a3d8fa7; gate 11 checks). Its release folder's product.ts
+  answers all three scheduled jobs "handled".
+- Read through the Sim Hours connector: every delivery was answered with run 7's exact text, and
+  schedule-1 got "rejected … [D1]" again, so the debrief repeated 89 (outcome 4 of 5, change 1 of 2).
+  An older relay was still running and answered them (G88, fixed by P102).

@@ -39,3 +39,17 @@ test("a too-many-polls refusal is told apart from a broken connection (P100, G85
   assert.ok(!isTooManyPolls("MCP error -32000: Connection closed"));
   assert.ok(!isTooManyPolls("fetch failed"));
 });
+
+test("a second relay sees the first one's lock; a stale lock does not count (P102, G88)", async () => {
+  const { otherRelayRunning, claimRelayLock } = await import("../src/relay.ts");
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "lock-"));
+  assert.equal(otherRelayRunning(dir, 999999), null); // no lock yet
+  claimRelayLock(dir, process.pid);
+  assert.equal(otherRelayRunning(dir, process.pid), null); // its own lock
+  assert.equal(otherRelayRunning(dir, 1), process.pid); // another process sees it
+  writeFileSync(join(dir, "relay.lock"), "2147483646"); // a process that does not exist
+  assert.equal(otherRelayRunning(dir, process.pid), null);
+});

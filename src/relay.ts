@@ -18,7 +18,7 @@
 //   DATA_DIR, DELIVER_DEADLINE_SECONDS, HARNESS_REPO_URL as for the HTTPS server
 
 import { isMain } from "./is-main.ts";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -104,6 +104,34 @@ export async function handleItem(item: Item, h: RelayHandlers): Promise<ReplyBod
 // now records both numbers: lag_ms (our clock minus sent_at) and loop_stall_ms (the longest time
 // this process could not run anything since the previous item). A steady lag on every item, even
 // when idle, means a clock difference; a lag that comes with a stall means the relay was blocked.
+// The process id of another relay using this runtime folder, or null. A lock file holds the id;
+// a stale file (its process has ended) does not count.
+export function otherRelayRunning(dataDir: string, myPid: number): number | null {
+  const file = join(dataDir, "relay.lock");
+  if (!existsSync(file)) return null;
+  const pid = Number(readFileSync(file, "utf8").trim());
+  if (!Number.isInteger(pid) || pid <= 0 || pid === myPid) return null;
+  try {
+    process.kill(pid, 0); // only asks whether the process exists; sends nothing
+    return pid;
+  } catch {
+    return null;
+  }
+}
+
+export function claimRelayLock(dataDir: string, pid: number): void {
+  mkdirSync(dataDir, { recursive: true });
+  const file = join(dataDir, "relay.lock");
+  writeFileSync(file, String(pid));
+  const release = () => {
+    try {
+      if (existsSync(file) && readFileSync(file, "utf8").trim() === String(pid)) rmSync(file);
+    } catch { /* already gone */ }
+  };
+  process.on("exit", release);
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => { release(); process.exit(0); });
+}
+
 // Sim Hours refused a poll because 4 are already waiting for this endpoint (not a network fault).
 export function isTooManyPolls(message: string): boolean {
   return /relay_too_many_polls|at most 4 long-polls/.test(message);
@@ -277,6 +305,15 @@ if (isMain(import.meta.url)) {
     process.exit(1);
   }
   const dataDir = process.env.DATA_DIR ?? "runtime";
+  // Only one relay per runtime folder (P102, G88): practice run 9 released a correct build, but an
+  // older relay still running answered the deliveries with the app it had in memory, and the run
+  // scored the old app's 89.
+  const other = otherRelayRunning(dataDir, process.pid);
+  if (other) {
+    console.error(`Another relay is already running (process ${other}). Two relays split Sim Hours' work between them, and the older one answers with its own app. Stop it first (Ctrl+C in its window, or: Stop-Process -Id ${other}), then start this one again.`);
+    process.exit(1);
+  }
+  claimRelayLock(dataDir, process.pid);
   const harness = await startHarness({ dataDir });
   const { tools, store } = harness;
   console.log("relay: connecting to Sim Hours…");
