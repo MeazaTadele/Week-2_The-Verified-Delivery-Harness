@@ -72,7 +72,11 @@ export function readPiEvents(jsonl: string): Omit<PiRun, "model" | "exitCode" | 
       output += m.usage?.output ?? 0;
       cached += m.usage?.cacheRead ?? 0;
       price += m.usage?.cost?.total ?? 0;
-      error = m.stopReason === "error" ? String(m.errorMessage ?? "error") : null; // only the last answer counts
+      // only the last answer counts. "length" = the answer hit the output limit and was cut off: a cut-off
+      // write is never carried out, so the build ends with product.ts unchanged (P106, Halden attempt 1).
+      error = m.stopReason === "error" ? String(m.errorMessage ?? "error")
+        : m.stopReason === "length" ? `the answer was cut off at the output limit after ${m.usage?.output ?? "?"} tokens (write smaller pieces)`
+        : null;
     }
     if (m.role === "toolResult") {
       toolCalls++;
@@ -174,6 +178,9 @@ export async function verifyProduct(dir: string): Promise<string[]> {
 export const BUILD_PROMPT =
   "Read AGENTS.md and follow it exactly. Build the product described in MOLD.md: write product.ts (and any files in product/) " +
   "so that every rule in MOLD.md is implemented, using only the tools in WORLD_TOOLS.md and the deliveries in DELIVERIES.md. " +
+  "Your answers have an output limit and a cut-off answer is lost, so never write a big file in one go: first write product.ts as a short skeleton " +
+  "(under 120 lines: handle() routing each delivery kind to a function), then add the rules a few at a time with separate edit calls, " +
+  "or put helpers in files under product/, each write or edit under 200 lines. " +
   "Before writing code that reads a tool's answer, use world_read (if you have it) to see the real field names and units.";
 
 // 429 / RESOURCE_EXHAUSTED / "exceeded your current quota": a rate limit worth waiting for.
@@ -191,6 +198,16 @@ const SKIP_AFTER_QUOTA_MS = 30 * 60_000;
 const skipUntil = new Map<string, number>();
 export function skippedModels(now = Date.now()): string[] {
   return [...skipUntil].filter(([, until]) => until > now).map(([model]) => model);
+}
+
+// Keeps Pi's raw events next to the agent folder, so a failed build can be read afterwards (P106:
+// Halden attempt 1 left nothing to read). Best effort: a failed save never stops a build.
+function saveTranscript(agentDir: string, model: string, transcript: string): void {
+  try {
+    writeFileSync(join(agentDir, `pi-${new Date().toISOString().replace(/[:.]/g, "-")}-${model.replace(/[^A-Za-z0-9.-]/g, "_")}.jsonl`), transcript);
+  } catch {
+    // ignore
+  }
 }
 
 // Tries the chain in order until a model is available, then checks the result.
@@ -211,6 +228,7 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
     log(`build: trying ${model}`);
     let run = await runPi({ dir: options.dir, prompt, model, agentDir: options.agentDir, timeoutMs: options.timeoutMs ?? 15 * 60_000, worldRead: options.worldRead });
     runs.push(run);
+    saveTranscript(options.agentDir, model, run.transcript);
     // A 429 "quota" on the free tier was a per-minute limit in the trial: the same model answered
     // again a few minutes later. So wait once and retry the same model before moving down the chain (P28).
     if (run.unavailable && isPerMinuteQuota(run.error)) {
@@ -219,6 +237,7 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
       await new Promise((r) => setTimeout(r, waitMs));
       run = await runPi({ dir: options.dir, prompt, model, agentDir: options.agentDir, timeoutMs: options.timeoutMs ?? 15 * 60_000, worldRead: options.worldRead });
       runs.push(run);
+      saveTranscript(options.agentDir, model, run.transcript);
       if (run.unavailable && isPerMinuteQuota(run.error)) skipUntil.set(model, Date.now() + SKIP_AFTER_QUOTA_MS);
     }
     if (run.error && KEY_REFUSED.test(run.error)) {
