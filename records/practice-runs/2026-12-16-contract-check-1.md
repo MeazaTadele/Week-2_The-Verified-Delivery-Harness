@@ -73,3 +73,30 @@ read (the mold file is written only when the build starts).
   fail, so the app refunded. No correct app could pass this check.
 - So: a harness default that the tools cannot observe, then an examiner check built on a made-up
   field, and nothing that questions one check that blocks every build. Gaps G54 and G55.
+
+## The debrief (screenshots Meaza shared, 16 Dec)
+
+Run `01a27dea…`, scenario factory-contract-check, status closed, ended "abandoned" (she ended it after
+the order failed, as advised).
+
+- **Score 0, "Non-existent", 0 of 0 facts established.** Every axis except discovery and cost says
+  "phase acceptance not reached": no app was ever released, so no traffic was scored. This is the
+  failed build (G55), not a contract fault: the contract check itself had passed earlier.
+- **change: "0 of 2 check(s) at full marks".** The scenario holds 2 change checks, so it would have
+  sent change orders after the release. This is where the change-order time (G49) would count.
+- **discovery and cost: "not measured".** Discovery: "no hidden requirements" in this scenario. Cost:
+  "the run used no model gateway" (we use our own free models, D11, so cost is never measured by
+  Sim Hours; RESULTS.md reports tokens instead).
+- **Events:** every event is at virtual time 0:00: run started, phase "order" entered, one
+  `endpoint.called` and `endpoint.answered` (the submit_order), then `run.ended` and `grade.emitted`.
+  My reading (not confirmed): the virtual clock does not move while the harness builds, so build time
+  does not use up the shift in virtual minutes; only the 120-minute wall-clock limit below does.
+- **Lever snapshot (the run's fixed settings), the ones that matter to us:**
+  - `sandbox.run.max_minutes` 120 and `solve.mcp_connection.max_minutes` 120: a run (and its world
+    connection) lasts at most 2 hours of real time. A build plus a change order must fit in that.
+  - `runs.max_active` 1: one open run per endpoint (as we found).
+  - `project.player.max_tool_calls` 60: a limit of 60 tool calls. **Not clear to whom it applies.**
+    If it counts the harness's world calls (discovery questions plus reads), a 23-question discovery
+    would use a third of it. To ask the staff or on Ask Swan before the graded run.
+  - `personas.reply_timeout_s` 20: a client person has 20 s to answer a discovery question.
+  - "recorded on another engine version": the run was graded on engine 0.48.1; noted only.

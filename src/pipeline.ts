@@ -39,7 +39,7 @@ import type { Guard } from "./guard.ts";
 import type { Deployer } from "./deploy.ts";
 import type { Store, Order, OrderState } from "./store.ts";
 import type { ProductHome, Bot } from "./product-home.ts";
-import type { CheckCase } from "./checks/case.ts";
+import { loadCases, type CheckCase } from "./checks/case.ts";
 
 type Named = ChatFn & { lastModel?: () => string };
 
@@ -157,18 +157,19 @@ async function changeProduct(order: Order, world: WorldClient, config: PipelineC
     const r = await updateMold(state.mold, state.conversation, order, config.models.moldWriter);
     return { value: r.mold, usage: r.usage, outcome: "passed" as const, note: `mold version ${r.mold.version}` };
   });
+  const previous = state.mold; // the checks of its unchanged rules are reused (G49, P66)
   state.mold = mold;
   state.minor += 1;
   const version = `1.${state.minor}.0`;
   const repo = state.repo ? await openHome(config, order, `Change ${state.client_name} app to ${version}`, `Change order ${order.order_id}, run ${order.run_id}.\n\n${order.request_text}`) : null;
   saveProduct(config, state);
-  await buildAndRelease(order, world, config, state, { version, issue: repo?.issue ?? null, bot: repo?.bot ?? null, fresh: false });
+  await buildAndRelease(order, world, config, state, { version, issue: repo?.issue ?? null, bot: repo?.bot ?? null, fresh: false, previous });
 }
 
 // Steps 3 to 8, shared by a new product and a change.
 async function buildAndRelease(
   order: Order, world: WorldClient, config: PipelineConfig, state: ProductState,
-  options: { version: string; issue: number | null; bot: Bot | null; fresh: boolean },
+  options: { version: string; issue: number | null; bot: Bot | null; fresh: boolean; previous?: Mold },
 ): Promise<void> {
   const pid = state.product_id;
   const { mold, tools } = state;
@@ -176,13 +177,30 @@ async function buildAndRelease(
   const checks = join(checksDir(config, pid), `mold-v${mold.version}`);
   const approvalsFile = join(checksDir(config, pid), "approvals.json");
 
+  // 3a. A change order (G49, P66): the checks of rules whose text did not change are reused as they
+  //     are, so their approvals still hold, and the examiner writes checks only for the rest.
+  const reused = options.previous ? reusableChecks(config, pid, options.previous, mold) : null;
+  if (reused) {
+    config.log(`order ${order.order_id}: reusing ${reused.hidden.length + reused.visible.length} checks of unchanged rules; new checks only for ${reused.focus.join(", ") || "nothing"}`);
+  }
+
   // 3. The examiner writes the checks. They stay in the checks store, outside the product folder.
-  setState(config, order, "testing", "examiner", "writing the hidden checks");
-  const exam = await config.ledger.stage(info("examiner", "none", config.modelNames.examiner), async () => {
-    const r = await examine({ mold, tools, fixturesFormat: STAND_IN_FIXTURES, examiner: config.models.examiner, storeDir: checks });
-    return { value: r, usage: r.usage, outcome: (r.cases.length ? "passed" : "failed") as "passed" | "failed", note: `${r.cases.length} checks kept, ${r.rejected.length} rejected` };
-  });
-  if (!exam.cases.length) throw new Error("the examiner wrote no usable checks");
+  setState(config, order, "testing", "examiner", reused ? `writing checks for the changed rules: ${reused.focus.join(", ")}` : "writing the hidden checks");
+  const exam = reused && !reused.focus.length
+    ? { cases: [] as CheckCase[], samples: [] as CheckCase[], rejected: [], adjusted: [], warnings: {} as Record<string, string[]>, usage: NO_USAGE }
+    : await config.ledger.stage(info("examiner", "none", config.modelNames.examiner), async () => {
+      const r = await examine({
+        mold, tools, fixturesFormat: STAND_IN_FIXTURES, examiner: config.models.examiner, storeDir: checks,
+        ...(reused ? { focusRules: reused.focus, takenIds: [...reused.hidden, ...reused.visible].map((c) => c.id) } : {}),
+      });
+      return { value: r, usage: r.usage, outcome: (r.cases.length ? "passed" : "failed") as "passed" | "failed", note: `${r.cases.length} checks kept, ${r.rejected.length} rejected${reused ? `; ${reused.hidden.length + reused.visible.length} reused` : ""}` };
+    });
+  if (!exam.cases.length && !(reused && reused.hidden.length)) throw new Error("the examiner wrote no usable checks");
+  // Written after the examiner, which starts its store afresh.
+  if (reused) {
+    mkdirSync(join(checks, "cases"), { recursive: true });
+    for (const c of [...reused.hidden, ...reused.visible]) writeFileSync(join(checks, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
+  }
   // Money is also decided in code (P37); the checks store is rewritten so the approval script and
   // the gate read the same checks.
   const allMarked = markMoney(exam.cases);
@@ -191,7 +209,9 @@ async function buildAndRelease(
   // without seeing the check's answer; a check is kept only if a prediction agrees with it. Dropped
   // checks move to dropped/ with the reason, so the approval script and the gate never see them.
   setState(config, order, "testing", "examiner", "checking the checks (agreement)");
-  const agreement = await config.ledger.stage(info("agreement", "none", config.modelNames.examiner), async () => {
+  const agreement = !allMarked.length
+    ? { kept: [] as CheckCase[], records: [] as { id: string; kept: boolean }[], rounds_run: 0, errors: [] as string[], usage: NO_USAGE }
+    : await config.ledger.stage(info("agreement", "none", config.modelNames.examiner), async () => {
     const r = await agreementFilter({ cases: allMarked, moldText: moldMarkdown(mold), model: config.models.examiner });
     const dropped = r.records.filter((x) => !x.kept).length;
     return { value: r, usage: r.usage, outcome: (r.rounds_run ? "passed" : "error") as "passed" | "error", note: `${r.rounds_run} prediction rounds; ${dropped} of ${allMarked.length} checks dropped${r.errors.length ? `; ${r.errors.join(" | ")}` : ""}` };
@@ -203,13 +223,14 @@ async function buildAndRelease(
     if (existsSync(from)) renameSync(from, join(checks, "dropped", `${r.id}.json`));
   }
   const marked = agreement.kept;
-  if (!marked.length) throw new Error("the agreement filter dropped every check");
+  if (!marked.length && !(reused && reused.hidden.length)) throw new Error("the agreement filter dropped every check");
   for (const c of marked) writeFileSync(join(checks, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
   const split = splitVisible(marked);
-  const hidden = split.hidden;
+  // Reused checks keep the side they were on: a hidden check never becomes visible to the builder.
+  const hidden = [...(reused?.hidden ?? []), ...split.hidden];
   // What the builder may see: the examiner's practice samples (never used by the gate, P40) and
   // the few non-money checks split off as samples (P34).
-  const visible = [...exam.samples, ...split.visible];
+  const visible = [...exam.samples, ...(reused?.visible ?? []), ...split.visible];
   writeFileSync(join(checks, "split.json"), JSON.stringify({ visible: visible.map((c) => c.id), hidden: hidden.map((c) => c.id) }, null, 2) + "\n");
 
   // 4. Meaza approves the money checks (D13). An approval holds for a check as long as its text
@@ -334,6 +355,27 @@ async function buildAndRelease(
   }, null, 2) + "\n");
   order.release = { version: options.version };
   setState(config, order, "live", "live", `${options.version} is live${commit ? ` (${commit.slice(0, 7)})` : ""}`);
+}
+
+// G49, P66: the checks of the previous mold that test only rules (and decisions) whose text is
+// unchanged, kept on the side (hidden or visible) they were on. "focus" lists the new or changed
+// rule ids, the only ones the examiner writes checks for. Returns null if the previous checks
+// cannot be read, so the examiner writes all checks again, as before.
+export function reusableChecks(config: Pick<PipelineConfig, "dataDir">, pid: string, previous: Mold, mold: Mold): { hidden: CheckCase[]; visible: CheckCase[]; focus: string[] } | null {
+  const dir = join(checksDir(config as PipelineConfig, pid), `mold-v${previous.version}`);
+  if (!existsSync(join(dir, "split.json")) || !existsSync(join(dir, "cases"))) return null;
+  const text = (m: Mold) => new Map([...m.rules, ...m.decisions].map((r) => [r.id, r.text]));
+  const before = text(previous);
+  const now = text(mold);
+  const same = new Set([...now].filter(([id, t]) => before.get(id) === t).map(([id]) => id));
+  const split = JSON.parse(readFileSync(join(dir, "split.json"), "utf8")) as { visible: string[]; hidden: string[] };
+  const old = loadCases(join(dir, "cases")).filter((c) => c.rules.length && c.rules.every((r) => same.has(r)));
+  const focus = mold.rules.map((r) => r.id).filter((id) => !same.has(id));
+  return {
+    hidden: old.filter((c) => split.hidden.includes(c.id)),
+    visible: old.filter((c) => split.visible.includes(c.id)),
+    focus,
+  };
 }
 
 function hiddenNote(checks: string): string {

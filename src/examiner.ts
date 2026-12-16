@@ -22,6 +22,10 @@ export type ExaminerInput = {
   examples?: unknown[]; // worked examples, e.g. from the scenario's brief
   examiner: ChatFn;
   storeDir: string; // the checks store for this product and mold version
+  // A change order (G49, P66): checks for unchanged rules are reused, so the examiner writes checks
+  // only for these rule ids, and must not reuse the ids in takenIds.
+  focusRules?: string[];
+  takenIds?: string[];
 };
 
 export type ExaminerResult = { cases: CheckCase[]; samples: CheckCase[]; rejected: { case: unknown; reason: string }[]; adjusted: { id: string; note: string }[]; usage: Usage;
@@ -61,6 +65,7 @@ export function inputPack(input: Omit<ExaminerInput, "examiner" | "storeDir">): 
       world_tools: input.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema, output_schema: t.outputSchema })),
       fixtures_format: input.fixturesFormat,
       examples: input.examples ?? [],
+      ...(input.focusRules ? { focus_rules: input.focusRules, note: "This is a change order. The other rules already have checks: write checks ONLY for the rules in focus_rules (they are new or changed), and do not use the ids in taken_ids.", taken_ids: input.takenIds ?? [] } : {}),
     },
     null,
     2,
@@ -120,15 +125,17 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     const rejected: ExaminerResult["rejected"] = [];
     const adjusted: ExaminerResult["adjusted"] = [];
     const warnings: ExaminerResult["warnings"] = {};
-    const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading, readingInputs, moldText, input.tools, warnings);
+    const taken = (input.takenIds ?? []).map((id) => ({ id }) as CheckCase);
+    const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, taken, reading, readingInputs, moldText, input.tools, warnings);
     // Samples may not reuse a check's id (P40).
-    const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading, readingInputs, moldText, input.tools, {}).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+    const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, [...taken, ...cases], reading, readingInputs, moldText, input.tools, {}).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
     if (!best || cases.length + samples.length > best.cases.length + best.samples.length) best = { cases, samples, rejected, adjusted, warnings };
     const offered = (parsedReply.cases ?? []).length + (parsedReply.samples ?? []).length;
     // Rules no kept check covers. A small model can write 3 checks for 15 rules (Gemini Flash-Lite
     // on 15 Dec night), so fewer than half covered also earns the second try, naming the gaps.
-    const uncovered = input.mold.rules.map((r) => r.id).filter((id) => !cases.some((c) => c.rules.includes(id)));
-    const fewCovered = uncovered.length * 2 > input.mold.rules.length;
+    const wanted = input.focusRules ?? input.mold.rules.map((r) => r.id);
+    const uncovered = wanted.filter((id) => !cases.some((c) => c.rules.includes(id)));
+    const fewCovered = uncovered.length * 2 > wanted.length;
     // The riskiest rule must have its own check: in practice run 1 no check asked for an approval
     // although the mold had an approval limit (P62).
     const noApprovalCheck = needsApprovalCheck(input) && !hasApprovalCheck(cases, input.tools);
