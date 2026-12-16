@@ -16,14 +16,14 @@ import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Usage } from "./ledger.ts";
-import { CONTRACT_KINDS } from "./mold.ts";
+import { CONTRACT_KINDS, CONTRACT_TOOL_NOTES } from "./mold.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const PI_CLI = join(ROOT, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js");
 const FENCE = join(ROOT, "pi/fence.ts");
 const MODELS_JSON = join(ROOT, "pi/models.json");
 export const TEMPLATE_DIR = join(ROOT, "templates/app");
-export const TEMPLATE_FILES = ["server.ts", "world.ts", "types.ts", "package.json", "AGENTS.md"];
+export const TEMPLATE_FILES = ["server.ts", "world.ts", "types.ts", "dates.ts", "package.json", "AGENTS.md"];
 
 // The order in which models are tried. Pi's names: provider/model.
 // D17 put Gemini first; on 15 Dec evening Gemini's free quota ran out and Meaza asked to keep
@@ -261,5 +261,7 @@ export function deliveriesMarkdown(kinds: { kind: string; meaning: string }[]): 
     "## Exact shapes from the Factory contract", "",
     "Use these field names and values. Any kind here may arrive even if MOLD.md says little about it: never answer \"rejected\" for one of them (AGENTS.md).", "",
     ...CONTRACT_KINDS.map((k) => `- \`${k.kind}\`: ${k.meaning}`), "",
+    "## Notes from the Factory contract on the world's tools (gap G72)", "",
+    ...CONTRACT_TOOL_NOTES.map((n) => `- ${n}`), "",
   ].join("\n");
 }

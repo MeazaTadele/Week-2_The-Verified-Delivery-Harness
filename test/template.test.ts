@@ -21,6 +21,8 @@ const TOKEN = "app-token-for-test";
 const PORT = 18796; // not 18795: practice-world.test.ts uses that, and test files run side by side
 const actions: string[] = []; // idempotency keys of actions the world carried out
 let flakyCalls = 0;
+let down = false; // a long outage (G70)
+const channels: string[] = []; // channel names the world received (G68)
 
 function worldServer() {
   const s = new McpServer({ name: "test-world", version: "0" });
@@ -29,6 +31,12 @@ function worldServer() {
   s.registerTool("flaky_lookup", { inputSchema: {} }, async () => {
     flakyCalls++;
     if (flakyCalls === 1) return { isError: true, content: [{ type: "text" as const, text: "503 service temporarily unavailable" }] };
+    return text({ ok: true });
+  });
+  s.registerTool("down_lookup", { inputSchema: {} }, async () =>
+    down ? { isError: true, content: [{ type: "text" as const, text: "503 service unavailable" }] } : text({ ok: true }));
+  s.registerTool("post_message", { inputSchema: { channel: z.string(), idempotency_key: z.string() } }, async ({ channel }) => {
+    channels.push(channel);
     return text({ ok: true });
   });
   s.registerTool("do_action", { inputSchema: { what: z.string(), idempotency_key: z.string() } }, async ({ idempotency_key }) => {
@@ -68,13 +76,22 @@ export async function handle(d: Delivery, ctx: Context): Promise<Result> {
     await ctx.tool("do_action", { what: "refund", idempotency_key: ctx.key(String(d.payload.approval_id), "refund") });
     return { status: "handled", summary: "refunded after " + d.payload.approval_id };
   }
+  if (d.kind === "outage.test") {
+    await ctx.tool("down_lookup", {});
+    await ctx.tool("do_action", { what: "after-outage", idempotency_key: ctx.key(String(d.payload.ticket_id), "after-outage") });
+    return { status: "handled", summary: "done after the outage" };
+  }
+  if (d.kind === "channel.test") {
+    await ctx.tool("post_message", { channel: "#refund-approvals", idempotency_key: ctx.key("post") });
+    return { status: "handled", summary: "day " + ctx.daysBetween("2026-12-01", ctx.now, "America/New_York") + " in New York, day " + ctx.daysBetween("2026-12-01", ctx.now) + " in UTC" };
+  }
   return { status: "rejected", summary: "unknown kind" };
 }
 `);
 
 const work = mkdtempSync(join(tmpdir(), "template-deploy-"));
 const deployer = new Deployer(new Store(join(work, "store")), new Traffic(), { logsDir: join(work, "logs"), healthTimeoutMs: 15_000, drainTimeoutMs: 1000 });
-const app = await deployer.start("p", "1.0.0", appDir, { WORLD_MCP_URL: `http://localhost:${PORT}/mcp`, APP_TOKEN: TOKEN, APP_VERSION: "1.0.0" });
+const app = await deployer.start("p", "1.0.0", appDir, { WORLD_MCP_URL: `http://localhost:${PORT}/mcp`, APP_TOKEN: TOKEN, APP_VERSION: "1.0.0", APP_RETRY_BUDGET_MS: "1500", APP_RETRY_EVERY_MS: "300" });
 after(() => {
   deployer.stopAll();
   world.close();
@@ -118,4 +135,27 @@ test("the template logs each world call with its request id (for the practice ru
   assert.ok(mine.length >= 1);
   assert.equal(mine[0].ok, true);
   assert.equal(typeof mine[0].tool, "string");
+});
+
+test("a long outage answers deferred, and the delivery is done by itself once the service is back (G70)", async () => {
+  down = true;
+  const delivery = { request_id: "req-out", kind: "outage.test", virtual_now: "2026-12-14T09:00:00Z", payload: { ticket_id: "T-9" } };
+  const first = await post("/deliver", delivery);
+  assert.equal(first.body.status, "deferred");
+  const repeat = await post("/deliver", delivery); // while it is still waiting: the same answer, no second run
+  assert.equal(repeat.body.status, "deferred");
+  const before = actions.length;
+  down = false;
+  for (let i = 0; i < 40 && actions.length === before; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(actions.length, before + 1); // done once, by the app's own retry
+  await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual((await post("/deliver", delivery)).body, { status: "handled", summary: "done after the outage" });
+  assert.equal(actions.length, before + 1);
+});
+
+test('a channel written with "#" reaches the world without it, and days are counted in the client\'s time zone (G68, G73)', async () => {
+  // 00:30 UTC on 15 Dec is 19:30 on 14 Dec in New York: day 13 there, day 14 in UTC.
+  const r = await post("/deliver", { request_id: "req-ch", kind: "channel.test", virtual_now: "2026-12-15T00:30:00Z", payload: {} });
+  assert.deepEqual(channels, ["refund-approvals"]);
+  assert.equal(r.body.summary, "day 13 in New York, day 14 in UTC");
 });

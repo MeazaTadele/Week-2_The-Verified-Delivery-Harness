@@ -26,4 +26,10 @@ export type Context = {
   judge: (question: string, text: string, options: string[]) => Promise<string>;
   // Writes a line to the app's log.
   log: (message: string) => void;
+  // True when the error means a service was briefly down (a 503, a timeout). Do not catch such an
+  // error to answer "rejected": let it go up, and the app tries the whole delivery again later.
+  temporary: (error: unknown) => boolean;
+  // Whole calendar days from one date to another (a date "2026-12-01" or an ISO time), counted in
+  // the given IANA time zone (for example "America/New_York"; default "UTC"). The day itself is day 0.
+  daysBetween: (from: string, to: string, timeZone?: string) => number;
 };

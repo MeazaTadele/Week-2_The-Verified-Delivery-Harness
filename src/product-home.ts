@@ -3,7 +3,16 @@
 //
 // The token is read from GITHUB_BOT_TOKEN and never written to disk: git receives it as an
 // HTTP header for one command only (not in the remote URL, not in .git/config).
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+// git runs in the background with a time limit (gap G71): a synchronous git call stops the whole
+// harness, relay included, so a slow push to GitHub would hold up live deliveries.
+const run = promisify(execFile);
+export async function gitAsync(dir: string, args: string[], env: Record<string, string> = {}, timeoutMs = 20_000): Promise<string> {
+  const { stdout } = await run("git", args, { cwd: dir, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ...env } });
+  return stdout.trim();
+}
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -71,21 +80,21 @@ export class ProductHome {
 
   // Commits everything in the product folder as the bot and pushes it. The message names the
   // issue and the run (brief item 3). Returns the commit's full sha.
-  async commitAndPush(options: { dir: string; fullName: string; bot: Bot; issue: number; runId: string; summary: string; branch?: string }): Promise<string> {
+  async commitAndPush(options: { dir: string; fullName: string; bot: Bot; issue: number; runId: string; summary: string; branch?: string; pushLater?: (push: Promise<void>) => void }): Promise<string> {
     const { dir } = options;
     const branch = options.branch ?? "main";
-    const git = (args: string[], extra: string[] = [], env: Record<string, string> = {}) =>
-      execFileSync("git", [...extra, ...args], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } }).trim();
-    if (!existsSync(join(dir, ".git"))) git(["init", "-q", "-b", branch]);
+    const git = (args: string[], extra: string[] = [], env: Record<string, string> = {}, timeoutMs = 20_000) =>
+      gitAsync(dir, [...extra, ...args], env, timeoutMs);
+    if (!existsSync(join(dir, ".git"))) await git(["init", "-q", "-b", branch]);
     // What never goes into a product repository: saved answers, call logs, the build's scratch files.
     writeFileSync(join(dir, ".gitignore"), ["data/", "node_modules/", "FEEDBACK.md", ".env", ""].join("\n"));
     const author = [
       "-c", `user.name=${options.bot.login}`,
       "-c", `user.email=${options.bot.id}+${options.bot.login}@users.noreply.github.com`,
     ];
-    git(["add", "-A"]);
+    await git(["add", "-A"]);
     const message = `${options.summary}\n\nIssue: #${options.issue}\nRun: ${options.runId}\nMade by the delivery harness.`;
-    git(["commit", "-q", "--allow-empty", "-m", message], author);
+    await git(["commit", "-q", "--allow-empty", "-m", message], author);
     const remote = `${this.gitBase}/${options.fullName}.git`;
     // The token travels as a header for this one push only, through git's environment settings
     // (not the command line, which other programs on the machine can see).
@@ -93,8 +102,22 @@ export class ProductHome {
     const authEnv: Record<string, string> = this.gitBase.startsWith("https://")
       ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "http.extraHeader", GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}` }
       : {};
-    git(["push", "-q", remote, `HEAD:refs/heads/${branch}`], [], authEnv);
-    return git(["rev-parse", "HEAD"]);
+    const sha = await git(["rev-parse", "HEAD"]);
+    // The push may be left for later (G69): a release reports itself live with the local commit's
+    // id, and the push follows, so GitHub's speed never delays the switch.
+    const push = async () => {
+      try {
+        await git(["push", "-q", remote, `HEAD:refs/heads/${branch}`], [], authEnv, 90_000);
+      } catch {
+        await git(["push", "-q", remote, `HEAD:refs/heads/${branch}`], [], authEnv, 90_000); // one more try
+      }
+    };
+    if (options.pushLater) {
+      options.pushLater(push());
+      return sha;
+    }
+    await push();
+    return sha;
   }
 }
 

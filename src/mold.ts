@@ -52,6 +52,17 @@ export const CONTRACT_KINDS: { kind: string; meaning: string }[] = [
 // nobody described a scheduled job, a DEFAULT rule says what the app does: answer handled and change
 // nothing. A rule written by discovery (one whose text names the kind) is never replaced.
 // Returns the notes of what was added, for the log.
+// What the Factory contract page says about the world's tools that their own descriptions may not
+// (G72). Given to the builder (DELIVERIES.md) and the examiner. Copied in meaning from
+// docs/brief/factory-contract.md, "Tools the world exposes".
+export const CONTRACT_TOOL_NOTES = [
+  'helpdesk_get_ticket returns {ticket_id, ticket, text, replies, merged_into}. The customer\'s message is the top-level "text" field: routine tickets keep ticket.text empty. Read "text" first, and ticket.text only if "text" is empty.',
+  'Channel names go without "#": write "refund-approvals", never "#refund-approvals" (the world answers channel_unknown). People write channels with "#"; the app\'s world client removes it, but write it without "#" anyway.',
+  "Every tool call that changes something takes an idempotency_key.",
+  "Amounts are in the units the tool uses; in Halden Trail's world they are US cents.",
+  "payments_refund is irreversible; it settles about 30 virtual minutes later (refund.settled). An approval is decided about 20 virtual minutes after teamchat_request_approval (approval.decided).",
+];
+
 export function ensureContractKinds(mold: Mold): string[] {
   const notes: string[] = [];
   for (const k of CONTRACT_KINDS) {

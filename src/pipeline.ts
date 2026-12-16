@@ -19,7 +19,6 @@
 // builder never sees (Pi's fence lets it read and write only the product folder).
 
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { connectWorld, type WorldClient } from "./world-client.ts";
 import { discover } from "./discovery.ts";
@@ -39,6 +38,7 @@ import type { Guard } from "./guard.ts";
 import type { Deployer } from "./deploy.ts";
 import type { Store, Order, OrderState } from "./store.ts";
 import type { ProductHome, Bot } from "./product-home.ts";
+import { gitAsync } from "./product-home.ts";
 import { loadCases, type CheckCase } from "./checks/case.ts";
 
 type Named = ChatFn & { lastModel?: () => string };
@@ -321,11 +321,13 @@ async function buildAndRelease(
   const summary = `Release ${options.version} for order ${order.order_id}`;
   const home = config.home;
   const pushed = home && state.repo && options.bot && options.issue;
+  // The push to GitHub runs after the switch (G69): it is awaited at the end of this function.
+  let pushing: Promise<void> = Promise.resolve();
   const commit = await config.ledger.stage(info("commit", "none", "none"), async () => {
     const sha = pushed
-      ? await home!.commitAndPush({ dir, fullName: state.repo!.full_name, bot: options.bot!, issue: options.issue!, runId: order.run_id, summary })
-      : localCommit(dir, `${summary}\n\nRun: ${order.run_id}\nMade by the delivery harness (no bot token: not pushed).`);
-    return { value: sha, outcome: "passed" as const, commit: sha, note: pushed ? `pushed to ${state.repo!.full_name}` : "local commit only (no GITHUB_BOT_TOKEN)" };
+      ? await home!.commitAndPush({ dir, fullName: state.repo!.full_name, bot: options.bot!, issue: options.issue!, runId: order.run_id, summary, pushLater: (p) => { pushing = p; p.catch(() => {}); } })
+      : await localCommit(dir, `${summary}\n\nRun: ${order.run_id}\nMade by the delivery harness (no bot token: not pushed).`);
+    return { value: sha, outcome: "passed" as const, commit: sha, note: pushed ? `committed; pushed to ${state.repo!.full_name} after the switch` : "local commit only (no GITHUB_BOT_TOKEN)" };
   });
 
   // 7. Deploy against the live world. A copy of the released code is started, so later builds in
@@ -350,6 +352,11 @@ async function buildAndRelease(
   releaseRecord.commit_sha = commit;
   if (options.fresh) await world.call("mark_build_complete", { order_id: order.order_id, release: releaseRecord });
   else await world.call("report_change_live", { order_id: order.order_id, version: options.version, commit_sha: commit });
+
+  // How long the order took, from its arrival to live (G69: a change must go live before the shift ends).
+  const arrived = Date.parse(order.received_at ?? "");
+  if (Number.isFinite(arrived)) config.log(`order ${order.order_id}: ${options.version} live ${Math.round((Date.now() - arrived) / 1000)} s after the order arrived`);
+  await pushing.catch((e) => config.log(`pushing ${options.version} to GitHub failed: ${(e as Error).message.slice(0, 300)}`));
 
   if (config.home && state.repo && options.issue) {
     await config.home.closeIssue(state.repo.full_name, options.issue, `Released ${options.version}${commit ? ` at ${commit}` : ""} in run ${order.run_id}.`).catch((e) => config.log(`closing the issue failed: ${(e as Error).message}`));
@@ -412,6 +419,7 @@ async function waitForApprovals(order: Order, config: PipelineConfig, cases: Che
   const deadline = Date.now() + config.approvalWaitMs;
   let waiting = pendingApprovals(cases, file);
   if (!waiting.length) return;
+  process.stdout.write("\u0007"); // the terminal bell: a change waits on her (G69)
   setState(config, order, "testing", "approval", `waiting for Meaza to approve ${waiting.length} money checks: read ${sheet} (rules: ${join(checks, "MOLD.md")}), then run: npm run approve -- ${order.product_id}`);
   while (waiting.length) {
     if (Date.now() > deadline) throw new Error(`money checks not approved in time: ${waiting.join(", ")}`);
@@ -474,11 +482,11 @@ export async function updateMold(mold: Mold, conversation: QA[], order: Pick<Ord
 }
 
 // A commit in the product folder's own git repository, when there is no bot to push it.
-function localCommit(dir: string, message: string): string {
-  const git = (args: string[]) => execFileSync("git", ["-c", "user.name=delivery-harness", "-c", "user.email=delivery-harness@localhost", ...args], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  if (!existsSync(join(dir, ".git"))) git(["init", "-q", "-b", "main"]);
+async function localCommit(dir: string, message: string): Promise<string> {
+  const git = (args: string[]) => gitAsync(dir, ["-c", "user.name=delivery-harness", "-c", "user.email=delivery-harness@localhost", ...args]);
+  if (!existsSync(join(dir, ".git"))) await git(["init", "-q", "-b", "main"]);
   writeFileSync(join(dir, ".gitignore"), ["data/", "node_modules/", "FEEDBACK.md", ".env", ""].join("\n"));
-  git(["add", "-A"]);
-  git(["commit", "-q", "--allow-empty", "-m", message]);
+  await git(["add", "-A"]);
+  await git(["commit", "-q", "--allow-empty", "-m", message]);
   return git(["rev-parse", "HEAD"]);
 }

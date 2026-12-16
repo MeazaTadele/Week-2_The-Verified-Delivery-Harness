@@ -1,6 +1,6 @@
 // TEMPLATE FILE (harness code, decision D16). The agent must not edit it.
 // Calls the world's tools over MCP (Streamable HTTP) with plain fetch, so the app needs no libraries.
-// A call that fails because a service is briefly down is tried again (up to 4 times, waiting 1, 2, 4 s).
+// A call that fails because a service is briefly down is tried again for up to about 25 s.
 // That is safe because every call that changes something carries an idempotency_key.
 
 export class WorldError extends Error {
@@ -10,6 +10,22 @@ export class WorldError extends Error {
     this.transient = transient;
   }
 }
+
+// The world takes channel names without "#": "#refund-approvals" is refused with channel_unknown
+// (Factory contract, teamchat), while people write channels with "#". So a leading "#" is removed
+// from any channel argument here, in code, whatever the product logic passed (gap G68).
+export function withoutChannelHash(args: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...args };
+  for (const [key, value] of Object.entries(out)) {
+    if (/channel/i.test(key) && typeof value === "string") out[key] = value.replace(/^#+/, "");
+  }
+  return out;
+}
+
+// How long one call keeps trying while a service is down (waits 1, 2, 4, 8, 8 ... s). After that the
+// error goes up marked transient, and the app answers the delivery "deferred" and tries it again
+// later (server.ts, gap G70). Kept well inside a delivery's deadline (60 s by default).
+const RETRY_BUDGET_MS = Number(process.env.APP_RETRY_BUDGET_MS ?? 25_000);
 
 const TRANSIENT = /\b(429|500|502|503|504)\b|unavailable|temporarily|timeout|timed out|overloaded|try again/i;
 
@@ -27,6 +43,8 @@ export class World {
   }
 
   async call(name: string, args: Record<string, unknown> = {}): Promise<any> {
+    args = withoutChannelHash(args);
+    const started = Date.now();
     for (let attempt = 1; ; attempt++) {
       try {
         await this.connect();
@@ -43,8 +61,12 @@ export class World {
         }
       } catch (error) {
         const transient = error instanceof WorldError ? error.transient : true; // network errors are worth another try
-        if (!transient || attempt >= 4) throw error;
-        await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
+        const wait = Math.min(1000 * 2 ** (attempt - 1), 8000);
+        if (!transient || Date.now() - started + wait > RETRY_BUDGET_MS) {
+          if (error instanceof WorldError) throw error;
+          throw new WorldError(`${name}: ${(error as Error).message}`, true);
+        }
+        await new Promise((r) => setTimeout(r, wait));
       }
     }
   }

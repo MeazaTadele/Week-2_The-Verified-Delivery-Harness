@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { CheckCase } from "./checks/case.ts";
 import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
-import { CONTRACT_KINDS, type Mold } from "./mold.ts";
+import { CONTRACT_KINDS, CONTRACT_TOOL_NOTES, type Mold } from "./mold.ts";
 import type { Usage } from "./ledger.ts";
 
 export type ExaminerInput = {
@@ -47,6 +47,7 @@ Approval limits: when a rule says money above a limit waits for a person's appro
 Approval decisions: the "subject" of an approval.decided step is what the app wrote in its approval request, and the app is told to put the ticket id there. So in an approval.decided step use the ticket id as "subject", and never demand a particular subject (or any other free text) in the approval request's match.
 Later steps: when a step needs something the app learned earlier (which ticket an order or a refund_id belongs to), the fixtures must let the app read it from the world, for example a search response that finds the ticket by the order id, or the refund's result naming its id. The app is told to decide from the world, not from what it remembers.
 Webhook data uses the contract's exact shapes (contract_kinds in the message): a completed refund.settled has "status": "settled".
+Follow contract_tool_notes: channel names never start with "#" (write "refund-approvals"); a helpdesk_get_ticket answer puts the customer's message in the top-level "text".
 Scheduled jobs: for every schedule.<name> kind in delivery_kinds, write a check that sends it with the contract's payload and expects what its rule says (with no work stated: status "handled" and no changing call).
 Customer messages in the data are realistic sentences that say what the rules need to know (the item, the reason, the amount asked for), never one word such as "damaged".
 To check an amount in a reply, match it as the reply would write it with two decimals (for example "80.00"), never a bare number that other amounts also contain.
@@ -67,6 +68,7 @@ export function inputPack(input: Omit<ExaminerInput, "examiner" | "storeDir">): 
       success: mold.success.map((s) => ({ id: s.id, text: s.text })),
       delivery_kinds: mold.delivery_kinds,
       contract_kinds: CONTRACT_KINDS,
+      contract_tool_notes: CONTRACT_TOOL_NOTES,
       world_tools: input.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema, output_schema: t.outputSchema })),
       fixtures_format: input.fixturesFormat,
       examples: input.examples ?? [],
@@ -91,7 +93,7 @@ export const STAND_IN_FIXTURES = `The checks run in a stand-in world made from t
   yes/no flag the tool does not name (for example "can_refund"): the app is written against the real
   tool and can never see it. If a rule depends on something no reading tool shows, set it up through
   what the app can observe, such as a call that is refused (an entry in "errors").
-- "errors" makes matching calls fail first (an outage, or a service refusing), then work.
+- "errors" makes matching calls fail first (an outage, or a service refusing), then work. Keep an outage to "times" 3 or less: the app retries for about 25 s; a longer outage makes it answer "deferred" and try the whole delivery again later (G70).
 - A reading call with no response fails with not_found, as a missing record would.`;
 
 export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
@@ -299,6 +301,58 @@ export function unnamedFields(c: CheckCase, tools: ExaminerInput["tools"]): { st
   return { strict: [...new Set(strict)], loose: [...new Set(loose)] };
 }
 
+// The world takes channel names without "#" (contract; "#refund-approvals" returns channel_unknown),
+// and the app's world client removes a "#" before every call. So a check's channel values lose
+// their "#" too, or a check would demand a call the real world refuses (G68; run 4's R14 checks
+// expected channel "#approvals").
+export function stripChannelHash(c: CheckCase, adjusted: ExaminerResult["adjusted"]): void {
+  let changed = false;
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!value || typeof value !== "object") return;
+    const o = value as Record<string, unknown>;
+    for (const [key, v] of Object.entries(o)) {
+      if (/channel/i.test(key) && typeof v === "string" && v.startsWith("#")) {
+        o[key] = v.replace(/^#+/, "");
+        changed = true;
+      } else walk(v);
+    }
+  };
+  walk(c.expect);
+  walk(c.fixtures);
+  if (changed) adjusted.push({ id: c.id, note: "removed \"#\" from channel names (the world takes them without it)" });
+}
+
+// A field the tool's description does not name may not exist in the real world (G64: run 4's checks
+// gave payments_get a "currency" the real tool does not list). When nothing the check expects uses
+// that field's value, it is removed, so the builder never learns to rely on it; when the check
+// depends on it, it stays and Meaza sees the warning.
+export function dropUnusedLooseFields(c: CheckCase, loose: string[], adjusted: ExaminerResult["adjusted"], warnings: Record<string, string[]>): void {
+  if (!loose.length) return;
+  const expected = JSON.stringify(c.expect) + JSON.stringify((c as { steps?: unknown }).steps ?? "");
+  const responses = ((c.fixtures as { responses?: { tool?: string; result?: unknown }[] }).responses ?? []);
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  for (const field of loose) {
+    const [tool, key] = [field.slice(0, field.indexOf(".")), field.slice(field.indexOf(".") + 1)];
+    const results = responses.filter((r) => r.tool === tool && r.result && typeof r.result === "object" && !Array.isArray(r.result)).map((r) => r.result as Record<string, unknown>);
+    const used = results.some((r) => {
+      const v = r[key];
+      if (v === undefined || v === null || typeof v === "boolean") return false;
+      const text = typeof v === "string" ? v : JSON.stringify(v);
+      return text.length >= 2 && expected.includes(text);
+    });
+    if (used) kept.push(field);
+    else {
+      for (const r of results) delete r[key];
+      dropped.push(field);
+    }
+  }
+  if (dropped.length) adjusted.push({ id: c.id, note: `removed fields the tool's description does not name, which nothing expected uses: ${dropped.join(", ")}` });
+  if (kept.length) warnings[c.id] = [`its data uses fields the tool's description does not name: ${kept.join(", ")}. Check that the real tool returns them.`];
+  else delete warnings[c.id];
+}
+
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
 function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>, moldText: string, tools: ExaminerInput["tools"] = [], warnings: Record<string, string[]> = {}): CheckCase[] {
@@ -348,6 +402,8 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
         adjusted.push({ id: parsed.data.id, note: `removed idempotency_key from the ${e.tool} match` });
       }
     }
+    stripChannelHash(parsed.data, adjusted);
+    dropUnusedLooseFields(parsed.data, fields.loose, adjusted, warnings);
     stripUnstated(parsed.data, moldText, adjusted);
     cases.push(parsed.data);
   }

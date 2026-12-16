@@ -60,3 +60,46 @@ test("a relay item's lag is our clock minus Sim Hours' sent_at (G67)", () => {
   assert.equal(itemLag({}, now), null);
   assert.equal(itemLag({ sent_at: "not a date" }, now), null);
 });
+
+import { stripChannelHash, dropUnusedLooseFields } from "../src/examiner.ts";
+import { missingTopics } from "../src/discovery.ts";
+import { CheckCase } from "../src/checks/case.ts";
+
+const aCase = () => CheckCase.parse({
+  id: "approval-above-limit", title: "t", rules: ["R1"], money: true,
+  fixtures: { responses: [
+    { tool: "payments_get", match: { order_id: "o1" }, result: { paid: 30000, remaining: 30000, currency: "USD", region: "EU-WEST" } },
+  ] },
+  steps: [{ kind: "ticket.created", payload: { ticket_id: "t1", order_id: "o1" }, virtual_now: "2026-06-01T10:00:00Z" }],
+  expect: [
+    { tool: "teamchat_request_approval", match: { channel: "#refund-approvals", amount: 25000 }, times: 1 },
+    { tool: "helpdesk_reply", match: { ticket_id: "t1", text: { contains: "EU-WEST" } }, times: 1 },
+  ],
+});
+
+test('checks lose the "#" in channel names, and the change is recorded (G68)', () => {
+  const c = aCase();
+  const adjusted: { id: string; note: string }[] = [];
+  stripChannelHash(c, adjusted);
+  assert.equal(c.expect[0].match.channel, "refund-approvals");
+  assert.equal(adjusted.length, 1);
+});
+
+test("an invented field nothing expects is removed; one a check depends on stays, with a warning (G64)", () => {
+  const c = aCase();
+  const adjusted: { id: string; note: string }[] = [];
+  const warnings: Record<string, string[]> = {};
+  dropUnusedLooseFields(c, ["payments_get.currency", "payments_get.region"], adjusted, warnings);
+  const result = (c.fixtures.responses[0] as { result: Record<string, unknown> }).result;
+  assert.equal("currency" in result, false); // nothing expected "USD"
+  assert.equal(result.region, "EU-WEST"); // the reply must contain it, so it stays
+  assert.match(adjusted[0].note, /payments_get\.currency/);
+  assert.match(warnings[c.id][0], /payments_get\.region/);
+});
+
+test("discovery's reminders name scheduled jobs, people never asked and the time zone, until covered (G65, G73, G74)", () => {
+  const qa = (persona_id: string, question: string, answer = "x") => ({ n: 1, persona_id, question, answer });
+  const keys = (c: ReturnType<typeof qa>[]) => missingTopics(c, ["rosa", "sam"]).map((t) => t.key);
+  assert.deepEqual(keys([qa("rosa", "What is the limit?")]), ["schedules", "person:sam", "timezone"]);
+  assert.deepEqual(keys([qa("rosa", "What does the daily summary contain?"), qa("sam", "Which time zone do you count days in?", "US Eastern")]), []);
+});

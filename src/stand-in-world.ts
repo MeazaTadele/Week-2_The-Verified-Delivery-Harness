@@ -48,6 +48,10 @@ export function startStandInWorld(options: { tools: PublishedTool[]; port?: numb
   function call(name: string, args: Record<string, unknown>): { result?: unknown; error?: string } {
     const tool = byName.get(name);
     if (!tool) return { error: `unknown_tool: ${name}` };
+    // As in the real world (Factory contract, teamchat): a channel name written with "#" is unknown (G68).
+    for (const [key, value] of Object.entries(args)) {
+      if (/channel/i.test(key) && typeof value === "string" && value.startsWith("#")) return { error: `channel_unknown: ${value} (pass channel names without #)` };
+    }
     const failure = failures.find((f) => f.tool === name && matches(f.match, args) && (f.used ?? 0) < (f.times ?? 1));
     if (failure) {
       failure.used = (failure.used ?? 0) + 1;

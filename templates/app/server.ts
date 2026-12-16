@@ -11,7 +11,8 @@ import { createServer } from "node:http";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { World } from "./world.ts";
+import { World, WorldError } from "./world.ts";
+import { daysBetween } from "./dates.ts";
 import { handle } from "./product.ts";
 import type { Context, Delivery, Result } from "./types.ts";
 
@@ -72,24 +73,72 @@ function context(now: string, requestId: string): Context {
       return answer;
     },
     log: (message) => console.log(`[${now}] ${message}`),
+    temporary,
+    daysBetween,
   };
+}
+
+// A service briefly down (gap G70): the world client's own retries ran out, or the network failed.
+function temporary(error: unknown): boolean {
+  if (error instanceof WorldError) return error.transient;
+  return error instanceof TypeError || /fetch failed|ECONNRESET|ETIMEDOUT|timeout/i.test(String((error as Error)?.message ?? error));
+}
+
+function keep(id: string, result: Result): Result {
+  const clean: Result = { status: result.status, summary: String(result.summary ?? "").slice(0, 2000) };
+  done.set(id, clean);
+  appendFileSync(RESULTS, JSON.stringify({ id, result: clean }) + "\n");
+  return clean;
+}
+
+// When a service stays down longer than the world client's retries (gap G70: Halden Trail has a
+// help-desk outage), the delivery is answered "deferred" instead of being lost, and the whole
+// delivery is tried again here every RETRY_EVERY_MS until it works or MAX_RETRIES runs out. That is
+// safe because every changing call carries an idempotency_key (AGENTS.md rule 3). A restart of the
+// app forgets these retries (a known limit, G70).
+const RETRY_EVERY_MS = Number(process.env.APP_RETRY_EVERY_MS ?? 15_000);
+const MAX_RETRIES = Number(process.env.APP_MAX_RETRIES ?? 40);
+const retrying = new Set<string>();
+const WAITING: Result = { status: "deferred", summary: "A service the app needs is unavailable right now; the app will try this again by itself." };
+function retryLater(id: string, delivery: Delivery): void {
+  if (retrying.has(id)) return;
+  retrying.add(id);
+  void (async () => {
+    for (let n = 1; n <= MAX_RETRIES; n++) {
+      await new Promise((r) => setTimeout(r, RETRY_EVERY_MS));
+      try {
+        const result = await handle(delivery, context(delivery.virtual_now, delivery.request_id));
+        keep(id, result);
+        console.log(`retry ${n} of ${id} worked: ${result.status}`);
+        break;
+      } catch (error) {
+        if (!temporary(error)) {
+          console.error(`retry ${n} of ${id} failed and will not be tried again: ${(error as Error).message}`);
+          break;
+        }
+      }
+    }
+    retrying.delete(id);
+  })();
 }
 
 // Runs a delivery once. A repeat waits for (or returns) the first answer.
 async function once(id: string, delivery: Delivery): Promise<Result> {
   const known = done.get(id);
   if (known) return known;
+  if (retrying.has(id)) return WAITING;
   let work = working.get(id);
   if (!work) {
     work = handle(delivery, context(delivery.virtual_now, delivery.request_id));
     working.set(id, work);
   }
   try {
-    const result = await work;
-    const clean: Result = { status: result.status, summary: String(result.summary ?? "").slice(0, 2000) };
-    done.set(id, clean);
-    appendFileSync(RESULTS, JSON.stringify({ id, result: clean }) + "\n");
-    return clean;
+    return keep(id, await work);
+  } catch (error) {
+    if (!temporary(error)) throw error;
+    console.error(`${id}: a service is down (${(error as Error).message.slice(0, 200)}); answering deferred and trying again later`);
+    retryLater(id, delivery);
+    return WAITING;
   } finally {
     working.delete(id);
   }

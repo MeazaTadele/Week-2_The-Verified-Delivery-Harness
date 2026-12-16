@@ -53,3 +53,10 @@ test("an outage in the fixtures fails the first calls, then the tool works", asy
   await client.call("helpdesk_reply", { ticket_id: "T-1", body: "hi", idempotency_key: "k3" });
   assert.equal((await admin.actions()).length, 1);
 });
+
+test('a channel written with "#" is refused, as in the real world (G68)', async () => {
+  await admin.reset();
+  await assert.rejects(client.call("helpdesk_reply", { ticket_id: "T-1", body: "hi", channel: "#refund-approvals", idempotency_key: "k4" }), /channel_unknown/);
+  await client.call("helpdesk_reply", { ticket_id: "T-1", body: "hi", channel: "refund-approvals", idempotency_key: "k4" });
+  assert.equal((await admin.actions()).length, 1);
+});

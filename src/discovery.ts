@@ -38,6 +38,7 @@ const WORLD_QUESTION_LIMIT = 60;
 const QUESTIONER_RULES = `You are the discovery lead of a software delivery harness. You are finding out what a client's app must do, by asking the client's people questions, one at a time.
 People answer only what they are asked. Ask each person about their own area. Ask about rules, exact numbers and limits, exceptions, edge cases (exactly on a limit), what goes to a person, approvals, errors and retries, duplicate events, how success is measured, and what changes over time.
 Ask what each scheduled job in the traffic notes should do when it is due (for example a daily summary: what goes in it, to whom, through which tool), and what happens when an approval is rejected or a refund settles.
+Ask every person at least once: each knows rules the others do not. Ask which time zone the business counts dates and days in.
 Questions must be under 500 characters. Do not repeat a question.
 Reply with JSON only: {"persona_id": "...", "question": "..."} to ask, or {"done": true, "why": "..."} when you know enough.`;
 
@@ -54,6 +55,7 @@ ${CONTRACT_KINDS.map((k) => `  - "${k.kind}": ${k.meaning}`).join("\n")}
 const MOLD_RULES = `You write the mold: the description an app is built from. Use only what the request, the brief and the people's answers say.
 Every rule, decision and success measure needs a source: {"kind":"answer","persona_id":"...","question_n":N} citing the numbered answer it comes from, or {"kind":"request"}, or {"kind":"default","reason":"..."} when nobody said and you chose. Never invent a citation.
 Rules are exact and testable (numbers, boundaries, who/when). Decisions also carry "reason".
+If anyone names the time zone the business counts days in, state it in the rule about dates with its IANA name (US Eastern is "America/New_York").
 delivery_kinds lists the kinds of delivery and webhook the app must handle, with their real names from the contract or the brief (see the traffic notes in the message), never invented names. List every kind the traffic notes name, and give every scheduled job (schedule.<name>) a rule saying what the app does when it is due; if nobody said, a DEFAULT rule: answer "handled" and change nothing. Never decide that a named kind is not handled.
 Reply with JSON only, in this shape:
 {"purpose":"...","rules":[{"id":"R1","text":"...","source":{...}}],"decisions":[{"id":"D1","text":"...","reason":"...","source":{...}}],"success":[{"id":"S1","text":"...","source":{...}}],"services":[{"name":"tool_name","use":"..."}],"delivery_kinds":[{"kind":"...","meaning":"..."}],"open_questions":["..."]}`;
@@ -107,11 +109,12 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
     ].join("\n");
 
   let unusable = 0; // replies that named nobody or asked nothing: stop after a few, never loop forever
-  // One reminder before discovery stops (G65): in practice run 4 nobody was asked what the daily
-  // summary job does, and the app rejected it. If no question so far mentions a scheduled job, the
-  // questioner is asked once to cover them; it may still decide to stop.
+  // Reminders before discovery stops, each given once (G65, G73, G74): in practice run 4 nobody was
+  // asked what the daily summary job does, and the app rejected it. When the questioner says done,
+  // any topic still missing (scheduled jobs, a person never asked, the time zone) is named once; it
+  // may still decide to stop.
   let reminder = "";
-  let reminded = false;
+  const reminded = new Set<string>();
   while (conversation.length < limit && unusable < 3) {
     guard.mayContinue(order.run_id);
     const reply = await input.questioner([
@@ -121,9 +124,10 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
     usage = addUsage(usage, reply.usage);
     const next = parseJsonReply(reply.text) as { done?: boolean; persona_id?: string; question?: string };
     if (next.done) {
-      if (!reminded && !askedAboutSchedules(conversation) && people.length) {
-        reminded = true;
-        reminder = " Before you finish: nobody has been asked what the scheduled jobs in the traffic notes (schedule.<name>) should do when they are due. Ask the person who would know, or answer done again if this client has none.";
+      const pending = missingTopics(conversation, people.map((p) => p.persona_id)).filter((t) => !reminded.has(t.key));
+      if (pending.length && people.length && conversation.length < limit) {
+        for (const t of pending) reminded.add(t.key);
+        reminder = ` Before you finish: ${pending.map((t) => t.text).join(" ")} Ask about these, or answer done again if they do not apply.`;
         continue;
       }
       break;
@@ -172,6 +176,20 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
 }
 
 // Has any question so far been about a scheduled job? (G65)
+// What discovery has not covered yet, for the one-time reminders above.
+export function missingTopics(conversation: QA[], personIds: string[]): { key: string; text: string }[] {
+  const topics: { key: string; text: string }[] = [];
+  if (!askedAboutSchedules(conversation)) {
+    topics.push({ key: "schedules", text: "nobody has been asked what the scheduled jobs in the traffic notes (schedule.<name>) should do when they are due." });
+  }
+  const unasked = personIds.filter((id) => !conversation.some((q) => q.persona_id === id));
+  for (const id of unasked) topics.push({ key: `person:${id}`, text: `${id} has not been asked anything yet.` });
+  if (!conversation.some((q) => /time ?zone|\butc\b|eastern|pacific|central time|local time/i.test(`${q.question} ${q.answer}`))) {
+    topics.push({ key: "timezone", text: "nobody has said which time zone dates and day counts use." });
+  }
+  return topics;
+}
+
 export function askedAboutSchedules(conversation: QA[]): boolean {
   return conversation.some((q) => /schedul|daily|weekly|summary|report|\bjob\b/i.test(q.question));
 }
