@@ -123,10 +123,11 @@ export async function startHarness(input: { dataDir: string; log?: (m: string) =
     const order = store.orders.get(retryId);
     const expires = Date.parse(String(order?.world?.expires_at ?? ""));
     if (!order) log(`retry: no order ${retryId} in the store`);
-    else if (order.state !== "failed") log(`retry: order ${retryId} is ${order.state}, not failed; nothing done`);
+    // A failed order, or one cut off mid-way by a relay restart (it is not live and nothing runs it now).
+    else if (order.state === "live") log(`retry: order ${retryId} is already live; nothing done`);
     else if (Number.isFinite(expires) && expires < Date.now()) log(`retry: order ${retryId}'s world expired at ${order.world.expires_at}; nothing done`);
     else {
-      log(`retry: starting order ${retryId} again in run ${order.run_id} (it failed at ${order.stage}: ${order.note})`);
+      log(`retry: starting order ${retryId} again in run ${order.run_id} (it was ${order.state} at ${order.stage}: ${order.note})`);
       order.state = "queued"; order.stage = ""; order.note = "";
       store.saveOrder(order);
       onOrder(order);
