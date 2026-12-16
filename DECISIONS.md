@@ -369,6 +369,20 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 
 - **P57. A refused key moves on to the next model, and that model is skipped for the rest of the run** (`src/llm.ts` `KEY_REFUSED`, `chain()`; `src/builder.ts`). Why: on 16 Dec Meaza's laptop trial (`scripts/try-build.ts`) got `403 Authorization failed` from NVIDIA three times in a row; the builder retried NVIDIA instead of trying Gemini, and discovery, the examiner and the judge would have stopped the whole order the same way, because 401/403 was not on the move-on list. Now 401, 403 and the usual "key not valid" messages count as a refused key. Where it stops holding: if every model's key is refused, the order still fails, now with the reason "refused the key" in the log.
 
+## D25. Qwen4 on NVIDIA stays first; P45 confirmed (16 Dec 2026)
+
+Meaza's choice: keep the order P45 set. Qwen4 35B on NVIDIA's free tier goes first for writing the
+app (Pi), for discovery and the mold, and for the judge; Gemini follows as backup. The examiner keeps
+Gemini first (D24), so the builder and the examiner stay in different model families. This replaces
+D17's order for the builder.
+
+**Why:** Qwen4 built every app that passed the gate (trials 12 and 14); Gemini's daily allowance runs
+out; a different family for builder and examiner keeps the checks a second opinion.
+**Where it stops holding:** NVIDIA's free limits are not published and its queue was slow or full at
+times; with a refused or missing NVIDIA key, everything falls back to Gemini (P57), which has a small
+daily allowance. Needs a working `NVIDIA_API_KEY` on the laptop (16 Dec: the key in `.env` was a
+masked copy and was refused).
+
 ## Open decisions
 
 - Which free model does discovery and the judge (D11): proposed P35 and P31, not decided.
