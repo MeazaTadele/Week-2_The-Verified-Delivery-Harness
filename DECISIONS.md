@@ -410,6 +410,8 @@ Tests: `test/stuck-and-fields.test.ts` (5 new). The Copperleaf test app gained a
 
 Tests for P68-P70: `test/agreement.test.ts`, `test/examiner.test.ts`, `test/discovery-examiner.test.ts` (1 new each). `npm test`: 104 of 104 in the cloud.
 
+- **P71. The money-check sheet shows what each delivery carries** (`src/check-review.ts` `moneyReviewSheet`). Why: in practice run 3, to judge the approval-path check Meaza had to open the check's file to see that `approval.decided` carried the same `approval_id` (`ap-250`) as the approval request returned. Now each "Sends" line includes the delivery's payload.
+
 ## Open decisions
 
 - Which free model does discovery and the judge (D11): proposed P35 and P31, not decided.

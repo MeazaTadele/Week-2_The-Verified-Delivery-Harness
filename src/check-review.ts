@@ -180,7 +180,9 @@ export function moneyReviewSheet(cases: CheckCase[], warnings: Record<string, st
   for (const c of cases.filter((x) => x.money)) {
     lines.push(`## ${c.id} (${c.rules.join(", ")})`, "", c.title, "");
     for (const w of warnings[c.id] ?? []) lines.push(`- **Warning:** ${w}`);
-    for (const s of c.steps) lines.push(`- Sends \`${s.kind}\` at ${s.virtual_now}${s.expect_status ? `, expects the answer "${s.expect_status}"` : ""}`);
+    // What each delivery carries is shown too: in practice run 3 the approval.decided step's
+    // approval_id could only be checked by opening the check's file.
+    for (const s of c.steps) lines.push(`- Sends \`${s.kind}\` ${JSON.stringify(s.payload)} at ${s.virtual_now}${s.expect_status ? `, expects the answer "${s.expect_status}"` : ""}`);
     for (const e of c.expect) lines.push(`- Then \`${e.tool}\` ${JSON.stringify(e.match)} must happen ${e.times} time(s)`);
     lines.push(`- Fingerprint: ${caseHash(c)}`, "");
   }

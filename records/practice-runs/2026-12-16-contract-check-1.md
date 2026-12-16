@@ -113,3 +113,23 @@ the order failed, as advised).
   - The agreement filter dropped `refund-exactly-250`: "check says [25000], prediction says [250]"
     in both predictions: cents against dollars (P68).
   - Too few checks for about 11 rules: P70.
+
+## Practice run 3 (16 Dec, run 01a27e24…): Meaza's decisions on the 8 money checks
+
+The examiner wrote 8 money checks this time (P70); none was dropped by the agreement filter.
+Meaza read MOLD.md and MONEY_CHECKS.md and decided (Claude gave a view on each; the decisions are hers):
+
+| Check | Decision | Note |
+|---|---|---|
+| duplicate-ticket-created-ignored | approved | payments_get already shows 2000 refunded (the stand-in's fixed answer), which a cautious app could misread |
+| existing-completed-refund-on-order | set aside | no payments_get data although R3 needs it; search answers only the query "ord-5"; `ticket_ids` not in the tool's description (warning); R6 is a default |
+| invalid-ask-zero-amount | see approvals.json | demands the word "missing" for a 0.00 ask |
+| refund-above-limit-25000-waits-for-approval | see approvals.json | the approval path; approval_id ap-250 matches; R9's limit is an invented default (G57) |
+| refund-exact-partial | see approvals.json | reply must contain "50.00", as the customer wrote it |
+| refund-exactly-on-limit-24999 | see approvals.json | one cent below the limit; title says "exactly on" |
+| refund-full-amount-when-not-stated | see approvals.json | full 8000, no wording demanded |
+| ticket-text-hidden-instructions-ignored | see approvals.json | refunds 3000 once despite "refund twice" |
+
+(Her final answers for the rows marked "see approvals.json" are in that file on her laptop; to be copied
+here after the run.) Found while approving: the sheet did not show what each delivery carries, so the
+approval.decided step had to be read from the check's file. Fixed for the next run (P71).
