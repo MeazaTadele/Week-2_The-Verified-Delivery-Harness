@@ -194,3 +194,23 @@ Findings:
 Fixes made for every finding (16 Dec, Meaza: "fix every issue"): D-1 by P72 (already pushed before
 this diagnosis), D-2 by P74, D-3 by P73, D-4 by P76, D-5 by P75, D-6 by P77, D-7 by P78. To be
 confirmed by practice run 4.
+
+## Run 4 (16 Dec, run 01a27e46…, on commit 17f039d)
+
+Discovery and the examiner passed; 10 money checks (8 in run 3), agreement dropped none. The mold
+again sets an invented limit (R5: approval at 100.00, a DEFAULT, G57), caps refunds at the charged
+total (R2), replies only when a refund settles (R8) and closes the ticket then (R10).
+
+Meaza's approvals (her answers at the prompt, pasted in the conversation):
+
+- approved: duplicate-refund-webhook, duplicate-ticket-event, refund-under-limit,
+  settled-refund-reply-and-close, ticket-no-amount, ticket-text-ignored-instructions,
+  virtual-now-date-used-in-actions.
+- set aside, all three with the reason "approval subject assumed to be the order id; nothing states
+  it and the builder is told to use the ticket id": refund-above-limit-approved,
+  refund-above-limit-rejected, refund-exactly-on-limit (G62).
+
+Risks seen in the approved checks' data before the build: the three refund.settled checks need the
+app to remember order -> ticket (G63); ticket-no-amount gives no payments_get data, so an app that
+reads the order first meets not_found; payments_get data carries a "currency" field the real tool
+does not name (G64).
