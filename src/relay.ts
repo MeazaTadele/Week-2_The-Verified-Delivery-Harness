@@ -149,6 +149,11 @@ export type RelayOptions = {
   handlers: RelayHandlers;
   pollers?: number; // how many inbox polls run at once (the relay allows at most 4)
   waitSeconds?: number; // how long one poll waits for an item (0-25)
+  // Called when reconnecting has failed this many times in a row (P115, G96): in graded Halden
+  // attempt 2 the relay kept failing to reconnect after the internet was back, and only a fresh
+  // process worked. Under the supervisor (npm run relay:auto) the process then restarts itself.
+  onLost?: () => void;
+  lostAfter?: number;
 };
 
 // Connects and runs the loop until stop() is called.
@@ -172,6 +177,7 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
   // connection is opened, so the relay recovers by itself (G79). One reconnection at a time.
   let failuresInARow = 0;
   let reconnecting: Promise<void> | null = null;
+  let reconnectFailures = 0;
   const reconnect = (): Promise<void> => {
     reconnecting ??= (async () => {
       try {
@@ -179,10 +185,16 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
         const old = client;
         client = fresh;
         failuresInARow = 0;
+        reconnectFailures = 0;
         console.log("relay: reconnected to Sim Hours");
         await old.close().catch(() => {});
       } catch (error) {
+        reconnectFailures++;
         console.error(`relay: reconnecting failed (${(error as Error).message}); trying again shortly`);
+        if (options.onLost && reconnectFailures >= (options.lostAfter ?? 6)) {
+          console.error(`relay: ${reconnectFailures} reconnections failed in a row; restarting the relay process (P115)`);
+          options.onLost();
+        }
       } finally {
         reconnecting = null;
       }
@@ -333,6 +345,9 @@ if (isMain(import.meta.url)) {
     url: process.env.SIMHOURS_RELAY_URL ?? "https://simhours.10academy.org/api/mcp/relay",
     key,
     dataDir,
+    // Only under the supervisor (scripts/relay-forever.ts sets RELAY_SUPERVISED): stop the apps, then
+    // exit with 75 so the supervisor starts a fresh relay, which restarts the live apps (P115).
+    ...(process.env.RELAY_SUPERVISED === "1" ? { onLost: () => { harness.stop(); setTimeout(() => process.exit(75), 1500); } } : {}),
     handlers: {
       tools,
       onWebhook: harness.onWebhook,

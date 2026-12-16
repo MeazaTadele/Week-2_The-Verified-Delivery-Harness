@@ -12,6 +12,7 @@
     "test": "node --test test/*.test.ts",
     "call": "node scripts/call.ts",
     "relay": "node --env-file-if-exists=.env src/relay.ts",
+    "relay:auto": "node scripts/relay-forever.ts",
     "approve": "node --env-file-if-exists=.env scripts/approve-checks.ts",
     "export-records": "node scripts/export-records.ts"
   },

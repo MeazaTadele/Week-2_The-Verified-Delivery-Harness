@@ -59,6 +59,7 @@ export type PipelineConfig = {
   judgeUrl: string;
   home: ProductHome | null; // null: no GitHub token, so no repository (the release record says so)
   maxQuestions: number;
+  discoveryMinutes?: number; // time cap on asking questions (P114)
   maxAttempts: number; // build attempts per order
   approvalWaitMs: number; // how long to wait for Meaza's approval of money checks
   log: (message: string) => void;
@@ -174,7 +175,7 @@ async function newProduct(order: Order, world: WorldClient, config: PipelineConf
     const r = await discover({
       order: { order_id: order.order_id, run_id: order.run_id, product_id: pid, client_name: order.client_name, request_text: order.request_text },
       world, questioner: config.models.questioner, moldWriter: config.models.moldWriter, guard: config.guard,
-      conversationsDir: join(config.dataDir, "conversations"), maxQuestions: config.maxQuestions, log: config.log,
+      conversationsDir: join(config.dataDir, "conversations"), maxQuestions: config.maxQuestions, log: config.log, maxMinutes: config.discoveryMinutes,
     });
     config.log(`order ${order.order_id}: discovery asked ${r.conversation.length} questions; mold has ${r.mold.rules.length} rules`);
     return { value: r, usage: r.usage, outcome: "passed" as const, note: `${r.conversation.length} questions, ${r.mold.rules.length} rules` };

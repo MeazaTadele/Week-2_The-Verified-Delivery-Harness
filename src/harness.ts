@@ -92,7 +92,10 @@ export async function startHarness(input: { dataDir: string; log?: (m: string) =
     modelNames: { discovery: "qwen4 + gemini chain (P35, P45)", examiner: "gemini + nemotron chain (D24, P54)" },
     judgeUrl: judge.url,
     home: token ? new ProductHome({ token }) : null,
-    maxQuestions: 40,
+    // P114: 20 questions or 8 minutes, whichever comes first (graded Halden attempt 3 had to fit
+    // before the 20:00 deadline; Qwen with thinking can take 15-40 s per question).
+    maxQuestions: Number(process.env.MAX_QUESTIONS ?? 20),
+    discoveryMinutes: Number(process.env.DISCOVERY_MINUTES ?? 8),
     maxAttempts: Number(process.env.MAX_BUILD_ATTEMPTS ?? 4),
     approvalWaitMs: Number(process.env.APPROVAL_WAIT_MINUTES ?? 30) * 60_000,
     log,

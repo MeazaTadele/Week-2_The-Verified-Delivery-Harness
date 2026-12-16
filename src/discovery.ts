@@ -30,6 +30,7 @@ export type DiscoveryInput = {
   conversationsDir: string;
   maxQuestions: number; // our own cap; the world allows at most 60 per order
   log?: (m: string) => void; // progress lines for the relay window (P113)
+  maxMinutes?: number; // stop asking after this long (P114), so one run fits before a deadline
 };
 
 export type DiscoveryResult = { mold: Mold; conversation: QA[]; usage: Usage };
@@ -159,8 +160,13 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
   // may still decide to stop.
   let reminder = "";
   const reminded = new Set<string>();
+  const askingStarted = Date.now();
   while (conversation.length < limit && unusable < 3) {
     guard.mayContinue(order.run_id);
+    if (input.maxMinutes && Date.now() - askingStarted > input.maxMinutes * 60_000) {
+      log(`discovery: stopping after ${input.maxMinutes} minutes and ${conversation.length} questions (time cap, P114)`);
+      break;
+    }
     const reply = await input.questioner([
       { role: "system", content: QUESTIONER_RULES },
       { role: "user", content: `${context()}\n\nQuestions left: ${limit - conversation.length}.${reminder} What next?` },
@@ -189,6 +195,7 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
     const answer = typeof raw === "string" ? raw : String((raw as Record<string, unknown>)?.answer ?? JSON.stringify(raw));
     const qa: QA = { n: conversation.length + 1, persona_id: next.persona_id, question, answer };
     conversation.push(qa);
+    log(`discovery: question ${qa.n} to ${qa.persona_id}`);
     appendFileSync(logFile, JSON.stringify({ order_id: order.order_id, run_id: order.run_id, at: new Date().toISOString(), ...qa }) + "\n");
   }
 
