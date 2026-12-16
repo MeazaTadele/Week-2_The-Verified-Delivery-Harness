@@ -3,6 +3,8 @@
 // token usage the provider reported, for the ledger.
 //
 // Which model does which job is the stage table's decision (D7), not this file's.
+import { appendFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 
 import type { Usage } from "./ledger.ts";
 
@@ -118,7 +120,17 @@ export function geminiNative(model: string, maxOutputTokens = 8192, timeoutMs = 
 export const KEY_REFUSED = /\b(401|403)\b|Unauthori[sz]ed|Forbidden|Authorization failed|invalid api key|API key not valid|PERMISSION_DENIED/i;
 
 // Tries each model in turn; moves on when one is busy or out of quota (429/503), as in D17.
-export function chain(links: { name: string; chat: ChatFn }[]): ChatFn & { lastModel: () => string } {
+// Every move from one model to the next in a chain (a routing change): when, which list, from which
+// model, to which, and why (the provider's error). The harness sets routingLog.file; the Final 3
+// export (scripts/export-records.ts) reads it for RESULTS.md (G52).
+export const routingLog: { file: string | null } = { file: null };
+export function recordMove(list: string, from: string, to: string | null, reason: string): void {
+  if (!routingLog.file) return;
+  mkdirSync(dirname(routingLog.file), { recursive: true });
+  appendFileSync(routingLog.file, JSON.stringify({ at: new Date().toISOString(), list, from, to, reason: redact(reason).slice(0, 300) }) + "\n");
+}
+
+export function chain(links: { name: string; chat: ChatFn }[], list = "chain"): ChatFn & { lastModel: () => string } {
   let last = "none";
   const refusedKey = new Set<string>();
   const fn = (async (messages, options) => {
@@ -131,12 +143,15 @@ export function chain(links: { name: string; chat: ChatFn }[]): ChatFn & { lastM
         return result;
       } catch (error) {
         lastError = error;
+        const next = links.slice(links.indexOf(link) + 1).find((l) => !refusedKey.has(l.name))?.name ?? null;
         // A refused key (401/403) will not fix itself: skip this model for the rest of the run (P57).
         if (KEY_REFUSED.test(String((error as Error).message))) {
           refusedKey.add(link.name);
+          recordMove(list, link.name, next, `key refused: ${String((error as Error).message)}`);
           continue;
         }
         if (!/\b(413|429|500|502|503|504)\b|Request too large|Failed to generate JSON|upstream|not valid JSON|Unexpected token|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message))) throw error;
+        recordMove(list, link.name, next, String((error as Error).message));
       }
     }
     throw lastError;

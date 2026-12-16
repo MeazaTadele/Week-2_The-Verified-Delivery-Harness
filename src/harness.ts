@@ -18,7 +18,7 @@ import { Deployer } from "./deploy.ts";
 import { Ledger } from "./ledger.ts";
 import { Guard } from "./guard.ts";
 import { startJudge } from "./judge.ts";
-import { chain, geminiNative, openAiCompatible } from "./llm.ts";
+import { chain, geminiNative, openAiCompatible, routingLog } from "./llm.ts";
 import { ProductHome } from "./product-home.ts";
 import { runOrder, type PipelineConfig } from "./pipeline.ts";
 
@@ -35,7 +35,7 @@ function discoveryChain() {
     { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 8192, 60_000) },
     { name: "gemini-3.5-flash", chat: geminiNative("gemini-3.5-flash", 8192, 120_000) },
     { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 8192, timeout_ms: 120_000 }) },
-  ]);
+  ], "discovery");
 }
 
 // The examiner: writes the hidden checks and runs the agreement filter's predictions.
@@ -50,7 +50,7 @@ function examinerChain() {
     { name: "gemini-3.5-flash", chat: geminiNative("gemini-3.5-flash", 16_000, 240_000) },
     { name: "gemma-4-31b", chat: geminiNative("gemma-4-31b-it", 16_000, 240_000) }, // 14,400 a day free (P54)
     { name: "nemotron-3-ultra", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3-ultra-550b-a55b", max_output_tokens: 16_000, timeout_ms: 280_000 }) },
-  ]);
+  ], "examiner");
 }
 
 // The judge service the apps ask when a decision needs reading (P26, P31): short timeouts, so
@@ -62,13 +62,14 @@ function judgeChain() {
     { name: "gemini-3.1-flash-lite", chat: geminiNative("gemini-3.1-flash-lite", 1024, 10_000) },
     { name: "gemma-4-26b", chat: geminiNative("gemma-4-26b-a4b-it", 1024, 10_000) }, // 14,400 a day free (P54)
     { name: "nemotron-3.5-lightning", chat: openAiCompatible({ base_url: NVIDIA, api_key_env: "NVIDIA_API_KEY", model: "nvidia/nemotron-3.5-lightning-30b-a3b", max_output_tokens: 1024, timeout_ms: 12_000 }) },
-  ]);
+  ], "judge");
 }
 
 export async function startHarness(input: { dataDir: string; log?: (m: string) => void }) {
   // A full path: Pi and the apps run from other folders, so a relative "runtime" would point
   // somewhere else for them (16 Dec practice: Pi could not find its model list, P58).
   const options = { ...input, dataDir: resolve(input.dataDir) };
+  routingLog.file = join(options.dataDir, "routing.jsonl"); // every model-to-model move, for RESULTS.md
   const log = options.log ?? console.log;
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const store = new Store(options.dataDir);

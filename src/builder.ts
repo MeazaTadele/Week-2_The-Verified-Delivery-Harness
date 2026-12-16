@@ -9,7 +9,7 @@
 // - After Pi, the builder checks that product.ts loads and exports handle, and that the
 //   template files are unchanged. It does not run the hidden checks: the gate does.
 
-import { KEY_REFUSED } from "./llm.ts";
+import { KEY_REFUSED, recordMove } from "./llm.ts";
 import { spawn } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -200,7 +200,9 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
   if (options.feedback) writeFileSync(feedbackPath, options.feedback);
   const prompt = BUILD_PROMPT + (options.feedback ? " FEEDBACK.md lists what failed on the last attempt: fix that first." : "");
   const runs: PiRun[] = [];
-  for (const model of options.chain ?? BUILDER_CHAIN) {
+  const list = options.chain ?? BUILDER_CHAIN;
+  const nextAfter = (model: string) => list[list.indexOf(model) + 1] ?? null;
+  for (const model of list) {
     if ((skipUntil.get(model) ?? 0) > Date.now()) {
       log(`build: skipping ${model} (out of quota earlier; tried again after ${new Date(skipUntil.get(model)!).toISOString()})`);
       continue;
@@ -222,10 +224,12 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
       // A refused key will not fix itself: skip this model for the rest of the run (P57).
       skipUntil.set(model, Date.now() + 24 * 60 * 60_000);
       log(`build: ${model} refused the key (${run.error.slice(0, 120)}); check its key in .env; next model`);
+      recordMove("builder", model, nextAfter(model), `key refused: ${run.error}`);
       continue;
     }
     if (run.unavailable) {
       log(`build: ${model} unavailable (${(run.error ?? "").slice(0, 120)}); next model`);
+      recordMove("builder", model, nextAfter(model), run.error ?? "unavailable");
       continue;
     }
     const problems = await verifyProduct(options.dir);
