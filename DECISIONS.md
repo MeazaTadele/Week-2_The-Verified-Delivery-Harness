@@ -367,6 +367,8 @@ Information for the open decision on models per stage, **not a decision**. Scrip
 
 **The new Gemini key** goes only into `.env` on the laptop. It gives a fresh allowance only if it comes from a different Google project from the one whose limits Meaza showed (3.5 Flash-Lite at 501/500 that day).
 
+- **P57. A refused key moves on to the next model, and that model is skipped for the rest of the run** (`src/llm.ts` `KEY_REFUSED`, `chain()`; `src/builder.ts`). Why: on 16 Dec Meaza's laptop trial (`scripts/try-build.ts`) got `403 Authorization failed` from NVIDIA three times in a row; the builder retried NVIDIA instead of trying Gemini, and discovery, the examiner and the judge would have stopped the whole order the same way, because 401/403 was not on the move-on list. Now 401, 403 and the usual "key not valid" messages count as a refused key. Where it stops holding: if every model's key is refused, the order still fails, now with the reason "refused the key" in the log.
+
 ## Open decisions
 
 - Which free model does discovery and the judge (D11): proposed P35 and P31, not decided.

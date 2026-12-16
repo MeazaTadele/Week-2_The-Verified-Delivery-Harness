@@ -114,18 +114,28 @@ export function geminiNative(model: string, maxOutputTokens = 8192, timeoutMs = 
   };
 }
 
+// The provider refused the key itself (wrong, revoked or badly pasted): 401 or 403 (P57).
+export const KEY_REFUSED = /\b(401|403)\b|Unauthori[sz]ed|Forbidden|Authorization failed|invalid api key|API key not valid|PERMISSION_DENIED/i;
+
 // Tries each model in turn; moves on when one is busy or out of quota (429/503), as in D17.
 export function chain(links: { name: string; chat: ChatFn }[]): ChatFn & { lastModel: () => string } {
   let last = "none";
+  const refusedKey = new Set<string>();
   const fn = (async (messages, options) => {
     let lastError: unknown;
     for (const link of links) {
+      if (refusedKey.has(link.name)) continue; // its key was refused earlier in this run (P57)
       try {
         const result = await link.chat(messages, options);
         last = link.name;
         return result;
       } catch (error) {
         lastError = error;
+        // A refused key (401/403) will not fix itself: skip this model for the rest of the run (P57).
+        if (KEY_REFUSED.test(String((error as Error).message))) {
+          refusedKey.add(link.name);
+          continue;
+        }
         if (!/\b(413|429|500|502|503|504)\b|Request too large|Failed to generate JSON|upstream|not valid JSON|Unexpected token|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message))) throw error;
       }
     }

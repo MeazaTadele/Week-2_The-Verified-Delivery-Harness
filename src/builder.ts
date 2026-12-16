@@ -9,6 +9,7 @@
 // - After Pi, the builder checks that product.ts loads and exports handle, and that the
 //   template files are unchanged. It does not run the hidden checks: the gate does.
 
+import { KEY_REFUSED } from "./llm.ts";
 import { spawn } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -214,6 +215,12 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
       run = await runPi({ dir: options.dir, prompt, model, agentDir: options.agentDir, timeoutMs: options.timeoutMs ?? 15 * 60_000, worldRead: options.worldRead });
       runs.push(run);
       if (run.unavailable && isPerMinuteQuota(run.error)) skipUntil.set(model, Date.now() + SKIP_AFTER_QUOTA_MS);
+    }
+    if (run.error && KEY_REFUSED.test(run.error)) {
+      // A refused key will not fix itself: skip this model for the rest of the run (P57).
+      skipUntil.set(model, Date.now() + 24 * 60 * 60_000);
+      log(`build: ${model} refused the key (${run.error.slice(0, 120)}); check its key in .env; next model`);
+      continue;
     }
     if (run.unavailable) {
       log(`build: ${model} unavailable (${(run.error ?? "").slice(0, 120)}); next model`);
