@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startServer } from "../src/server.ts";
@@ -105,4 +105,22 @@ test("two versions started from the same folder get separate data folders", asyn
   const dirB = await (await fetch(`${b.url}/data-dir`)).text();
   assert.notEqual(dirA, dirB);
   assert.match(dirA, /1\.0\.0$/);
+});
+
+test("a test version can start with an empty data folder; a normal restart keeps its answers (G60)", async () => {
+  const dir = join(work, "fresh-app");
+  cpSync(APP, dir, { recursive: true });
+  const first = await deployer.start("p-fresh", "1.0.0-try-1", dir, {});
+  const marker = join(first.dataDir, "results.jsonl");
+  writeFileSync(marker, '{"id":"request:from-an-earlier-run","result":{"status":"handled"}}\n');
+  await deployer.stop("p-fresh", "1.0.0-try-1");
+
+  const kept = await deployer.start("p-fresh", "1.0.0-try-1", dir, {});
+  assert.equal(existsSync(marker), true);
+  await deployer.stop("p-fresh", "1.0.0-try-1");
+
+  const fresh = await deployer.start("p-fresh", "1.0.0-try-1", dir, {}, { freshData: true });
+  assert.equal(fresh.dataDir, kept.dataDir);
+  assert.equal(existsSync(marker), false);
+  await deployer.stop("p-fresh", "1.0.0-try-1");
 });

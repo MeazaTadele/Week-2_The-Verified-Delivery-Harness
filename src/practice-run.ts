@@ -48,6 +48,12 @@ export async function practiceRun(options: { appUrl: string; dataDir: string; de
   return lines;
 }
 
+// The app's world client writes an error as "<tool>: <the world's error>", for example
+// "helpdesk_search: not_found: helpdesk_search has no record ...". The first G50 fix looked only for
+// an error that starts with "not_found", so in practice run 3 it never matched (G58): two builds
+// were spent "fixing" not-found reads. The word may come after the tool name, a quote or a brace.
+export const isNotFound = (error: unknown) => /(?:^|[\s:"'{])not_found\b/.test(String(error ?? ""));
+
 // A line is a problem when the app crashed, gave no valid status, or a world call failed.
 const STATUSES = new Set(["handled", "deferred", "rejected"]);
 export function practiceProblems(lines: PracticeLine[]): string[] {
@@ -58,7 +64,7 @@ export function practiceProblems(lines: PracticeLine[]): string[] {
     // A reading call answered not_found is not a crash (G50): the sample simply did not set that
     // record up, and the real world answers the same for an unknown id. If the app then fails,
     // the lines above already catch it.
-    for (const c of l.calls) if (!c.ok && !/^not_found\b/.test(String(c.error))) problems.push(`${l.request_id}: ${c.tool} failed: ${c.error}`);
+    for (const c of l.calls) if (!c.ok && !isNotFound(c.error)) problems.push(`${l.request_id}: ${c.tool} failed: ${c.error}`);
   }
   return problems;
 }

@@ -264,7 +264,7 @@ async function buildAndRelease(
       worldRead: { url: `${readWorld.url}/mcp`, token: "stand-in" },
       practice: (app, tag) => practiceFromSamples({ appUrl: app.url, dataDir: app.dataDir, tag, samples: visible, world: practiceWorldAdapter(testWorld.url) }),
       deploy: async (version) => {
-        const v = await config.deployer.start(`${pid}-test`, version, dir, { WORLD_MCP_URL: `${testWorld.url}/mcp`, APP_TOKEN: "stand-in", APP_VERSION: version, JUDGE_URL: config.judgeUrl });
+        const v = await config.deployer.start(`${pid}-test`, version, dir, { WORLD_MCP_URL: `${testWorld.url}/mcp`, APP_TOKEN: "stand-in", APP_VERSION: version, JUDGE_URL: config.judgeUrl }, { freshData: true });
         const app = { url: v.url, dataDir: v.dataDir, stop: () => config.deployer.stop(`${pid}-test`, version) };
         running.push(app);
         return app;

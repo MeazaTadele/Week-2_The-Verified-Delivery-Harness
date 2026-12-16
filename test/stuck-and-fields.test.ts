@@ -58,6 +58,15 @@ test("a not-found read is not a crash; other failed calls still are (G50)", () =
   assert.equal(practiceProblems([line("invalid amount")]).length, 1);
 });
 
+test("a not-found read in the app's real error format is not a crash either (G58)", () => {
+  const line = (error: string): PracticeLine => ({ request_id: "r", delivery: {} as PracticeLine["delivery"], http_status: 200, answer: { status: "handled" }, error: null, calls: [{ tool: "helpdesk_search", args: {}, ok: false, error }] });
+  // Exactly what practice run 3 logged (calls.jsonl, tries 1 and 2).
+  assert.deepEqual(practiceProblems([line('helpdesk_search: not_found: helpdesk_search has no record for {"query":"ord-sample-1"}')]), []);
+  assert.deepEqual(practiceProblems([line('helpdesk_search: "not_found: no record"')]), []);
+  assert.equal(practiceProblems([line("report_change_live: unknown_tool: report_change_live")]).length, 1);
+  assert.equal(practiceProblems([line("payments_refund: amount_above_remaining")]).length, 1);
+});
+
 test("an approval.decided step goes to the app's /webhook route; a ticket goes to /deliver (P62)", async () => {
   const c = check("approval", {
     steps: [

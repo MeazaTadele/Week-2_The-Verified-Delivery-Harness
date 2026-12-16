@@ -16,7 +16,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
-import { createWriteStream, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { createWriteStream, mkdirSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Store } from "./store.ts";
 import type { Traffic } from "./traffic.ts";
@@ -49,7 +49,10 @@ export class Deployer {
   }
 
   // Starts a version and waits until GET /health answers 200. Does not send it traffic yet.
-  async start(productId: string, version: string, appDir: string, appEnv: Record<string, string>): Promise<RunningVersion> {
+  // freshData: start with an empty data folder. Used for test versions (G60): a new Sim Hours run of
+  // the same order reuses the product's folders, and a test app must not answer a check from an
+  // earlier run's saved answers. A live version is never started fresh: its answers must survive.
+  async start(productId: string, version: string, appDir: string, appEnv: Record<string, string>, options: { freshData?: boolean } = {}): Promise<RunningVersion> {
     const dir = resolve(appDir);
     const main = readMain(dir);
     const port = await freePort();
@@ -57,6 +60,7 @@ export class Deployer {
     // start with an older version's answers (found in the build trial: attempts 2 and 3 replayed
     // attempt 1's results). A restart of the same version keeps its answers.
     const dataDir = join(dir, "data", version.replace(/[^A-Za-z0-9._-]/g, "_"));
+    if (options.freshData) rmSync(dataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     mkdirSync(dataDir, { recursive: true });
     mkdirSync(this.options.logsDir, { recursive: true });
 

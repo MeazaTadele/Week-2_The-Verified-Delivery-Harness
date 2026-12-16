@@ -38,7 +38,7 @@ Every check has exactly these fields: "id", "title" (one short sentence a person
 - fixtures: the world's data before the check, written as fixtures_format says;
 - steps: deliveries sent to the app, in order: {"kind","payload","virtual_now","expect_status"?};
 - expect: what the app must have done in the world (only calls that change something are recorded, so never expect a read such as a "get"): {"tool","match":{argument: value or {"contains": "text"}},"times"}; times 0 means it must not happen.
-Match only what the rules decide: amounts, ids of the order, line and ticket, statuses, and rule ids cited in text. Never match "idempotency_key" (the app chooses its own keys). For text the app writes, use {"contains": "..."} with a rule id or a short key word, never a whole sentence.
+Match only what the rules decide: amounts, ids of the order, line and ticket, statuses, and rule ids cited in text. Never match "idempotency_key" (the app chooses its own keys). For text the app writes, use {"contains": "..."} with a rule id or a short key word, never a whole sentence. Demand a word in a reply only if the mold says the reply must say it; otherwise match only the ticket. An amount in a reply is written the way people write money, the main unit with two decimals ("50.00" for 5000 cents), because the app is told to write it that way.
 Statuses (the app's answer to the delivery): "handled" means the app finished its work, including declining politely, asking the customer for details or handing to a person; "deferred" means the app is waiting, for example for an approval; "rejected" means the delivery itself could not be processed. Use "expect_status" only where the rules make the status clear.
 Dates: every rule about days uses the delivery's virtual_now; set virtual_now and the dates in the fixtures so the day count is exactly what you are testing.
 A repeated delivery or a repeated event must change nothing a second time: expect each change once.
@@ -111,6 +111,7 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
   const allWarnings: ExaminerResult["warnings"] = {};
   let usage: Usage = { input_tokens: 0, output_tokens: 0 };
   let retryNote = "";
+  let lastGaps = Number.POSITIVE_INFINITY; // rules and delivery kinds without a check after the last try
   const readErrors: string[] = [];
   for (let attempt = 1; attempt <= 3; attempt++) {
     const reply = await input.examiner(
@@ -150,11 +151,20 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     const wanted = input.focusRules ?? input.mold.rules.map((r) => r.id);
     const uncovered = wanted.filter((id) => !cases.some((c) => c.rules.includes(id)));
     const fewCovered = uncovered.length * 2 > wanted.length;
+    // Every rule and every kind of delivery should have a check (D-7): in practice run 3 nothing
+    // tested R10, R11 or R12, and no check ever sent refund.settled. Another try is asked while
+    // something is still untested AND the last try closed a gap; a rule no world action can show
+    // (for example "use only the virtual clock") would otherwise cost tries for nothing.
+    const kinds = input.focusRules ? [] : input.mold.delivery_kinds.map((k) => k.kind);
+    const untestedKinds = kinds.filter((k) => !cases.some((c) => c.steps.some((st) => st.kind === k)));
+    const gaps = uncovered.length + untestedKinds.length;
+    const closingGaps = gaps > 0 && gaps < lastGaps;
+    lastGaps = gaps;
     // The riskiest rule must have its own check: in practice run 1 no check asked for an approval
     // although the mold had an approval limit (P62).
     const noApprovalCheck = needsApprovalCheck(input) && !hasApprovalCheck(cases, input.tools);
-    if (rejected.length * 2 <= offered && samples.length > 0 && !fewCovered && !noApprovalCheck) break;
-    retryNote = `\n\nThese checks are already accepted and kept: ${kept.map((c) => c.id).join(", ") || "none"}. Do not repeat them or their ids. Write NEW checks for what is missing below, and fix the rejected ones${samples.length ? "" : ", plus 3 samples"}:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}${fewCovered ? `\n- these rules have no check at all: ${uncovered.join(", ")}. Write at least one check for EACH of them.` : ""}${noApprovalCheck ? "\n- no check asks for an approval, although the rules set an approval limit: write a check above the limit that expects the approval request and no payment, then the payment once after approval.decided." : ""}`;
+    if (rejected.length * 2 <= offered && samples.length > 0 && !fewCovered && !noApprovalCheck && !closingGaps) break;
+    retryNote = `\n\nThese checks are already accepted and kept: ${kept.map((c) => c.id).join(", ") || "none"}. Do not repeat them or their ids. Write NEW checks for what is missing below, and fix the rejected ones${samples.length ? "" : ", plus 3 samples"}:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}${uncovered.length ? `\n- these rules have no check at all: ${uncovered.join(", ")}. Write at least one check for EACH of them that a world action can show; skip a rule no call to the world could reveal.` : ""}${untestedKinds.length ? `\n- no check sends these deliveries: ${untestedKinds.join(", ")}. Write a check that sends each of them (as a step after what makes it possible, for example the refund it settles).` : ""}${noApprovalCheck ? "\n- no check asks for an approval, although the rules set an approval limit: write a check above the limit that expects the approval request and no payment, then the payment once after approval.decided." : ""}`;
   }
   // The reasons are kept: in trial 13 they were thrown away, and the cause (a reply cut off at the
   // model's token limit, C12) had to be found by running it again.

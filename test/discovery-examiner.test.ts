@@ -134,3 +134,38 @@ test("checks from every examiner try are kept; a later try only fills the gaps (
   // The repeated id from the second try is refused, not counted twice.
   assert.ok(result.rejected.some((r) => (r.case as { id?: string }).id === "first-r2"));
 });
+
+test("the examiner tries again while a rule or a delivery kind has no check, and stops when a try closes nothing (D-7)", async () => {
+  const w = await connectWorld(`http://localhost:${PORT}/mcp`, "f");
+  const tools = await w.tools();
+  await w.close();
+  const kinds = [{ kind: "ticket.created", meaning: "a new ticket" }, { kind: "refund.settled", meaning: "a refund finished" }];
+  const mold = { ...goodMold, product_id: "copperleaf", version: 1, client_name: "Copperleaf Books", success: [], services: [], delivery_kinds: kinds, open_questions: [], changes: [] } as never;
+  const check = (id: string, rule: string, kind = "ticket.created", times = 0) => ({
+    id, title: id, rules: [rule], money: false, fixtures: { orders: [], tickets: [] },
+    steps: [{ kind, payload: { note: id }, virtual_now: "2026-12-13T10:00:00Z" }],
+    expect: [{ tool: "chat_request_approval", match: {}, times }],
+  });
+  const recording = (replies: unknown[]) => {
+    const prompts: string[] = [];
+    let i = 0;
+    const fn: ChatFn = async (messages) => {
+      prompts.push(String(messages.at(-1)?.content ?? ""));
+      return { text: JSON.stringify(replies[i++] ?? { cases: [], samples: [] }), usage };
+    };
+    return { fn, prompts };
+  };
+  // Try 1 covers R1 and R2 (with an approval) but not R3, and never sends refund.settled.
+  const first = { cases: [check("r1", "R1"), check("r2-approval", "R2", "ticket.created", 1)], samples: [check("s1", "R1")] };
+
+  const closing = recording([first, { cases: [check("r3-settled", "R3", "refund.settled")], samples: [] }, { cases: [], samples: [] }]);
+  const done = await examine({ mold, tools, fixturesFormat: "orders, tickets", storeDir: join(work, "checks-store", "gaps", "v1"), examiner: closing.fn });
+  assert.equal(closing.prompts.length, 2); // the second try closed every gap, so no third
+  assert.match(closing.prompts[1], /no check at all: R3/);
+  assert.match(closing.prompts[1], /no check sends these deliveries: refund\.settled/);
+  assert.deepEqual(done.cases.map((c) => c.id).sort(), ["r1", "r2-approval", "r3-settled"]);
+
+  const stuck = recording([first, { cases: [], samples: [] }, { cases: [check("late", "R3", "refund.settled")], samples: [] }]);
+  await examine({ mold, tools, fixturesFormat: "orders, tickets", storeDir: join(work, "checks-store", "gaps", "v2"), examiner: stuck.fn });
+  assert.equal(stuck.prompts.length, 2); // the second try closed nothing: no third try
+});

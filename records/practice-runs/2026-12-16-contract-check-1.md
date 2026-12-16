@@ -190,3 +190,7 @@ Findings:
 - D-6. The app keeps its "already processed" memory and its R6 bookkeeping in memory. A restart or a
   new version loses it (idempotency keys still stop a double payment). Not tested by any check (G61).
 - D-7. No check covers R10, R11 or R12 (R6's only check was set aside): refund.settled was never tested.
+
+Fixes made for every finding (16 Dec, Meaza: "fix every issue"): D-1 by P72 (already pushed before
+this diagnosis), D-2 by P74, D-3 by P73, D-4 by P76, D-5 by P75, D-6 by P77, D-7 by P78. To be
+confirmed by practice run 4.

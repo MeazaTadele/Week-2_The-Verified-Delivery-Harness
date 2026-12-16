@@ -24,3 +24,22 @@ test("a 429 quota answer is waited for; a 503 high-demand answer is not", () => 
   assert.equal(isPerMinuteQuota('{"code": 503, "message": "This model is currently experiencing high demand"}'), false);
   assert.equal(isPerMinuteQuota(undefined), false);
 });
+
+test("a check that failed only on its repeat is not reported as a broken rule (D-4)", () => {
+  const text = gateFeedback([
+    { rules: ["R5", "R9"], errors: ["expected status deferred, got handled"], attempts: [true, false] },
+    { rules: ["R7"], errors: ["reply wording"], attempts: [false, false] },
+  ]);
+  assert.match(text, /does not yet follow these rules from MOLD\.md: R7\./);
+  assert.doesNotMatch(text, /follow these rules[^\n]*R5/);
+  assert.match(text, /rules R5, R9\) passed the first time/);
+  assert.match(text, /memory kept from an earlier delivery/);
+  // The repeat note never names the situation the check sets up.
+  assert.doesNotMatch(text, /deferred|handled/);
+});
+
+test("with only repeat failures, no rule is called broken", () => {
+  const text = gateFeedback([{ rules: ["R5"], errors: ["x"], attempts: [true, false] }]);
+  assert.doesNotMatch(text, /does not yet follow/);
+  assert.match(text, /passed the first time/);
+});
