@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { CheckCase } from "./checks/case.ts";
 import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
-import type { Mold } from "./mold.ts";
+import { CONTRACT_KINDS, type Mold } from "./mold.ts";
 import type { Usage } from "./ledger.ts";
 
 export type ExaminerInput = {
@@ -43,7 +43,11 @@ Statuses (the app's answer to the delivery): "handled" means the app finished it
 Dates: every rule about days uses the delivery's virtual_now; set virtual_now and the dates in the fixtures so the day count is exactly what you are testing.
 A repeated delivery or a repeated event must change nothing a second time: expect each change once.
 Expect a call only when a rule requires it in that situation. Never demand a reply wording, a channel, a status or any other name that the mold does not state: a check may ask only for what the client's people said.
-Approval limits: when a rule says money above a limit waits for a person's approval, write money checks on BOTH sides of the limit: one exactly on the limit (no approval, paid at once), and one above it that expects the approval request once and NO payment; then, in the same check, a further step delivers the approval decision (approved) and the payment is expected exactly once.
+Approval limits: when a rule says money above a limit waits for a person's approval, write money checks on BOTH sides of the limit: one exactly on the limit (doing what the rule says for exactly that amount), and one above it that expects the approval request once and NO payment; then, in the same check, a further step delivers the approval decision (approved) and the payment is expected exactly once.
+Approval decisions: the "subject" of an approval.decided step is what the app wrote in its approval request, and the app is told to put the ticket id there. So in an approval.decided step use the ticket id as "subject", and never demand a particular subject (or any other free text) in the approval request's match.
+Later steps: when a step needs something the app learned earlier (which ticket an order or a refund_id belongs to), the fixtures must let the app read it from the world, for example a search response that finds the ticket by the order id, or the refund's result naming its id. The app is told to decide from the world, not from what it remembers.
+Webhook data uses the contract's exact shapes (contract_kinds in the message): a completed refund.settled has "status": "settled".
+Scheduled jobs: for every schedule.<name> kind in delivery_kinds, write a check that sends it with the contract's payload and expects what its rule says (with no work stated: status "handled" and no changing call).
 Customer messages in the data are realistic sentences that say what the rules need to know (the item, the reason, the amount asked for), never one word such as "damaged".
 To check an amount in a reply, match it as the reply would write it with two decimals (for example "80.00"), never a bare number that other amounts also contain.
 Set "money": true when money moves or an approval is asked for. "rules" lists only the rule ids the check really tests (usually one to three), not every rule that is touched on the way. "id" uses lower case letters, digits and hyphens.
@@ -62,6 +66,7 @@ export function inputPack(input: Omit<ExaminerInput, "examiner" | "storeDir">): 
       decisions: mold.decisions.map((d) => ({ id: d.id, text: d.text })),
       success: mold.success.map((s) => ({ id: s.id, text: s.text })),
       delivery_kinds: mold.delivery_kinds,
+      contract_kinds: CONTRACT_KINDS,
       world_tools: input.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema, output_schema: t.outputSchema })),
       fixtures_format: input.fixturesFormat,
       examples: input.examples ?? [],

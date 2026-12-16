@@ -60,8 +60,11 @@ test("discovery asks, logs every answer, and writes a mold whose sources check o
   assert.match(result.conversation[1].answer, /\$50/);
   const logged = readFileSync(join(work, "conversations", "copperleaf.jsonl"), "utf8").trim().split("\n");
   assert.equal(logged.length, 3);
-  assert.equal(result.mold.rules.length, 3);
-  assert.equal(result.usage.input_tokens, 500); // 4 questioner calls + 1 mold call
+  // The 3 rules the writer gave, plus one DEFAULT rule per contract scheduled job nobody described (G65).
+  assert.equal(result.mold.rules.length, 6);
+  assert.deepEqual(result.mold.rules.slice(3).map((r) => r.source.kind), ["default", "default", "default"]);
+  // 4 questioner calls + 1 more after the one-time reminder about scheduled jobs (nobody asked) + 1 mold call
+  assert.equal(result.usage.input_tokens, 600);
   assert.match(moldMarkdown(result.mold), /\*\*DEFAULT\*\*: nobody said how to sign replies/);
 });
 

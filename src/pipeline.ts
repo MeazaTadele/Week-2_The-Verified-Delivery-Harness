@@ -4,7 +4,7 @@
 //   1. discovery    ask the client's people, write the mold            (state "discovering")
 //   2. home         make the product's repository and an issue           (GitHub bot, D18)
 //   3. examiner     write the hidden checks from the mold                (state "testing")
-//   4. approval     wait until Meaza has approved every money check      (D13)
+//   4. approval     Meaza approves every money check (D13); the build runs meanwhile, the gate waits
 //   5. build loop   Pi builds, practice run, gate; repeat until it passes (state "building")
 //   6. commit       push the released code as the bot, naming issue and run
 //   7. deploy       start the version against the live world, switch traffic to it (state "deploying")
@@ -32,7 +32,7 @@ import { practiceFromSamples } from "./practice-run.ts";
 import { practiceWorldAdapter } from "./checks/runner.ts";
 import { startStandInWorld, type PublishedTool } from "./stand-in-world.ts";
 import { agreementFilter } from "./agreement.ts";
-import { Mold, moldMarkdown, moldProblems, type QA } from "./mold.ts";
+import { Mold, moldMarkdown, moldProblems, type QA, ensureContractKinds } from "./mold.ts";
 import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
 import { NO_USAGE, type Ledger, type Usage } from "./ledger.ts";
 import type { Guard } from "./guard.ts";
@@ -237,7 +237,13 @@ async function buildAndRelease(
   //    is unchanged, so after a change order only new or changed money checks wait.
   // The mold is copied next to the sheet, so the rules can be read while approving.
   writeFileSync(join(checks, "MOLD.md"), moldMarkdown(mold));
-  await waitForApprovals(order, config, hidden, approvalsFile, checks, exam.warnings ?? {});
+  // The build starts at once; only the gate waits for Meaza's answers (practice run 4: the change
+  // was built and passed, but the run ended while it was being started, after a wait for approval
+  // then two builds). The builder never sees the hidden checks, so her answers do not change what it
+  // builds; they decide which checks gate the release. A refusal to wait (timeout) is kept for the
+  // gate, which then fails the order as before.
+  const approved = waitForApprovals(order, config, hidden, approvalsFile, checks, exam.warnings ?? {});
+  approved.catch(() => {}); // seen by the gate's await; not an unhandled rejection meanwhile
 
   // 5. Two stand-in worlds made from the world's own tool list (D20):
   //    - one the builder may read (world_read), seeded only with the visible samples;
@@ -270,6 +276,7 @@ async function buildAndRelease(
         return app;
       },
       gate: async (app, version): Promise<GateOutcome> => {
+        await approved;
         setState(config, order, "testing", "gate", `checking ${version}`);
         const record = await runGate({
           // Checks a person set aside (P59, P60) no longer gate; the gate record lists them.
@@ -456,7 +463,10 @@ export async function updateMold(mold: Mold, conversation: QA[], order: Pick<Ord
       changes: [...mold.changes, { order_id: order.order_id, summary: String(raw.summary ?? order.request_text).slice(0, 500) }] });
     if (parsed.success) {
       const problems = moldProblems(parsed.data, conversation);
-      if (!problems.length) return { mold: parsed.data, usage };
+      if (!problems.length) {
+        ensureContractKinds(parsed.data); // a change keeps every contract kind and its rule (G65)
+        return { mold: parsed.data, usage };
+      }
       feedback = `\n\nYour last answer had these problems; fix them: ${problems.join("; ")}`;
     } else feedback = `\n\nYour last answer was not a valid mold: ${parsed.error.message.slice(0, 800)}`;
   }

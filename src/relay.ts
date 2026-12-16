@@ -98,6 +98,17 @@ export async function handleItem(item: Item, h: RelayHandlers): Promise<ReplyBod
   }
 }
 
+// How late an item reached us (G67). In practice run 4 the schedule-1 item was logged 90 s after
+// Sim Hours' sent_at and 30 s after its deadline, yet the reply was accepted. Two causes fit: the
+// laptop's clock differs from Sim Hours', or this process was too busy to take the item. Each item
+// now records both numbers: lag_ms (our clock minus sent_at) and loop_stall_ms (the longest time
+// this process could not run anything since the previous item). A steady lag on every item, even
+// when idle, means a clock difference; a lag that comes with a stall means the relay was blocked.
+export function itemLag(item: Item, nowMs: number): number | null {
+  const sent = typeof item.sent_at === "string" ? Date.parse(item.sent_at) : NaN;
+  return Number.isFinite(sent) ? nowMs - sent : null;
+}
+
 export type RelayOptions = {
   url: string;
   key: string;
@@ -131,6 +142,16 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
   // An item offered again while its first copy is still being handled waits for that same work.
   const replied = new Map<string, Promise<ReplyBody>>();
   let running = true;
+  // Event-loop stall: a timer that should fire every 500 ms; any extra delay is time this process
+  // could not run (a long synchronous step). The longest since the last item is logged with it.
+  let stallMs = 0;
+  let tick = Date.now();
+  const stallTimer = setInterval(() => {
+    const now = Date.now();
+    stallMs = Math.max(stallMs, now - tick - 500);
+    tick = now;
+  }, 500);
+  stallTimer.unref();
   let inFlight = 0;
   const MAX_IN_FLIGHT = 32;
 
@@ -159,7 +180,13 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
         const next = await call("endpoint_inbox_next", { wait_s: options.waitSeconds ?? 20 });
         const item = obj(next.item);
         if (!item) continue;
-        appendFileSync(join(options.dataDir, "relay-items.jsonl"), JSON.stringify({ at: new Date().toISOString(), item }) + "\n");
+        const lag = itemLag(item, Date.now());
+        const stall = stallMs;
+        stallMs = 0;
+        appendFileSync(join(options.dataDir, "relay-items.jsonl"), JSON.stringify({ at: new Date().toISOString(), lag_ms: lag, loop_stall_ms: stall, item }) + "\n");
+        if (lag !== null && lag > 20_000) {
+          console.log(`relay: item ${String(item.message_id)} taken ${Math.round(lag / 1000)} s after Sim Hours sent it (longest stall here: ${Math.round(stall / 1000)} s; see G67)`);
+        }
         const messageId = String(item.message_id);
         await call("endpoint_inbox_ack", { message_id: messageId });
         // The item is handled in the background, so a slow delivery (a model call can take most
@@ -179,6 +206,7 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
   return {
     stop: async () => {
       running = false;
+      clearInterval(stallTimer);
       await client.close();
       await Promise.allSettled(loops);
     },

@@ -35,6 +35,45 @@ export const Mold = z.object({
 export type Mold = z.infer<typeof Mold>;
 export type QA = { n: number; persona_id: string; question: string; answer: string };
 
+// The delivery and webhook kinds the Factory contract names (docs/brief/factory-contract.md,
+// "Deliveries and webhooks"), with the payloads it gives. Practice run 4 (16 Dec): the mold decided
+// "no schedule.<name> job is implemented", Sim Hours sent schedule.daily_summary, the app answered
+// "rejected: unknown kind" and the debrief marked it a wrong outcome (G65).
+export const CONTRACT_KINDS: { kind: string; meaning: string }[] = [
+  { kind: "ticket.created", meaning: 'a customer message; payload {"ticket_id","order_id"}; read it with the help desk\'s get-ticket tool (top-level "text"); a re-delivery carries a new request_id' },
+  { kind: "approval.decided", meaning: 'webhook: data {"approval_id","subject","amount","decision":"approved"|"rejected","by"}; can arrive twice' },
+  { kind: "refund.settled", meaning: 'webhook: data {"refund_id","order_id","amount","status"}; a completed refund has status "settled"; can arrive twice' },
+  { kind: "schedule.daily_summary", meaning: 'a scheduled summary job is due; payload {"job":"daily_summary"}' },
+  { kind: "schedule.weekly_report", meaning: 'a scheduled summary job is due; payload {"job":"weekly_report"}' },
+  { kind: "schedule.packing_report", meaning: 'a scheduled job is due; payload {"job":"packing_report","week":"YYYY-Www"}' },
+];
+
+// Every kind the contract names is listed in the mold, and every scheduled kind has a rule. Where
+// nobody described a scheduled job, a DEFAULT rule says what the app does: answer handled and change
+// nothing. A rule written by discovery (one whose text names the kind) is never replaced.
+// Returns the notes of what was added, for the log.
+export function ensureContractKinds(mold: Mold): string[] {
+  const notes: string[] = [];
+  for (const k of CONTRACT_KINDS) {
+    if (!mold.delivery_kinds.some((d) => d.kind === k.kind)) {
+      mold.delivery_kinds.push({ ...k });
+      notes.push(`listed ${k.kind} (named by the contract)`);
+    }
+  }
+  const numbers = mold.rules.map((r) => Number(/^R(\d+)$/.exec(r.id)?.[1] ?? 0));
+  let next = Math.max(0, ...numbers) + 1;
+  for (const d of mold.delivery_kinds.filter((x) => x.kind.startsWith("schedule."))) {
+    if (mold.rules.some((r) => r.text.includes(d.kind))) continue;
+    mold.rules.push({
+      id: `R${next++}`,
+      text: `On a "${d.kind}" delivery, which no one described: answer "handled", say in the summary that no work is defined for this job, and call no tool that changes anything. Never answer "rejected": it is a kind the contract names.`,
+      source: { kind: "default", reason: "the Factory contract names this scheduled job, and nobody asked or said what it should do" },
+    });
+    notes.push(`added a default rule for ${d.kind}`);
+  }
+  return notes;
+}
+
 // Problems that make a mold untrustworthy, in plain words. Empty = fine.
 //   - a rule says a person said it, but no such question was asked to that person;
 //   - two items share an id.
