@@ -7,6 +7,23 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 export class WorldError extends Error {}
 
+// A call that fails because the connection dropped (not an answer from the world) is tried again
+// after 2, 5, 10 and 20 s (G79: practice run 6 failed on one "fetch failed" during discovery).
+// Changing calls carry idempotency keys, and the harness's own calls (mark_build_complete,
+// report_change_live) are idempotent per run, so a repeat is safe.
+const NETWORK = /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|Request timed out|terminated|other side closed|\b(502|503|504)\b/i;
+export async function withNetworkRetry<T>(work: () => Promise<T>, pauses = [2_000, 5_000, 10_000, 20_000]): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await work();
+    } catch (error) {
+      const e = error as { message?: string; cause?: { code?: string } };
+      if (error instanceof WorldError || i >= pauses.length || !NETWORK.test(`${e?.message ?? ""} ${e?.cause?.code ?? ""}`)) throw error;
+      await new Promise((r) => setTimeout(r, pauses[i]));
+    }
+  }
+}
+
 export type WorldClient = {
   // Calls a tool and returns its answer, parsed from JSON when it is JSON.
   call: (tool: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -24,7 +41,7 @@ export async function connectWorld(mcpUrl: string, token: string): Promise<World
 
   return {
     async call(tool, args = {}) {
-      const result = await client.callTool({ name: tool, arguments: args });
+      const result = await withNetworkRetry(() => client.callTool({ name: tool, arguments: args }));
       const text = (result.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join("");
       if (result.isError) throw new WorldError(`${tool}: ${text}`);
       if (result.structuredContent) return result.structuredContent;
@@ -35,7 +52,7 @@ export async function connectWorld(mcpUrl: string, token: string): Promise<World
       }
     },
     async tools() {
-      return (await client.listTools()).tools;
+      return (await withNetworkRetry(() => client.listTools())).tools;
     },
     close: () => client.close(),
   };

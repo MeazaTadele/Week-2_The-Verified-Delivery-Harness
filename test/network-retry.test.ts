@@ -1,0 +1,34 @@
+// A brief network drop no longer fails an order (G79: practice run 6 failed on one "fetch failed").
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chain, isNetworkError } from "../src/llm.ts";
+import { withNetworkRetry, WorldError } from "../src/world-client.ts";
+
+const dropped = () => Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+
+test("a network failure is told apart from an answer", () => {
+  assert.equal(isNetworkError(dropped()), true);
+  assert.equal(isNetworkError(new Error("400 Bad Request: invalid schema")), false);
+});
+
+test("world calls are tried again after a dropped connection, but not after a world's own error", async () => {
+  let n = 0;
+  assert.equal(await withNetworkRetry(async () => { if (++n < 3) throw dropped(); return "ok"; }, [10, 10, 10]), "ok");
+  assert.equal(n, 3);
+  let m = 0;
+  await assert.rejects(withNetworkRetry(async () => { m++; throw new WorldError("ask_person: unknown persona"); }, [10, 10]), /unknown persona/);
+  assert.equal(m, 1);
+});
+
+test("when every model fails because the network is down, the chain is tried again (after 5 s)", async () => {
+  let calls = 0;
+  const usage = { input_tokens: 1, output_tokens: 1 };
+  const c = chain([
+    { name: "a", chat: async () => { calls++; if (calls <= 2) throw dropped(); return { text: "hello", usage }; } },
+    { name: "b", chat: async () => { calls++; throw dropped(); } },
+  ]);
+  const started = Date.now();
+  const reply = await c([{ role: "user", content: "hi" }]);
+  assert.equal(reply.text, "hello");
+  assert.ok(Date.now() - started >= 4_900);
+});

@@ -121,15 +121,41 @@ export type RelayOptions = {
 // Connects and runs the loop until stop() is called.
 export async function startRelay(options: RelayOptions): Promise<{ stop: () => Promise<void> }> {
   mkdirSync(options.dataDir, { recursive: true });
-  const client = new Client({ name: "verified-delivery-harness", version: "0.1.0" });
-  const transport = new StreamableHTTPClientTransport(new URL(options.url), {
-    requestInit: { headers: { authorization: `Bearer ${options.key}` } },
-  });
-  await client.connect(transport);
+  const open = async (): Promise<Client> => {
+    const c = new Client({ name: "verified-delivery-harness", version: "0.1.0" });
+    const transport = new StreamableHTTPClientTransport(new URL(options.url), {
+      requestInit: { headers: { authorization: `Bearer ${options.key}` } },
+    });
+    await c.connect(transport);
+    return c;
+  };
+  let client = await open();
 
   // Keep the relay's own tool list, so we can read the exact schemas it uses.
   const listed = await client.listTools();
   writeFileSync(join(options.dataDir, "relay-tools.json"), JSON.stringify(listed, null, 2));
+
+  // After several failures in a row (the internet dropped, the session was lost), a fresh
+  // connection is opened, so the relay recovers by itself (G79). One reconnection at a time.
+  let failuresInARow = 0;
+  let reconnecting: Promise<void> | null = null;
+  const reconnect = (): Promise<void> => {
+    reconnecting ??= (async () => {
+      try {
+        const fresh = await open();
+        const old = client;
+        client = fresh;
+        failuresInARow = 0;
+        console.log("relay: reconnected to Sim Hours");
+        await old.close().catch(() => {});
+      } catch (error) {
+        console.error(`relay: reconnecting failed (${(error as Error).message}); trying again shortly`);
+      } finally {
+        reconnecting = null;
+      }
+    })();
+    return reconnecting;
+  };
 
   const call = async (name: string, args: Obj): Promise<Obj> => {
     const result = (await client.callTool({ name, arguments: args })) as { structuredContent?: Obj; content?: { text?: string }[]; isError?: boolean };
@@ -178,6 +204,7 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
     while (running) {
       try {
         const next = await call("endpoint_inbox_next", { wait_s: options.waitSeconds ?? 5 });
+        failuresInARow = 0;
         const item = obj(next.item);
         if (!item) continue;
         const lag = itemLag(item, Date.now());
@@ -197,6 +224,8 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
       } catch (error) {
         if (!running) return;
         console.error(`relay: ${(error as Error).message}`);
+        failuresInARow++;
+        if (failuresInARow >= 3) await reconnect();
         await new Promise((r) => setTimeout(r, 2000)); // a short pause before trying again
       }
     }
@@ -210,7 +239,7 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
     stop: async () => {
       running = false;
       clearInterval(stallTimer);
-      await client.close();
+      await client.close().catch(() => {});
       await Promise.allSettled(loops);
     },
   };

@@ -284,3 +284,12 @@ From the relay output and commands Meaza pasted (not computed by us):
 - Build 1.0.0 started while she approved (P81 worked: approval was done before the build ended,
   263 s). Try-1 blocked 1/3: ambiguous-amount-ask (no reply containing "confirm") and
   schedule-jobs-no-action (daily_summary "rejected … [D1]", run 4's code: G75).
+- Run 5, later: the internet dropped during attempt 2 ("MCP error -32001: Request timed out",
+  "fetch failed"); Meaza restarted the relay, so the build was lost (G79).
+
+## Practice run 6 (16 Dec)
+
+- Health accepted; submit_order accepted (89 s logged, the clock offset only: P95 polling worked).
+- "moved the earlier code, checks, gate records of product-check-order-1 aside": P94 worked.
+- "failed / discovery: fetch failed" right after discovery began: one network drop failed the
+  order (G79, fixed by P96).

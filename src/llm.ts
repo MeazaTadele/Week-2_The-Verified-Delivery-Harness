@@ -150,15 +150,36 @@ export function chain(links: { name: string; chat: ChatFn }[], list = "chain"): 
           recordMove(list, link.name, next, `key refused: ${String((error as Error).message)}`);
           continue;
         }
-        if (!/\b(413|429|500|502|503|504)\b|Request too large|Failed to generate JSON|upstream|not valid JSON|Unexpected token|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message))) throw error;
+        if (!/\b(413|429|500|502|503|504)\b|Request too large|Failed to generate JSON|upstream|not valid JSON|Unexpected token|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|overloaded|high demand|timeout|aborted/i.test(String((error as Error).message)) && !isNetworkError(error)) throw error;
         recordMove(list, link.name, next, String((error as Error).message));
       }
     }
     throw lastError;
   }) as ChatFn & { lastModel: () => string };
-  fn.lastModel = () => last;
-  return fn;
+  // When every model failed only because the network was down (G79: practice run 6 failed on one
+  // "fetch failed"), the whole chain is tried again after a pause: 5, 15 and 30 s.
+  const withRetry = (async (messages, options) => {
+    for (const pause of [5_000, 15_000, 30_000, 0]) {
+      try {
+        return await fn(messages, options);
+      } catch (error) {
+        if (!isNetworkError(error) || pause === 0) throw error;
+        recordMove(list, "all", "all", `network down, trying the chain again in ${pause / 1000} s: ${String((error as Error).message)}`);
+        await new Promise((r) => setTimeout(r, pause));
+      }
+    }
+    throw new Error("unreachable");
+  }) as ChatFn & { lastModel: () => string };
+  withRetry.lastModel = () => last;
+  return withRetry;
 }
+
+// A failure of the connection itself, not an answer from the provider (G79).
+export function isNetworkError(error: unknown): boolean {
+  const e = error as { message?: string; cause?: { code?: string; message?: string } };
+  return /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network|terminated|other side closed/i.test(`${e?.message ?? ""} ${e?.cause?.code ?? ""} ${e?.cause?.message ?? ""}`);
+}
+
 
 // Provider error messages can name the account (for example Groq's "organization org_…").
 // That is not a secret key, but it does not belong in records that get committed.
