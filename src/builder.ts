@@ -262,12 +262,17 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
 // WORLD_TOOLS.md: the tools the app may call, from the world's own tools/list (nothing hard-coded).
 // The harness-only tools (asking people, releasing) are left out: the app never calls them.
 const HARNESS_ONLY = new Set(["ask_person", "mark_build_complete", "report_change_live", "practice_reset", "view"]);
-export function toolsMarkdown(tools: { name: string; description?: string; inputSchema: unknown; outputSchema?: unknown }[]): string {
+export function toolsMarkdown(tools: { name: string; description?: string; inputSchema: unknown; outputSchema?: unknown }[], samples?: { tool: string; args: Record<string, unknown>; answer: unknown }[]): string {
   const lines = ["# Tools the app can call", "", "Call them with `ctx.tool(name, args)`. Inputs are JSON Schema, as the world publishes them.", ""];
   for (const t of tools.filter((t) => !HARNESS_ONLY.has(t.name))) {
     lines.push(`## ${t.name}`, "", t.description ?? "", "", "Input:", "", "```json", JSON.stringify(t.inputSchema, null, 2), "```", "");
     const output = (t as { outputSchema?: unknown }).outputSchema;
     if (output) lines.push("Output:", "", "```json", JSON.stringify(output, null, 2), "```", "");
+  }
+  if (samples?.length) {
+    lines.push("## Real answers from the client's world", "",
+      "Read just now from the client's real services (reading tools only). The app's real calls get answers in exactly this shape: use these field names (for example the id a list gives you is the argument of the matching read), and read the numbers and rules the app needs (limits, windows, fees) from these answers at run time, not from memory.", "");
+    for (const s of samples) lines.push(`### ${s.tool} ${JSON.stringify(s.args)}`, "", "```json", JSON.stringify(s.answer, null, 2), "```", "");
   }
   return lines.join("\n");
 }

@@ -227,13 +227,17 @@ async function buildAndRelease(
   }
 
   // 3. The examiner writes the checks. They stay in the checks store, outside the product folder.
+  // Real answers of the world's list tools and the pages they name (P108, P110): for the examiner, and
+  // for the builder in WORLD_TOOLS.md (P111: in graded attempt 2 the app looked for "page_id", never
+  // read the policy, and escalated every ticket; the real list names pages with "id").
+  const worldSamples = await readWorldSamples(world, tools, config.log);
   setState(config, order, "testing", "examiner", reused ? `writing checks for the changed rules: ${reused.focus.join(", ")}` : "writing the hidden checks");
   const exam = reused && !reused.focus.length
     ? { cases: [] as CheckCase[], samples: [] as CheckCase[], rejected: [], adjusted: [], warnings: {} as Record<string, string[]>, usage: NO_USAGE }
     : await config.ledger.stage(info("examiner", "none", config.modelNames.examiner), async () => {
       const r = await examine({
         mold, tools, fixturesFormat: STAND_IN_FIXTURES, examiner: config.models.examiner, storeDir: checks,
-        worldSamples: await readWorldSamples(world, tools, config.log),
+        worldSamples,
         ...(reused ? { focusRules: reused.focus, takenIds: [...reused.hidden, ...reused.visible].map((c) => c.id) } : {}),
       });
       return { value: r, usage: r.usage, outcome: (r.cases.length ? "passed" : "failed") as "passed" | "failed", note: `${r.cases.length} checks kept, ${r.rejected.length} rejected${reused ? `; ${reused.hidden.length + reused.visible.length} reused` : ""}` };
@@ -314,7 +318,7 @@ async function buildAndRelease(
     const sampleNote = visible.length
       ? `\nPractice samples (what the practice run sends; world_read shows their data): ${visible.map((c) => `\`${c.id}\` ${c.title}`).join("; ")}.\n`
       : "";
-    prepareProductDir(dir, { mold: moldMarkdown(mold), worldTools: toolsMarkdown(tools), deliveries: deliveriesMarkdown(mold.delivery_kinds) + sampleNote });
+    prepareProductDir(dir, { mold: moldMarkdown(mold), worldTools: toolsMarkdown(tools, worldSamples), deliveries: deliveriesMarkdown(mold.delivery_kinds) + sampleNote });
 
     setState(config, order, "building", "build", `building ${options.version}`);
     const loop = config.buildLoop ?? buildLoop;

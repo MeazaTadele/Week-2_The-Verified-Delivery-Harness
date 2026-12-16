@@ -86,7 +86,12 @@ export async function discover(input: DiscoveryInput): Promise<DiscoveryResult> 
       const entries = (Array.isArray(listed) ? listed : ((listed as Record<string, unknown>)?.pages ?? (listed as Record<string, unknown>)?.policies ?? [])) as Record<string, unknown>[];
       for (const entry of entries.slice(0, 10)) {
         const id = entry.id ?? entry.page_id ?? entry.slug ?? entry.name;
-        const page = await world.call("policy_read", { [entry.id !== undefined ? "id" : entry.page_id !== undefined ? "page_id" : entry.slug !== undefined ? "slug" : "name"]: id });
+        // The argument name comes from policy_read's own input schema (P111: Halden's list gives
+        // "id" but policy_read takes "page_id", so the old guess sent {id} and no page was read).
+        const readTool = tools.find((t) => t.name === "policy_read");
+        const argName = ((readTool?.inputSchema as { required?: string[] })?.required ?? [])[0]
+          ?? (entry.id !== undefined ? "id" : entry.page_id !== undefined ? "page_id" : entry.slug !== undefined ? "slug" : "name");
+        const page = await world.call("policy_read", { [argName]: id });
         policies.push(typeof page === "string" ? page : JSON.stringify(page));
       }
     } catch (error) {

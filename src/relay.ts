@@ -222,7 +222,19 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
         replied.set(messageId, reply);
       }
       const body = await reply;
-      const sent = await call("endpoint_reply", { message_id: messageId, ...body });
+      // A failed send is tried again for up to about 60 s (P112, G95): in graded Halden attempt 2,
+      // six handled tickets were lost because one "fetch failed" dropped their answers.
+      let sent: Obj | undefined;
+      for (let tries = 1; ; tries++) {
+        try {
+          sent = await call("endpoint_reply", { message_id: messageId, ...body });
+          break;
+        } catch (error) {
+          if (tries >= 8 || !running) throw error;
+          console.error(`relay: reply to ${messageId} failed (${(error as Error).message}); sending it again (${tries}/7)`);
+          await new Promise((r) => setTimeout(r, Math.min(2000 * tries, 10_000)));
+        }
+      }
       appendFileSync(join(options.dataDir, "relay-items.jsonl"), JSON.stringify({ at: new Date().toISOString(), reply_to: messageId, reply: body, sent }) + "\n");
       // One line per item in the terminal. Field names only, never values (they may hold tokens).
       const fields = obj(item.delivery) ? Object.keys(obj(item.delivery)!).join(",") : String(item.delivery);
