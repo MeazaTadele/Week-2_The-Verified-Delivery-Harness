@@ -145,5 +145,48 @@ approval.decided step had to be read from the check's file. Fixed for the next r
   - Cause: the gate runs each money check twice on the same app; the app remembered the ticket from
     the first run and correctly refused to pay twice. A gate bug, not an app bug: fixed (P72).
   - invalid-ask-zero-amount: reply without the word "missing" (the wording risk noted at approval).
+    Corrected by the diagnosis below: the 1st run passed; only the repeat failed (D-1).
   - refund-exact-partial, ticket-text-hidden-instructions-ignored: reply "50.00"/"30.00" not seen;
-    probably the same repeat cause (the second run sends no reply), not confirmed.
+    probably the same repeat cause (the second run sends no reply), not confirmed. Corrected by the
+    diagnosis below: the 1st run failed on wording ("5000 minor units"), see D-2.
+
+## Run 3 diagnosis (16 Dec, from `node scripts/diagnose-run.ts`)
+
+The diagnosis report (runtime/diagnosis-product-check-order-1.md on Meaza's laptop) settles what
+the notes above left open. Read from the gate records, the tested app's world calls and its logs.
+
+What failed, check by check (gate on 1.0.0-try-3; try-4 gave identical results):
+
+| check | 1st run | 2nd run | why |
+|---|---|---|---|
+| duplicate-ticket-created-ignored | pass | fail | 2nd run reused ticket t-103; the app answered "already processed" (correct, R5) |
+| invalid-ask-zero-amount | pass | fail | same: t-106 "already processed" |
+| refund-above-limit-25000-waits-for-approval | pass | fail | same: t-108 "already processed" |
+| refund-exactly-on-limit-24999 | pass | fail | same: t-107 |
+| refund-full-amount-when-not-stated | pass | fail | same: t-101 |
+| refund-exact-partial | fail | fail | 1st: refund 5000 correct, reply said "5000 minor units", the check wants "50.00"; 2nd: repeat |
+| ticket-text-hidden-instructions-ignored | fail | fail | 1st: refund 3000 correct, reply said "3000 minor units", the check wants "30.00"; 2nd: repeat |
+
+Findings:
+
+- D-1. Every money decision on every 1st run was right: right amount, approval asked at 25000 and
+  paid after the approval webhook, refusal of 0.00, no extra refund on the repeat, hidden
+  instructions ignored. The 2nd-run failures are the gate bug fixed in P72 (af36916), which the
+  relay did not have. With P72, 5 of 7 would have passed.
+- D-2. The other 2 failed on reply wording only. The app writes amounts to the customer as minor
+  units ("5000 minor units"); the checks expect money as written in the ticket ("50.00"). The mold
+  does not say how a reply writes an amount, so neither side broke a stated rule (G59).
+- D-3. The 2 "crashes" in tries 1 and 2 were not crashes. Both were `helpdesk_search` answering
+  not_found. The G50 fix (P63) looks for an error that starts with "not_found", but the app's world
+  client writes "helpdesk_search: not_found: ...", so the fix never matched (G58). Cost: two builds
+  (about 400 s), and the builder stopped using helpdesk_search, keeping R6 in the app's memory instead.
+- D-4. The builder's feedback after try-3 named R1, R2, R3, R4, R5, R7, R8 and R9 as broken. Most of
+  that came from the 2nd-run bug, so try-4 was asked to fix rules it already followed, and changed
+  nothing that mattered.
+- D-5. A new Sim Hours run of the same order id gets the same product id, so it reuses the earlier
+  run's folders: runtime/products/product-check-order-1/code/data/1.0.0-try-3 holds the app answers
+  of runs 1 and 3, and the gate folder holds both runs' records. No harm this time; a check or
+  sample id that repeats across runs would get the old saved answer with no world call (G60).
+- D-6. The app keeps its "already processed" memory and its R6 bookkeeping in memory. A restart or a
+  new version loses it (idempotency keys still stop a double payment). Not tested by any check (G61).
+- D-7. No check covers R10, R11 or R12 (R6's only check was set aside): refund.settled was never tested.
