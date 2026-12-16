@@ -243,3 +243,24 @@ does not name (G64).
   refund in the run, R14 had nothing to post.
 - The replay shows the run's traffic from 09:00 to 09:04 virtual time, then "Run ended (submitted)".
 - The Exploration tags (curiosity/effort "low") measure a person working the page; never scored.
+
+### Investigation before practice run 5 (16 Dec, 12:40 UTC)
+
+Meaza asked to look for anything missed before run 5. I compared the code with the Halden Trail
+description (brief, contract page, tutors' clarifications). Halden differs from the practice
+scenario: 40 tickets in about 20 minutes, a 120 s deadline, a help-desk 503 outage, a duplicate
+approval.decided, a hidden instruction, four people plus a policy page, discovery scored (15%), and
+a holiday change order mid-shift. New gaps G68 to G74 in CLAIMS.md:
+
+- G68 (high): channel names with "#" are refused by the real world; nothing stops our app using them.
+- G69 (high): the change order may not go live in time (run 4's never did).
+- G70 (medium-high): an outage longer than about 7 s turns a ticket into a "rejected" answer that is never retried.
+- G71 (medium): synchronous git push can freeze the relay during a release.
+- G72 (medium): the contract's notes on ticket text and channel names never reach the builder.
+- G73 (medium-low): days counted in UTC, the client counts in US Eastern.
+- G74 (low): discovery may skip a person; the 60-tool-call lever is still unexplained.
+
+Checked and fine: the relay takes items in parallel (2 pollers, up to 32 in flight); a repeated
+request or event id returns the first answer; money calls carry keys from stable parts; policy pages
+are read in full during discovery; a change build starts from the live code (fresh: false); the
+checks can simulate an outage ("errors" fixtures); cost is not scored in Halden Trail.
