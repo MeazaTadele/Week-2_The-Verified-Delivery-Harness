@@ -118,7 +118,7 @@ export async function runMutationTesting(options: {
         failedChecks = record.cases.filter((c) => !c.passed).map((c) => c.id);
       }
     } finally {
-      options.deployer.stop(productId, mutant.id);
+      await options.deployer.stop(productId, mutant.id); // wait for the exit: Windows locks a running app's folder (C13)
       // On Windows a folder stays locked for a moment after its app stops, so try again for a few seconds (C13).
       rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     }

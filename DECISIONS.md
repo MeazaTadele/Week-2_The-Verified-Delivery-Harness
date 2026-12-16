@@ -529,6 +529,12 @@ systems), and port 18796 for the template test. 88 tests pass on Linux.
 5. Windows adds its own system names (PATH, USERNAME, TEMP and so on) to every new process. The
    deploy test now allows exactly those names on Windows; none of them holds a key.
 
+**Third round:** 87 of 88. Retrying the delete was not enough: the deployer sent the stop signal but
+did not wait for the app to exit, and Windows keeps a running program's folder locked. `stop()` now
+waits for the exit (at most 10 s). Mutation testing, the build loop (which replaces files in the
+product folder between attempts) and the pipeline all wait for it before touching the folder. The
+build loop now stops the test app before restoring the best code, not after.
+
 **Where it stops holding:** I cannot run Windows from the cloud session, so only Meaza's `npm test`
 shows whether anything else is Linux-only. The lesson: run the tests on the machine the harness will
 run on before every Sim Hours run.

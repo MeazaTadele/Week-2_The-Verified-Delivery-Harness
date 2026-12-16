@@ -258,7 +258,7 @@ async function buildAndRelease(
       },
       log: config.log,
     });
-    for (const app of running) app.stop();
+    await Promise.all(running.map((app) => app.stop()));
 
     // One ledger line per build attempt (Pi's tokens) and per gate run.
     for (const a of result.attempts) {

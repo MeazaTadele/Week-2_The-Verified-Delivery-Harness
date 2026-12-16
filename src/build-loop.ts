@@ -18,7 +18,7 @@ import { type PracticeLine, type PracticeReport } from "./practice-run.ts";
 import type { CaseResult } from "./gate.ts";
 
 export type GateOutcome = { verdict: string; passed: number; total: number; failed: CaseResult[]; cases: CaseResult[] };
-export type RunningApp = { url: string; dataDir: string; stop: () => void };
+export type RunningApp = { url: string; dataDir: string; stop: () => void | Promise<void> };
 
 export type AttemptRecord = {
   attempt: number; version: string; model: string; build_seconds: number; build: BuildResult["runs"];
@@ -89,13 +89,15 @@ export async function buildLoop(options: {
         bestFailed = gate.failed;
       }
       if (gate.verdict === "release") return { attempts, best, released: true };
-      // Build on the best version so far: if this attempt was worse, the next one starts from the
-      // better code, and the feedback describes that code (its failed rules and its practice run).
-      restoreBest(bestDir, options.dir, best);
-      feedback = gateFeedback(bestFailed, options.feedbackLevel ?? "rules") + "\n" + (reports.get(best!.attempt) ?? "");
     } finally {
-      app.stop();
+      // Wait until the app has exited: on Windows a running app locks its folder, and the next
+      // step replaces files in it (C13).
+      await app.stop();
     }
+    // Build on the best version so far: if this attempt was worse, the next one starts from the
+    // better code, and the feedback describes that code (its failed rules and its practice run).
+    restoreBest(bestDir, options.dir, best);
+    feedback = gateFeedback(bestFailed, options.feedbackLevel ?? "rules") + "\n" + (reports.get(best!.attempt) ?? "");
   }
   restoreBest(bestDir, options.dir, best);
   return { attempts, best, released: false };

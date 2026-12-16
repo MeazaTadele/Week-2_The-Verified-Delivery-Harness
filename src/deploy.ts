@@ -77,7 +77,7 @@ export class Deployer {
     this.running.set(`${productId}/${version}`, running);
 
     if (!(await this.waitHealthy(running))) {
-      this.stop(productId, version);
+      await this.stop(productId, version);
       throw new Error(`version ${version} of ${productId} did not become healthy within ${this.options.healthTimeoutMs} ms`);
     }
     return running;
@@ -112,16 +112,29 @@ export class Deployer {
   // Waits for an old version to finish its deliveries, then stops it.
   async retire(productId: string, version: string): Promise<boolean> {
     const drained = await this.traffic.drained(productId, version, this.options.drainTimeoutMs);
-    this.stop(productId, version);
+    await this.stop(productId, version);
     return drained;
   }
 
-  stop(productId: string, version: string): void {
+  // Stops a version. The returned promise settles once the process has really exited (or after
+  // 10 s): on Windows a running program keeps its folder locked, so a caller that deletes the
+  // folder must wait for this (C13). Callers that do not delete anything need not wait.
+  stop(productId: string, version: string): Promise<void> {
     const key = `${productId}/${version}`;
     const running = this.running.get(key);
-    if (!running) return;
-    running.child.kill();
+    if (!running) return Promise.resolve();
     this.running.delete(key);
+    const child = running.child;
+    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+    const exited = new Promise<void>((done) => {
+      const timer = setTimeout(done, 10_000);
+      child.once("exit", () => {
+        clearTimeout(timer);
+        done();
+      });
+    });
+    child.kill();
+    return exited;
   }
 
   stopAll(): void {
