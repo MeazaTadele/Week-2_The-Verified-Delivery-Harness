@@ -383,6 +383,8 @@ times; with a refused or missing NVIDIA key, everything falls back to Gemini (P5
 daily allowance. Needs a working `NVIDIA_API_KEY` on the laptop (16 Dec: the key in `.env` was a
 masked copy and was refused).
 
+- **P58. The harness's data folder and Pi's settings folder are full paths** (`src/harness.ts`, `src/builder.ts`). Why: in the first Sim Hours practice run (16 Dec, factory-contract-check) Pi answered `Model "nvidia-free/qwen/qwen4-35b-a3b" not found`. The relay names its data folder `runtime` (relative); Pi runs inside the product folder, so it looked for `runtime/pi-agent/models.json` from there, found no model list, and knew only its built-in providers. The build fell back to Gemini. Reproduced with `pi --list-models`: Qwen4 listed with the full path, missing with the relative one. The cloud trials and `scripts/try-build.ts` always used full paths, so none of them showed it.
+
 ## Open decisions
 
 - Which free model does discovery and the judge (D11): proposed P35 and P31, not decided.

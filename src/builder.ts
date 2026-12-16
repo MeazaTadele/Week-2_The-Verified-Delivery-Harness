@@ -13,7 +13,7 @@ import { KEY_REFUSED } from "./llm.ts";
 import { spawn } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Usage } from "./ledger.ts";
 
@@ -90,8 +90,10 @@ export function readPiEvents(jsonl: string): Omit<PiRun, "model" | "exitCode" | 
 }
 
 export async function runPi(options: { dir: string; prompt: string; model: string; agentDir: string; timeoutMs: number; worldRead?: { url: string; token: string } }): Promise<PiRun> {
-  mkdirSync(options.agentDir, { recursive: true });
-  copyFileSync(MODELS_JSON, join(options.agentDir, "models.json"));
+  // Pi runs inside the product folder, so its settings folder must be a full path (P58).
+  const agentDir = resolve(options.agentDir);
+  mkdirSync(agentDir, { recursive: true });
+  copyFileSync(MODELS_JSON, join(agentDir, "models.json"));
   const args = [
     PI_CLI, "--mode", "json", "-p", "--no-session",
     "--no-extensions", "-e", FENCE, // only our fence, no other extensions
@@ -105,7 +107,7 @@ export async function runPi(options: { dir: string; prompt: string; model: strin
       cwd: options.dir,
       env: {
         ...process.env,
-        PI_CODING_AGENT_DIR: options.agentDir,
+        PI_CODING_AGENT_DIR: agentDir,
         ...(options.worldRead ? { WORLD_READ_URL: options.worldRead.url, WORLD_READ_TOKEN: options.worldRead.token } : {}),
       },
       stdio: ["ignore", "pipe", "pipe"],

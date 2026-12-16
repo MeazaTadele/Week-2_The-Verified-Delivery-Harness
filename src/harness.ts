@@ -10,7 +10,7 @@
 //   APPROVAL_WAIT_MINUTES                           how long to wait for Meaza's money-check approval (default 30)
 
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createFrontDoor } from "./front-door.ts";
 import { Store, type Order } from "./store.ts";
 import { Traffic } from "./traffic.ts";
@@ -65,7 +65,10 @@ function judgeChain() {
   ]);
 }
 
-export async function startHarness(options: { dataDir: string; log?: (m: string) => void }) {
+export async function startHarness(input: { dataDir: string; log?: (m: string) => void }) {
+  // A full path: Pi and the apps run from other folders, so a relative "runtime" would point
+  // somewhere else for them (16 Dec practice: Pi could not find its model list, P58).
+  const options = { ...input, dataDir: resolve(input.dataDir) };
   const log = options.log ?? console.log;
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const store = new Store(options.dataDir);
