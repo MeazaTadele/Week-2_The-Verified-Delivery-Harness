@@ -150,9 +150,11 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     const adjusted: ExaminerResult["adjusted"] = [];
     const warnings: ExaminerResult["warnings"] = {};
     const taken = [...(input.takenIds ?? []).map((id) => ({ id }) as CheckCase), ...kept, ...keptSamples];
-    const newCases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, taken, reading, readingInputs, moldText, input.tools, warnings, realContent);
+    const newCases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, taken, reading, readingInputs, moldText, input.tools, warnings, attempt < 3 ? realContent : new Set());
+    // On the last try a faked-empty policy is kept with a warning rather than leaving no checks (P108).
+    if (attempt === 3) for (const c of newCases) if (fakesReal(c, realContent).length) (warnings[c.id] ??= []).push(`its data answers ${fakesReal(c, realContent).join(", ")} with an empty result although the real world has content: read its expected outcome carefully`);
     // Samples may not reuse a check's id (P40).
-    const newSamples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, [...taken, ...newCases], reading, readingInputs, moldText, input.tools, {}, realContent).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+    const newSamples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, [...taken, ...newCases], reading, readingInputs, moldText, input.tools, {}, attempt < 3 ? realContent : new Set()).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
     kept.push(...newCases);
     if (newSamples.length > keptSamples.length) keptSamples = newSamples;
     allRejected.push(...rejected);
@@ -364,6 +366,12 @@ export function dropUnusedLooseFields(c: CheckCase, loose: string[], adjusted: E
 
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
+// The tools a check answers with an empty result although the real world answers them with content.
+function fakesReal(c: CheckCase, realContent: Set<string>): string[] {
+  const responses = ((c.fixtures as { responses?: { tool?: string; result?: unknown }[] }).responses ?? []);
+  return [...new Set(responses.filter((r) => realContent.has(String(r.tool)) && isEmptyAnswer(r.result)).map((r) => String(r.tool)))];
+}
+
 function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>, moldText: string, tools: ExaminerInput["tools"] = [], warnings: Record<string, string[]> = {}, realContent: Set<string> = new Set()): CheckCase[] {
   const cases: CheckCase[] = [];
   for (const candidate of raw) {
@@ -396,9 +404,9 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
       }
     }
     // A tool the real world answers with content may not be faked as empty (P108, G92).
-    const faked = (responses ?? []).filter((r) => realContent.has(String(r.tool)) && isEmptyAnswer((r as { result?: unknown }).result)).map((r) => String(r.tool));
+    const faked = fakesReal(parsed.data, realContent);
     if (faked.length) {
-      rejected.push({ case: candidate, reason: `its fixtures answer ${[...new Set(faked)].join(", ")} with an empty result, but the real world answers with content: copy the real answer from world_samples` });
+      rejected.push({ case: candidate, reason: `its fixtures answer ${faked.join(", ")} with an empty result, but the real world answers with content: copy the real answer from world_samples` });
       continue;
     }
     const fields = unnamedFields(parsed.data, tools);

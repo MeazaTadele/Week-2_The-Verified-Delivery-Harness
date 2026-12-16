@@ -37,8 +37,8 @@ export async function buildLoop(options: {
   deploy: (version: string) => Promise<RunningApp>;
   gate: (app: RunningApp, version: string) => Promise<GateOutcome>;
   feedbackLevel?: FeedbackLevel; chain?: string[]; log?: (m: string) => void;
-  // A check that keeps blocking (G55, P60): asked when the same single check is the only failure on
-  // two gate runs in a row. Answers true if a person set it aside; the gate then runs again at once
+  // A check that keeps blocking (G55, P60, P109): asked, one by one, when the same 1 to 3 checks are
+  // the only failures on two gate runs in a row. Answers true if a person set it aside; the gate then runs again at once
   // on the same build (the gate leaves set-aside checks out).
   onStuck?: (failed: CaseResult) => Promise<boolean>;
 }): Promise<{ attempts: AttemptRecord[]; best: AttemptRecord | null; released: boolean }> {
@@ -49,7 +49,7 @@ export async function buildLoop(options: {
   let feedback: string | undefined;
   let bestFailed: CaseResult[] = [];
   const reports = new Map<number, string>(); // attempt -> its practice report, for feedback
-  let lastLoneFailure: string | null = null; // the id of the only failed check on the last gate run
+  let lastFailedKey: string | null = null; // the ids of the failed checks on the last gate run (1 to STUCK_MAX)
 
   for (let n = 1; n <= options.maxAttempts; n++) {
     const version = `${options.versionPrefix}-${n}`;
@@ -84,20 +84,25 @@ export async function buildLoop(options: {
         continue;
       }
       let gate = await options.gate(app, version);
-      const lone = gate.failed.length === 1 ? gate.failed[0] : null;
-      if (lone && lone.id === lastLoneFailure && options.onStuck) {
-        log(`attempt ${n}: check ${lone.id} is the only failure for the second time in a row; asking a person`);
-        if (await options.onStuck(lone)) {
+      // Checks that keep blocking (G55, P60; widened to up to 3 checks by P109, G93): asked when the
+      // same failed checks (1 to 3 of them) fail on two gate runs in a row. On the graded Halden
+      // retry the same 3 checks failed twice and nobody was asked, so the order failed.
+      const failedKey = gate.failed.map((f) => f.id).sort().join(",");
+      if (gate.failed.length >= 1 && gate.failed.length <= STUCK_MAX && failedKey === lastFailedKey && options.onStuck) {
+        log(`attempt ${n}: ${gate.failed.length === 1 ? `check ${failedKey} is the only failure` : `checks ${failedKey} are the only failures`} for the second time in a row; asking a person`);
+        let setAside = false;
+        for (const f of gate.failed) if (await options.onStuck(f)) setAside = true;
+        if (setAside) {
           // Start the same build again with empty memory first (P98, G81). Practice run 7: the
           // re-run reused the running app, which remembered the tickets of the first gate run,
           // correctly refused to handle them twice, and failed 0 of 3 checks it had just passed.
           await app.stop();
           app = await options.deploy(version);
           gate = await options.gate(app, version);
-          log(`attempt ${n}: ${lone.id} set aside by a person; gate run again on the same build`);
+          log(`attempt ${n}: set aside by a person; gate run again on the same build`);
         }
       }
-      lastLoneFailure = gate.failed.length === 1 ? gate.failed[0].id : null;
+      lastFailedKey = gate.failed.length >= 1 && gate.failed.length <= STUCK_MAX ? gate.failed.map((f) => f.id).sort().join(",") : null;
       record.gate = { verdict: gate.verdict, passed: gate.passed, total: gate.total, cases: gate.cases.map((c) => ({ id: c.id, rules: c.rules, passed: c.passed, errors: c.errors.map((e) => e.slice(0, 300)) })) };
       log(`attempt ${n}: gate ${gate.verdict} (${gate.passed}/${gate.total} checks passed)`);
       if (!best || gate.passed > (best.gate?.passed ?? -1)) {
@@ -121,6 +126,8 @@ export async function buildLoop(options: {
   restoreBest(bestDir, options.dir, best);
   return { attempts, best, released: false };
 }
+
+const STUCK_MAX = 3;
 
 function saveBest(dir: string, bestDir: string): void {
   rmSync(bestDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });

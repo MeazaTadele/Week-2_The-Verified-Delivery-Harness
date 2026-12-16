@@ -495,7 +495,7 @@ async function askAboutStuckCheck(order: Order, config: PipelineConfig, c: Check
   if (!c) return false;
   const file = join(root, "stuck.json");
   askStuck(file, c, errors, warnings);
-  setState(config, order, "testing", "approval", `check ${c.id} is the only failure on two builds in a row; read ${file}, then run: npm run approve -- ${order.product_id} (keep it or set it aside)`);
+  setState(config, order, "testing", "approval", `check ${c.id} keeps failing (two builds in a row); read ${file}, then run: npm run approve -- ${order.product_id} (keep it or set it aside)`);
   const deadline = Date.now() + config.approvalWaitMs;
   while (Date.now() < deadline) {
     config.guard.mayContinue(order.run_id);

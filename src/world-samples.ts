@@ -17,7 +17,7 @@ export type WorldSample = { tool: string; args: Record<string, unknown>; answer:
 type Tool = { name: string; inputSchema: unknown };
 type Caller = { call: (tool: string, args?: Record<string, unknown>) => Promise<unknown> };
 
-const MAX_TEXT = 6_000; // characters per answer
+const MAX_TEXT = 15_000; // characters per answer
 const MAX_CALLS = 12;
 const IDS_PER_KEY = 3;
 
