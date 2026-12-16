@@ -110,6 +110,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G96 | 16 Dec 2026 | Same run: after a long outage the relay kept printing "reconnecting failed (fetch failed)" although the internet was back; Ctrl+C and a restart fixed it at once. Cause not known (possibly dead connections kept by Node's fetch). | P115: `npm run relay:auto` restarts the relay after 6 failed reconnections. | fixed in code; not yet seen in a real outage |
 | G97 | 16 Dec 2026 | Same run: outcome 4 of 41; the app never read the policy (looked for page_id, the real list gives id) and escalated every ticket; discovery read no policy page either (sent {id} to policy_read, which takes page_id); discovery 0 of 17 hidden requirements. | P110, P111. Discovery's questions still to be checked against the conversations file. | partly fixed |
 | G98 | 16 Dec 2026 | Discovery asked nobody in graded Halden attempt 2 (0 of 17 hidden requirements) and has never saved an answer on Meaza's laptop; the cause was not visible. | P113: wider people search, view's answer saved, progress shown. | to confirm on the next run |
+| G99 | 16 Dec 2026 | Graded Halden attempt 3 (composite 59): 32 of 41 tickets refused as "nothing left unrefunded", because the real order answer wraps the order in an "order" key with lines as a map, and the app read a top-level list. Policy reading (G97) and discovery (8 of 17, G98) worked this time. | P116: the world client adds a flat copy of a wrapped answer. | to confirm on the next run |
 
 ## Note to a client
 

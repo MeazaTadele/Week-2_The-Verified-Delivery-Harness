@@ -22,6 +22,34 @@ export function withoutChannelHash(args: Record<string, unknown>): Record<string
   return out;
 }
 
+const isPlain = (v: unknown): v is Record<string, any> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+// A map of records keyed by their own id ({"L1": {"line_id": "L1", ...}}) as a list of those records.
+function mapAsList(value: unknown): unknown {
+  if (!isPlain(value)) return value;
+  const entries = Object.entries(value);
+  if (entries.length === 0) return value;
+  const keyed = entries.every(([k, v]) => isPlain(v) && Object.entries(v).some(([f, id]) => /(^|_)id$/.test(f) && id === k));
+  return keyed ? entries.map(([, v]) => v) : value;
+}
+
+// The real world wraps some answers in one key ({"order": {..., "lines": {"L1": {...}}}}), while the
+// checks and the agent's code often expect the record itself with lists ({"order_id", "lines": [...]}).
+// Gap G99 (Halden run 3): the app read "lines" at the top, found nothing, and refused 32 of 41 refunds.
+// So an answer that is one object under one key also gets that object's fields at the top, with any
+// map of records turned into a list. The original key is kept unchanged, so code written for either
+// shape reads the same data. Nothing is removed or changed; fields already at the top win.
+export function withFlatCopy(answer: unknown): unknown {
+  if (!isPlain(answer)) return answer;
+  const keys = Object.keys(answer);
+  if (keys.length !== 1 || !isPlain(answer[keys[0]])) return answer;
+  const inner = answer[keys[0]] as Record<string, unknown>;
+  const flat: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(inner)) flat[k] = mapAsList(v);
+  if ("id" in inner && !(`${keys[0]}_id` in inner)) flat[`${keys[0]}_id`] = inner.id; // {"order": {"id"}} -> order_id
+  return { ...flat, ...answer };
+}
+
 // How long one call keeps trying while a service is down (waits 1, 2, 4, 8, 8 ... s). After that the
 // error goes up marked transient, and the app answers the delivery "deferred" and tries it again
 // later (server.ts, gap G70). Kept well inside a delivery's deadline (60 s by default).
@@ -53,9 +81,9 @@ export class World {
         const result = reply.result ?? {};
         const text = (result.content ?? []).map((c: { text?: string }) => c.text ?? "").join("");
         if (result.isError) throw new WorldError(`${name}: ${text}`, TRANSIENT.test(text));
-        if (result.structuredContent) return result.structuredContent;
+        if (result.structuredContent) return withFlatCopy(result.structuredContent);
         try {
-          return JSON.parse(text);
+          return withFlatCopy(JSON.parse(text));
         } catch {
           return text;
         }
