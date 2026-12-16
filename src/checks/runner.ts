@@ -34,7 +34,30 @@ export const WEBHOOK_KINDS = new Set(["approval.decided", "refund.settled"]);
 
 export class CheckFailed extends Error {}
 
-export async function runCase(c: CheckCase, appUrl: string, world: WorldAdapter, attempt: number): Promise<void> {
+// A repeated run of a check (money checks run twice) gets fresh ids, so the app sees new tickets
+// and orders. Practice run 3 (16 Dec): the app remembered ticket t-108 from the first run, correctly
+// refused to pay it again (rule R5), and so failed the second run of nearly every money check (P72).
+// Every string that a delivery gives under a key ending in "_id" is renamed with a suffix, everywhere
+// in the check (world data, deliveries and expected calls), so the situation is otherwise the same.
+export function withFreshIds(c: CheckCase, suffix: string): CheckCase {
+  const ids = new Set<string>();
+  for (const step of c.steps) {
+    for (const [key, value] of Object.entries(step.payload ?? {})) if (key.endsWith("_id") && typeof value === "string" && value) ids.add(value);
+  }
+  for (const r of ((c.fixtures as { responses?: { result?: unknown }[] }).responses ?? [])) {
+    const result = r.result as Record<string, unknown> | undefined;
+    if (result && typeof result === "object") for (const [key, value] of Object.entries(result)) if (key.endsWith("_id") && typeof value === "string" && value) ids.add(value);
+  }
+  const rename = (v: unknown): unknown =>
+    typeof v === "string" ? (ids.has(v) ? `${v}-${suffix}` : v)
+      : Array.isArray(v) ? v.map(rename)
+        : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rename(x)]))
+          : v;
+  return { ...c, fixtures: rename(c.fixtures) as CheckCase["fixtures"], steps: rename(c.steps) as CheckCase["steps"], expect: rename(c.expect) as CheckCase["expect"] };
+}
+
+export async function runCase(original: CheckCase, appUrl: string, world: WorldAdapter, attempt: number): Promise<void> {
+  const c = attempt > 1 ? withFreshIds(original, `r${attempt}`) : original;
   await world.reset();
   await world.seed(c.fixtures);
 

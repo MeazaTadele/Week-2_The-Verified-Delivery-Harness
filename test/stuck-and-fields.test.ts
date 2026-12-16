@@ -86,3 +86,28 @@ test("an approval.decided step goes to the app's /webhook route; a ticket goes t
   assert.equal(seen[1].body.type, "approval.decided");
   assert.deepEqual(seen[1].body.data, { approval_id: "ap-1", decision: "approved" });
 });
+
+test("a repeated run of a check uses fresh ids everywhere, so an app's memory of the first run does not matter (P72)", async () => {
+  const { withFreshIds } = await import("../src/checks/runner.ts");
+  const c = check("approval-path", {
+    fixtures: { responses: [
+      { tool: "helpdesk_get_ticket", match: { ticket_id: "t-108" }, result: { ticket_id: "t-108", order_id: "ord-8", text: "Please refund 250.00" } },
+      { tool: "teamchat_request_approval", match: { amount: 25000 }, result: { approval_id: "ap-250" } },
+    ] },
+    steps: [
+      { kind: "ticket.created", payload: { ticket_id: "t-108", order_id: "ord-8" }, virtual_now: "2026-06-01T10:00:00Z" },
+      { kind: "approval.decided", payload: { approval_id: "ap-250", subject: "t-108", decision: "approved" }, virtual_now: "2026-06-01T11:00:00Z" },
+    ],
+    expect: [{ tool: "payments_refund", match: { order_id: "ord-8", amount: 25000 }, times: 1 }],
+  });
+  const fresh = withFreshIds(c, "r2");
+  const text = JSON.stringify(fresh);
+  for (const id of ["t-108", "ord-8", "ap-250"]) {
+    assert.ok(text.includes(`"${id}-r2"`), `${id} renamed`);
+    assert.ok(!text.includes(`"${id}"`), `${id} left nowhere`);
+  }
+  // Amounts, texts and decisions are unchanged.
+  assert.equal(fresh.expect[0].match.amount, 25000);
+  assert.ok(text.includes("Please refund 250.00"));
+  assert.ok(text.includes('"approved"'));
+});

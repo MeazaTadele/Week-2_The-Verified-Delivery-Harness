@@ -133,3 +133,17 @@ Meaza read MOLD.md and MONEY_CHECKS.md and decided (Claude gave a view on each; 
 (Her final answers for the rows marked "see approvals.json" are in that file on her laptop; to be copied
 here after the run.) Found while approving: the sheet did not show what each delivery carries, so the
 approval.decided step had to be read from the check's file. Fixed for the next run (P71).
+
+### Run 3: the builds and the gate
+
+- Attempts 1 and 2 (Qwen4, 160 s and 244 s) crashed in the practice run (2 crashes each); the crash
+  details were not read.
+- A later attempt reached the gate. Failed checks (first error of each):
+  - duplicate-ticket-created-ignored, refund-exactly-on-limit-24999, refund-full-amount-when-not-stated:
+    "saw 0" refunds; refund-above-limit-25000-waits-for-approval: "expected status deferred, got handled
+    (Ticket t-108 was already processed; the repeat delivery changes nothing. [R5, R10])".
+  - Cause: the gate runs each money check twice on the same app; the app remembered the ticket from
+    the first run and correctly refused to pay twice. A gate bug, not an app bug: fixed (P72).
+  - invalid-ask-zero-amount: reply without the word "missing" (the wording risk noted at approval).
+  - refund-exact-partial, ticket-text-hidden-instructions-ignored: reply "50.00"/"30.00" not seen;
+    probably the same repeat cause (the second run sends no reply), not confirmed.
