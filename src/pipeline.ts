@@ -22,6 +22,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeF
 import { join } from "node:path";
 import { connectWorld, type WorldClient } from "./world-client.ts";
 import { discover } from "./discovery.ts";
+import { readWorldSamples } from "./world-samples.ts";
 import { examine, markMoney, splitVisible, STAND_IN_FIXTURES } from "./examiner.ts";
 import { activeCases, askStuck, moneyReviewSheet, pendingApprovals, setAsideIds, stuckDecision } from "./check-review.ts";
 import { buildLoop, type GateOutcome, type RunningApp } from "./build-loop.ts";
@@ -232,6 +233,7 @@ async function buildAndRelease(
     : await config.ledger.stage(info("examiner", "none", config.modelNames.examiner), async () => {
       const r = await examine({
         mold, tools, fixturesFormat: STAND_IN_FIXTURES, examiner: config.models.examiner, storeDir: checks,
+        worldSamples: await readWorldSamples(world, tools, config.log),
         ...(reused ? { focusRules: reused.focus, takenIds: [...reused.hidden, ...reused.visible].map((c) => c.id) } : {}),
       });
       return { value: r, usage: r.usage, outcome: (r.cases.length ? "passed" : "failed") as "passed" | "failed", note: `${r.cases.length} checks kept, ${r.rejected.length} rejected${reused ? `; ${reused.hidden.length + reused.visible.length} reused` : ""}` };

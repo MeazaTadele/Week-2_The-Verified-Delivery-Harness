@@ -8,6 +8,7 @@
 // a folder the building agents are never given (where exactly it lives is still open).
 
 import { isChangingTool, type PublishedTool } from "./stand-in-world.ts";
+import { isEmptyAnswer, toolsWithContent, type WorldSample } from "./world-samples.ts";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { CheckCase } from "./checks/case.ts";
@@ -26,6 +27,9 @@ export type ExaminerInput = {
   // only for these rule ids, and must not reuse the ids in takenIds.
   focusRules?: string[];
   takenIds?: string[];
+  // Real answers of the world's list tools and the pages they name (P108): copied into fixtures so
+  // a check never fakes the client's policy as empty.
+  worldSamples?: WorldSample[];
 };
 
 export type ExaminerResult = { cases: CheckCase[]; samples: CheckCase[]; rejected: { case: unknown; reason: string }[]; adjusted: { id: string; note: string }[]; usage: Usage;
@@ -72,6 +76,10 @@ export function inputPack(input: Omit<ExaminerInput, "examiner" | "storeDir">): 
       world_tools: input.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema, output_schema: t.outputSchema })),
       fixtures_format: input.fixturesFormat,
       examples: input.examples ?? [],
+      ...(input.worldSamples?.length ? {
+        world_samples: input.worldSamples,
+        world_samples_note: "Real answers from the client's world right now (reading tools only). When a check's fixtures answer one of these tools, copy the real answer's shape and real text (for example the policy pages and every clause, with their numbers and limits), and change only the one thing the check tests. Never answer these tools with an empty result: the rules depend on what they say. Base each check's expected outcome on what these real answers say (for example the real approval limit and return window).",
+      } : {}),
       ...(input.focusRules ? { focus_rules: input.focusRules, note: "This is a change order. The other rules already have checks: write checks ONLY for the rules in focus_rules (they are new or changed), and do not use the ids in taken_ids.", taken_ids: input.takenIds ?? [] } : {}),
     },
     null,
@@ -120,6 +128,7 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
   let retryNote = "";
   let lastGaps = Number.POSITIVE_INFINITY; // rules and delivery kinds without a check after the last try
   const readErrors: string[] = [];
+  const realContent = toolsWithContent(input.worldSamples ?? []);
   for (let attempt = 1; attempt <= 3; attempt++) {
     const reply = await input.examiner(
       [
@@ -141,9 +150,9 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     const adjusted: ExaminerResult["adjusted"] = [];
     const warnings: ExaminerResult["warnings"] = {};
     const taken = [...(input.takenIds ?? []).map((id) => ({ id }) as CheckCase), ...kept, ...keptSamples];
-    const newCases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, taken, reading, readingInputs, moldText, input.tools, warnings);
+    const newCases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, taken, reading, readingInputs, moldText, input.tools, warnings, realContent);
     // Samples may not reuse a check's id (P40).
-    const newSamples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, [...taken, ...newCases], reading, readingInputs, moldText, input.tools, {}).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+    const newSamples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, [...taken, ...newCases], reading, readingInputs, moldText, input.tools, {}, realContent).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
     kept.push(...newCases);
     if (newSamples.length > keptSamples.length) keptSamples = newSamples;
     allRejected.push(...rejected);
@@ -355,7 +364,7 @@ export function dropUnusedLooseFields(c: CheckCase, loose: string[], adjusted: E
 
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
-function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>, moldText: string, tools: ExaminerInput["tools"] = [], warnings: Record<string, string[]> = {}): CheckCase[] {
+function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>, moldText: string, tools: ExaminerInput["tools"] = [], warnings: Record<string, string[]> = {}, realContent: Set<string> = new Set()): CheckCase[] {
   const cases: CheckCase[] = [];
   for (const candidate of raw) {
     const parsed = CheckCase.safeParse(candidate);
@@ -385,6 +394,12 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
         rejected.push({ case: candidate, reason: `no fixture answers ${missing.join(", ")}, which the delivery names` });
         continue;
       }
+    }
+    // A tool the real world answers with content may not be faked as empty (P108, G92).
+    const faked = (responses ?? []).filter((r) => realContent.has(String(r.tool)) && isEmptyAnswer((r as { result?: unknown }).result)).map((r) => String(r.tool));
+    if (faked.length) {
+      rejected.push({ case: candidate, reason: `its fixtures answer ${[...new Set(faked)].join(", ")} with an empty result, but the real world answers with content: copy the real answer from world_samples` });
+      continue;
     }
     const fields = unnamedFields(parsed.data, tools);
     if (fields.strict.length) {
