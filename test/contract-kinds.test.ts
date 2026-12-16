@@ -103,3 +103,18 @@ test("discovery's reminders name scheduled jobs, people never asked and the time
   assert.deepEqual(keys([qa("rosa", "What is the limit?")]), ["schedules", "person:sam", "timezone"]);
   assert.deepEqual(keys([qa("rosa", "What does the daily summary contain?"), qa("sam", "Which time zone do you count days in?", "US Eastern")]), []);
 });
+
+import { inventedDefaults, removeInventedDefaults } from "../src/mold.ts";
+
+test("a DEFAULT may not invent a business number; it becomes an open question (G57)", () => {
+  const m = mold();
+  m.rules.push({ id: "R3", text: "Refunds of 250 units or more wait for approval (see R1).", source: { kind: "default", reason: "a guess" } });
+  m.rules.push({ id: "R4", text: "Replies quote the amount with 2 decimals and cite R1.", source: { kind: "default", reason: "style" } });
+  m.rules.push({ id: "R5", text: "Approval above $150 in refund-approvals.", source: { kind: "default", reason: "the brief says so" } });
+  m.rules.push({ id: "R6", text: "Above 15000 cents, ask first.", source: { kind: "default", reason: "the brief, in cents" } });
+  const known = "The brief: any refund above $150 needs approval. Ana: refunds go back to the card.";
+  assert.deepEqual(inventedDefaults(m, known), [{ id: "R3", numbers: ["250"] }]);
+  assert.deepEqual(removeInventedDefaults(m, known), ["R3"]);
+  assert.equal(m.rules.some((r) => r.id === "R3"), false);
+  assert.match(m.open_questions.at(-1)!, /R3 was a DEFAULT with a number nobody gave \(250\)/);
+});

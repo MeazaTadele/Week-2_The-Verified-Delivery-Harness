@@ -9,7 +9,7 @@
 //   MAX_BUILD_ATTEMPTS                              default 4
 //   APPROVAL_WAIT_MINUTES                           how long to wait for Meaza's money-check approval (default 30)
 
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createFrontDoor } from "./front-door.ts";
 import { Store, type Order } from "./store.ts";
@@ -98,6 +98,12 @@ export async function startHarness(input: { dataDir: string; log?: (m: string) =
     log,
   };
 
+  // A restart of the harness brings back the versions that were live (G10, G40): before, the apps
+  // stopped with the harness, and after a restart every delivery was answered "rejected". The
+  // released copy and its saved answers are on disk; the world's address and app token come from the
+  // product's latest order. A world past its expiry is not reconnected.
+  await restoreLive(store, deployer, options.dataDir, judge.url, log);
+
   // Orders for the same product run one after another (a change waits for the build before it).
   const queues = new Map<string, Promise<void>>();
   const onOrder = (order: Order) => {
@@ -144,4 +150,25 @@ export async function startHarness(input: { dataDir: string; log?: (m: string) =
   };
 
   return { tools, store, deployer, onWebhook, stop: () => { deployer.stopAll(); judge.server.close(); } };
+}
+
+export async function restoreLive(store: Store, deployer: Deployer, dataDir: string, judgeUrl: string, log: (m: string) => void): Promise<string[]> {
+  const restored: string[] = [];
+  for (const [pid, live] of [...store.live.entries()]) {
+    if (deployer.isRunning(pid, live.version)) continue;
+    const releaseDir = join(dataDir, "releases", pid, live.version);
+    const order = [...store.orders.values()].filter((o) => o.product_id === pid).sort((a, b) => b.received_at.localeCompare(a.received_at))[0];
+    const expires = Date.parse(String(order?.world?.expires_at ?? ""));
+    if (!existsSync(releaseDir) || !order || (Number.isFinite(expires) && expires < Date.now())) continue;
+    try {
+      await deployer.release(pid, live.version, releaseDir, {
+        WORLD_MCP_URL: String(order.world.mcp_url), APP_TOKEN: String(order.world.app_token), APP_VERSION: live.version, JUDGE_URL: judgeUrl,
+      });
+      restored.push(`${pid} ${live.version}`);
+      log(`restart: ${pid} ${live.version} is live again`);
+    } catch (error) {
+      log(`restart: could not start ${pid} ${live.version}: ${(error as Error).message.slice(0, 200)}`);
+    }
+  }
+  return restored;
 }

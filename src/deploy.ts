@@ -16,7 +16,7 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
-import { createWriteStream, mkdirSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { appendFileSync, createWriteStream, mkdirSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Store } from "./store.ts";
 import type { Traffic } from "./traffic.ts";
@@ -116,8 +116,27 @@ export class Deployer {
   // Waits for an old version to finish its deliveries, then stops it.
   async retire(productId: string, version: string): Promise<boolean> {
     const drained = await this.traffic.drained(productId, version, this.options.drainTimeoutMs);
+    const old = this.running.get(`${productId}/${version}`);
     await this.stop(productId, version);
+    if (old) this.handOver(productId, old.dataDir);
     return drained;
+  }
+
+  // Deliveries the old version was still retrying after an outage (G70) are passed to the live
+  // version, which picks them up within 5 s (G16). Without this, a switch lost them.
+  handOver(productId: string, oldDataDir: string): number {
+    const file = join(oldDataDir, "pending.jsonl");
+    const live = this.store.live.get(productId);
+    const fresh = live ? this.running.get(`${productId}/${live.version}`) : undefined;
+    if (!existsSync(file) || !fresh || fresh.dataDir === oldDataDir) return 0;
+    const open = new Map<string, string>();
+    for (const line of readFileSync(file, "utf8").split("\n")) if (line.trim()) {
+      const entry = JSON.parse(line) as { id: string; finished?: boolean };
+      if (entry.finished) open.delete(entry.id);
+      else open.set(entry.id, line);
+    }
+    if (open.size) appendFileSync(join(fresh.dataDir, "handover.jsonl"), [...open.values()].join("\n") + "\n");
+    return open.size;
   }
 
   // Stops a version. The returned promise settles once the process has really exited (or after

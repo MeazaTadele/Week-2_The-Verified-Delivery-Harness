@@ -8,7 +8,7 @@
 // The same request_id, or the same event, is acted on once: the first answer is kept in the data folder.
 
 import { createServer } from "node:http";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { World, WorldError } from "./world.ts";
@@ -99,10 +99,28 @@ function keep(id: string, result: Result): Result {
 const RETRY_EVERY_MS = Number(process.env.APP_RETRY_EVERY_MS ?? 15_000);
 const MAX_RETRIES = Number(process.env.APP_MAX_RETRIES ?? 40);
 const retrying = new Set<string>();
+// Waiting deliveries are written down, so a restart, or the next version after a switch, takes them
+// over (G16): pending.jsonl is this version's own list; handover.jsonl is what the harness passes on
+// from the version before.
+const PENDING = join(DATA, "pending.jsonl");
+const HANDOVER = join(DATA, "handover.jsonl");
+function takeOver(file: string, remove: boolean): void {
+  if (!existsSync(file)) return;
+  const raw = readFileSync(file, "utf8");
+  if (remove) rmSync(file, { force: true });
+  const open = new Map<string, Delivery>();
+  for (const line of raw.split("\n")) if (line.trim()) {
+    const entry = JSON.parse(line) as { id: string; delivery?: Delivery; finished?: boolean };
+    if (entry.finished) open.delete(entry.id);
+    else if (entry.delivery) open.set(entry.id, entry.delivery);
+  }
+  for (const [id, delivery] of open) if (!done.has(id)) retryLater(id, delivery);
+}
 const WAITING: Result = { status: "deferred", summary: "A service the app needs is unavailable right now; the app will try this again by itself." };
 function retryLater(id: string, delivery: Delivery): void {
   if (retrying.has(id)) return;
   retrying.add(id);
+  appendFileSync(PENDING, JSON.stringify({ id, delivery }) + "\n");
   void (async () => {
     for (let n = 1; n <= MAX_RETRIES; n++) {
       await new Promise((r) => setTimeout(r, RETRY_EVERY_MS));
@@ -119,8 +137,11 @@ function retryLater(id: string, delivery: Delivery): void {
       }
     }
     retrying.delete(id);
+    appendFileSync(PENDING, JSON.stringify({ id, finished: true }) + "\n");
   })();
 }
+takeOver(PENDING, false); // this version restarted: carry on with what it was waiting on
+setInterval(() => takeOver(HANDOVER, true), 5_000).unref(); // what an older version left behind
 
 // Runs a delivery once. A repeat waits for (or returns) the first answer.
 async function once(id: string, delivery: Delivery): Promise<Result> {

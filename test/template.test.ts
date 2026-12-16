@@ -159,3 +159,21 @@ test('a channel written with "#" reaches the world without it, and days are coun
   assert.deepEqual(channels, ["refund-approvals"]);
   assert.equal(r.body.summary, "day 13 in New York, day 14 in UTC");
 });
+
+test("a delivery waiting out an outage is handed to the next version when the old one is switched out (G16)", async () => {
+  const env = { WORLD_MCP_URL: `http://localhost:${PORT}/mcp`, APP_TOKEN: TOKEN, APP_RETRY_BUDGET_MS: "1000", APP_RETRY_EVERY_MS: "500" };
+  const v1 = await deployer.release("q", "1.0.0", appDir, { ...env, APP_VERSION: "1.0.0" });
+  down = true;
+  const delivery = { request_id: "req-switch", kind: "outage.test", virtual_now: "2026-12-14T09:00:00Z", payload: { ticket_id: "T-switch" } };
+  const r = await fetch(v1.url + "/deliver", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(delivery) });
+  assert.equal(((await r.json()) as { status: string }).status, "deferred");
+  const v2 = await deployer.release("q", "1.1.0", appDir, { ...env, APP_VERSION: "1.1.0" }); // v1 drains (1 s), stops, hands over
+  for (let i = 0; i < 40 && deployer.isRunning("q", "1.0.0"); i++) await new Promise((res) => setTimeout(res, 100));
+  assert.equal(deployer.isRunning("q", "1.0.0"), false);
+  const before = actions.length;
+  down = false;
+  for (let i = 0; i < 100 && actions.length === before; i++) await new Promise((res) => setTimeout(res, 100));
+  assert.equal(actions.length, before + 1); // done once, by 1.1.0
+  const again = await fetch(v2.url + "/deliver", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(delivery) });
+  assert.deepEqual(await again.json(), { status: "handled", summary: "done after the outage" });
+});

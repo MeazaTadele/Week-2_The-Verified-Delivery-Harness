@@ -103,6 +103,41 @@ export function moldProblems(mold: Mold, conversation: QA[]): string[] {
   return problems;
 }
 
+// A DEFAULT must not invent a business number (G57): in practice run 3 a DEFAULT rule held every
+// refund of "250 units or more" for approval, though nobody gave a limit. A rule or decision whose
+// source is a default, and whose text holds a number that appears nowhere in what the client and
+// the people said (knownText), is reported. Small counting numbers (0, 1, 2) and 100 are allowed.
+const ALLOWED_NUMBERS = new Set(["0", "1", "2", "100"]);
+export function inventedDefaults(mold: Mold, knownText: string): { id: string; numbers: string[] }[] {
+  const known = knownText.replace(/,(?=\d{3})/g, "");
+  const found: { id: string; numbers: string[] }[] = [];
+  for (const item of [...mold.rules, ...mold.decisions]) {
+    if (item.source.kind !== "default") continue;
+    const text = item.text.replace(/\b[RDS]\d+\b/g, "").replace(/,(?=\d{3})/g, "");
+    const said = (n: string) => new RegExp(`(^|[^\\d.])${n.replace(".", "\\.")}($|[^\\d])`).test(known);
+    // The same amount in the other unit counts as said: 25000 (cents) for $250, and 2.5 for 250 (cents).
+    const sameAmount = (n: string) => [Number(n) / 100, Number(n) * 100].some((v) => Number.isFinite(v) && (said(String(v)) || said(v.toFixed(2))));
+    const numbers = [...new Set(text.match(/\d+(?:\.\d+)?/g) ?? [])].filter((n) => !ALLOWED_NUMBERS.has(n) && !said(n) && !sameAmount(n));
+    if (numbers.length) found.push({ id: item.id, numbers });
+  }
+  return found;
+}
+
+// When the writer keeps an invented number after being told, that default rule is taken out of the
+// rules and kept as an open question, so the app is never built on a number nobody gave (G57).
+export function removeInventedDefaults(mold: Mold, knownText: string): string[] {
+  const invented = inventedDefaults(mold, knownText);
+  const ids = new Set(invented.map((i) => i.id));
+  for (const list of [mold.rules, mold.decisions] as { id: string; text: string }[][]) {
+    for (const item of list.filter((x) => ids.has(x.id))) {
+      mold.open_questions.push(`${item.id} was a DEFAULT with a number nobody gave (${invented.find((i) => i.id === item.id)!.numbers.join(", ")}), so it is not a rule: ${item.text}`);
+    }
+  }
+  mold.rules = mold.rules.filter((r) => !ids.has(r.id));
+  mold.decisions = mold.decisions.filter((d) => !ids.has(d.id));
+  return [...ids];
+}
+
 // A plain-text view of the mold for people (MOLD.md in the product repository).
 export function moldMarkdown(mold: Mold): string {
   const src = (s: z.infer<typeof Source>) =>
