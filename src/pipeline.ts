@@ -356,7 +356,7 @@ async function buildAndRelease(
   const home = config.home;
   const pushed = home && state.repo && options.bot && options.issue;
   // The push to GitHub runs after the switch (G69): it is awaited at the end of this function.
-  let pushing: Promise<void> = Promise.resolve();
+  let pushing: Promise<string | null> = Promise.resolve(null);
   const commit = await config.ledger.stage(info("commit", "none", "none"), async () => {
     const sha = pushed
       ? await home!.commitAndPush({ dir, fullName: state.repo!.full_name, bot: options.bot!, issue: options.issue!, runId: order.run_id, summary, pushLater: (p) => { pushing = p; p.catch(() => {}); } })
@@ -390,7 +390,8 @@ async function buildAndRelease(
   // How long the order took, from its arrival to live (G69: a change must go live before the shift ends).
   const arrived = Date.parse(order.received_at ?? "");
   if (Number.isFinite(arrived)) config.log(`order ${order.order_id}: ${options.version} live ${Math.round((Date.now() - arrived) / 1000)} s after the order arrived`);
-  await pushing.catch((e) => config.log(`pushing ${options.version} to GitHub failed: ${(e as Error).message.slice(0, 300)}`));
+  const pushedTo = await pushing.catch((e) => { config.log(`pushing ${options.version} to GitHub failed: ${(e as Error).message.slice(0, 300)}`); return null; });
+  if (pushedTo) config.log(`pushed ${options.version} to ${state.repo!.full_name}, branch ${pushedTo}${pushedTo === "main" ? "" : " (main holds an earlier run's code: P99)"}`);
 
   if (config.home && state.repo && options.issue) {
     await config.home.closeIssue(state.repo.full_name, options.issue, `Released ${options.version}${commit ? ` at ${commit}` : ""} in run ${order.run_id}.`).catch((e) => config.log(`closing the issue failed: ${(e as Error).message}`));

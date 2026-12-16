@@ -82,3 +82,34 @@ test("repo, issue and a bot commit that names its issue and run; a repeat reuses
   assert.equal(repos.get(first.full_name)!.issues[0].state, "closed");
   assert.ok(authHeaders.every((h) => h === "Bearer test-token-not-real"));
 });
+
+test("a new history that GitHub refuses on main goes to a branch named after the run (P99, G82)", async () => {
+  const repo = await home.ensureRepo("rerun-shop-app", "Refund desk");
+  const bot = await home.bot();
+  const first = join(work, "product-run1");
+  mkdirSync(first, { recursive: true });
+  writeFileSync(join(first, "product.ts"), "export const run = 1;\n");
+  await home.commitAndPush({ dir: first, fullName: repo.full_name, bot, issue: 1, runId: "aaaa1111-run-one", summary: "Release 1.0.0" });
+
+  // A second run starts a new folder (P94 moved the old one aside), so a new, unrelated history.
+  const second = join(work, "product-run2");
+  mkdirSync(second, { recursive: true });
+  writeFileSync(join(second, "product.ts"), "export const run = 2;\n");
+  let branch = "";
+  const sha = await home.commitAndPush({ dir: second, fullName: repo.full_name, bot, issue: 2, runId: "01a27f0b-ced6-7246", summary: "Release 1.0.0", pushLater: (p) => { void p.then((b) => { branch = b; }); } });
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(branch, "run-01a27f0b");
+
+  const remote = join(gitBase, `${repo.full_name}.git`);
+  const main = execFileSync("git", ["--git-dir", remote, "show", "main:product.ts"], { encoding: "utf8" });
+  assert.match(main, /run = 1/, "main keeps the first run's code");
+  const runHead = execFileSync("git", ["--git-dir", remote, "rev-parse", "run-01a27f0b"], { encoding: "utf8" }).trim();
+  assert.equal(runHead, sha, "the run's branch holds the commit the release reported");
+
+  // The change order of the same run follows on the same branch.
+  writeFileSync(join(second, "product.ts"), "export const run = 2.1;\n");
+  let branch2 = "";
+  await home.commitAndPush({ dir: second, fullName: repo.full_name, bot, issue: 3, runId: "01a27f0b-ced6-7246", summary: "Release 1.1.0", pushLater: (p) => { void p.then((b) => { branch2 = b; }); } });
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(branch2, "run-01a27f0b");
+});

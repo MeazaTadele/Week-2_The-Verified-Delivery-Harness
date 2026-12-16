@@ -80,7 +80,11 @@ export class ProductHome {
 
   // Commits everything in the product folder as the bot and pushes it. The message names the
   // issue and the run (brief item 3). Returns the commit's full sha.
-  async commitAndPush(options: { dir: string; fullName: string; bot: Bot; issue: number; runId: string; summary: string; branch?: string; pushLater?: (push: Promise<void>) => void }): Promise<string> {
+  // The push answers the branch the code went to. If GitHub refuses main because it holds another
+  // run's history (practice run 7: P94 moved the old code aside, so the new run starts a new history
+  // and GitHub answered "fetch first"), the code goes to a branch named after this run instead, and
+  // nothing on GitHub is overwritten (P99, G82). Later releases of the same run follow on that branch.
+  async commitAndPush(options: { dir: string; fullName: string; bot: Bot; issue: number; runId: string; summary: string; branch?: string; pushLater?: (push: Promise<string>) => void }): Promise<string> {
     const { dir } = options;
     const branch = options.branch ?? "main";
     const git = (args: string[], extra: string[] = [], env: Record<string, string> = {}, timeoutMs = 20_000) =>
@@ -105,11 +109,23 @@ export class ProductHome {
     const sha = await git(["rev-parse", "HEAD"]);
     // The push may be left for later (G69): a release reports itself live with the local commit's
     // id, and the push follows, so GitHub's speed never delays the switch.
-    const push = async () => {
+    const pushTo = async (to: string) => {
       try {
-        await git(["push", "-q", remote, `HEAD:refs/heads/${branch}`], [], authEnv, 90_000);
-      } catch {
-        await git(["push", "-q", remote, `HEAD:refs/heads/${branch}`], [], authEnv, 90_000); // one more try
+        await git(["push", "-q", remote, `HEAD:refs/heads/${to}`], [], authEnv, 90_000);
+      } catch (e) {
+        if (isRefusedPush(e)) throw e; // another history is there: trying again changes nothing
+        await git(["push", "-q", remote, `HEAD:refs/heads/${to}`], [], authEnv, 90_000); // one more try
+      }
+    };
+    const push = async (): Promise<string> => {
+      try {
+        await pushTo(branch);
+        return branch;
+      } catch (e) {
+        if (!isRefusedPush(e)) throw e;
+        const runBranch = runBranchName(options.runId);
+        await pushTo(runBranch);
+        return runBranch;
       }
     };
     if (options.pushLater) {
@@ -119,6 +135,16 @@ export class ProductHome {
     await push();
     return sha;
   }
+}
+
+// GitHub refused the push because the branch holds commits this history does not have.
+export function isRefusedPush(e: unknown): boolean {
+  return /\[rejected\]|fetch first|non-fast-forward/i.test(String((e as Error)?.message ?? e));
+}
+
+// "run-" and the run id's first 8 characters, e.g. "run-01a27f0b".
+export function runBranchName(runId: string): string {
+  return `run-${runId.replace(/[^A-Za-z0-9-]/g, "").slice(0, 8) || "unknown"}`;
 }
 
 // A repository name from the client's name, e.g. "Halden Trail" -> "halden-trail-app".
