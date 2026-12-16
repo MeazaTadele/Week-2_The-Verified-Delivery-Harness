@@ -30,7 +30,7 @@ export function testFileFor(c: CheckCase, moneyRepeats: number): string {
 
 // Writes one file per case into outDir (emptied first). Returns the file paths.
 export function generateTests(cases: CheckCase[], outDir: string, moneyRepeats: number): string[] {
-  rmSync(outDir, { recursive: true, force: true });
+  rmSync(outDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   mkdirSync(outDir, { recursive: true });
   return cases.map((c) => {
     const path = join(outDir, `${c.id}.test.ts`);

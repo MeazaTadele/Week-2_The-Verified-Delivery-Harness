@@ -102,7 +102,7 @@ export async function buildLoop(options: {
 }
 
 function saveBest(dir: string, bestDir: string): void {
-  rmSync(bestDir, { recursive: true, force: true });
+  rmSync(bestDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   mkdirSync(bestDir, { recursive: true });
   for (const f of PRODUCT_FILES) if (existsSync(join(dir, f))) cpSync(join(dir, f), join(bestDir, f), { recursive: true });
 }
@@ -110,7 +110,7 @@ function saveBest(dir: string, bestDir: string): void {
 function restoreBest(bestDir: string, dir: string, best: AttemptRecord | null): void {
   if (!best || !existsSync(bestDir)) return;
   for (const f of PRODUCT_FILES) {
-    rmSync(join(dir, f), { recursive: true, force: true });
+    rmSync(join(dir, f), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     if (existsSync(join(bestDir, f))) cpSync(join(bestDir, f), join(dir, f), { recursive: true });
   }
 }

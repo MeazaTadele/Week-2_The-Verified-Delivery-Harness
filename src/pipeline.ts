@@ -300,7 +300,7 @@ async function buildAndRelease(
   //    the product folder never touch the running version. Traffic switches once it is healthy.
   setState(config, order, "deploying", "deploy", `starting ${options.version}`);
   const releaseDir = join(config.dataDir, "releases", pid, options.version);
-  rmSync(releaseDir, { recursive: true, force: true });
+  rmSync(releaseDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   cpSync(dir, releaseDir, { recursive: true, filter: (src) => !/[\\/](data|\.git|node_modules)$/.test(src) && !src.endsWith("FEEDBACK.md") });
   await config.ledger.stage(info("deploy", "none", "none"), async () => {
     await config.deployer.release(pid, options.version, releaseDir, {

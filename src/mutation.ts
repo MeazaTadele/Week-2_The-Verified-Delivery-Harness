@@ -119,7 +119,8 @@ export async function runMutationTesting(options: {
       }
     } finally {
       options.deployer.stop(productId, mutant.id);
-      rmSync(dir, { recursive: true, force: true });
+      // On Windows a folder stays locked for a moment after its app stops, so try again for a few seconds (C13).
+      rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     }
     results.push({ ...mutant, caught, failed_checks: failedChecks });
   }

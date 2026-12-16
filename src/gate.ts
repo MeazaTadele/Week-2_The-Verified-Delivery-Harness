@@ -9,7 +9,7 @@
 // approvals file is given, every money check has Meaza's approval of its current text (D13).
 // Rules with no check are listed in the record but do not block the release.
 
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -63,7 +63,7 @@ function runTests(files: string[], env: Record<string, string>): Promise<Line[]>
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
-      ["--test", "--test-concurrency=1", `--test-reporter=${REPORTER}`, ...files],
+      ["--test", "--test-concurrency=1", `--test-reporter=${pathToFileURL(REPORTER).href}` /* a file:// URL: on Windows Node reads "C:\\..." as a URL with the scheme "c:" (C13) */, ...files],
       { env: cleanEnv(env), stdio: ["ignore", "pipe", "pipe"] },
     );
     let out = "";

@@ -127,10 +127,10 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
   if (!best) throw new Error(`the examiner's replies could not be read twice: ${readErrors.join(" | ")}`);
   const { cases, samples, rejected, adjusted } = best;
 
-  rmSync(join(input.storeDir, "samples"), { recursive: true, force: true });
+  rmSync(join(input.storeDir, "samples"), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   mkdirSync(join(input.storeDir, "samples"), { recursive: true });
   for (const c of samples) writeFileSync(join(input.storeDir, "samples", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
-  rmSync(join(input.storeDir, "cases"), { recursive: true, force: true });
+  rmSync(join(input.storeDir, "cases"), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   mkdirSync(join(input.storeDir, "cases"), { recursive: true });
   for (const c of cases) writeFileSync(join(input.storeDir, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
   writeFileSync(

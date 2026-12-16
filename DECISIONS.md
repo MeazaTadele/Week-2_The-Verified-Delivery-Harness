@@ -521,6 +521,14 @@ Tests now check each of these (`test/front-door.test.ts`). Checks used today: 8 
 **How it was handled:** `fileURLToPath(...)` in place of `.pathname` (it gives a correct path on both
 systems), and port 18796 for the template test. 88 tests pass on Linux.
 
+**Second round (same day):** after the first fix, 80 of 88 passed on Windows. Three more causes:
+3. The gate gave Node its check reporter as `--test-reporter=C:\...`; Node reads that as a URL with
+   the scheme "c:". It is now passed as a `file://` URL. This one stopped every gate run on Windows.
+4. Windows keeps a folder locked for a moment after the app in it stops, so deleting it failed
+   (EPERM). Every folder removal in `src/` now tries again for up to 5 seconds.
+5. Windows adds its own system names (PATH, USERNAME, TEMP and so on) to every new process. The
+   deploy test now allows exactly those names on Windows; none of them holds a key.
+
 **Where it stops holding:** I cannot run Windows from the cloud session, so only Meaza's `npm test`
 shows whether anything else is Linux-only. The lesson: run the tests on the machine the harness will
 run on before every Sim Hours run.

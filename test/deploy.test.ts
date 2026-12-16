@@ -42,7 +42,10 @@ const deliver = (requestId: string) =>
 
 test("a version gets only the environment it is given", async () => {
   const v = await deployer.start("env-check", "v1", APP, { LABEL: "v1" });
-  const keys = (await (await fetch(`${v.url}/env`)).json()) as string[];
+  const all = (await (await fetch(`${v.url}/env`)).json()) as string[];
+  // Windows adds these system names to every new process itself (C13). None of them holds a key.
+  const WINDOWS_ADDS = new Set(["HOMEDRIVE", "HOMEPATH", "LOGONSERVER", "PATH", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "TMP", "USERDOMAIN", "USERNAME", "USERPROFILE", "WINDIR"]);
+  const keys = process.platform === "win32" ? all.filter((k) => !WINDOWS_ADDS.has(k.toUpperCase())) : all;
   assert.deepEqual(keys, ["APP_DATA_DIR", "LABEL", "NODE_ENV", "PORT"]);
   deployer.stop("env-check", "v1");
 });
