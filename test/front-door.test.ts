@@ -111,6 +111,18 @@ test("deliver goes to the live version; the same request_id twice reaches the ap
   assert.equal(appCalls - before, 1);
 });
 
+test("a request id reused in a NEW run reaches the new app; it is not answered from the old run (P103, G89)", async () => {
+  // Sim Hours reuses request ids ("CK-1", "schedule-1") in every run of a scenario.
+  const d = { product_id: "product-ord-1", request_id: "req-1", kind: "ticket.created", virtual_now: "t", payload: { ticket_id: "T1" } };
+  await call("submit_order", { ...order, run_id: "run-2" });
+  store.setLive("product-ord-1", { version: "v1", url: "http://localhost:18788" });
+  const before = appCalls;
+  await call("deliver", d);
+  assert.equal(appCalls - before, 1, "the app was asked again in run-2");
+  await call("deliver", d);
+  assert.equal(appCalls - before, 1, "within run-2 the repeat is still answered from the store");
+});
+
 test("an unsigned call is refused", async () => {
   const res = await fetch(URL_, {
     method: "POST",

@@ -156,9 +156,13 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
       },
       run: async (args) => {
         const input = args as { product_id: string; request_id: string; kind: string; virtual_now: string; payload?: unknown };
-        // Seen before and finished: return the first result, change nothing.
+        // Seen before in THIS run and finished: return the first result, change nothing.
+        // Sim Hours reuses request ids such as "CK-1" and "schedule-1" in every run of a scenario,
+        // so an answer from an earlier run must never be replayed (P103, G89: practice runs 7 and 9
+        // were scored on run 4's stored answers, and the new apps were never asked).
+        const run = currentRunOf(input.product_id);
         const done = store.deliveries.get(input.request_id);
-        if (done) return ok(done.result);
+        if (done && done.run_id === run) return ok(done.result);
 
         // Seen before and still being worked on: wait for that same work.
         let work = inFlight.get(input.request_id);
@@ -174,6 +178,13 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
       },
     },
   };
+
+  // The run of the product's latest order: deliveries belong to the run that is going on now.
+  function currentRunOf(productId: string): string | null {
+    const orders = [...store.orders.values()].filter((o) => o.product_id === productId);
+    orders.sort((a, b) => String(a.received_at ?? "").localeCompare(String(b.received_at ?? "")));
+    return orders.at(-1)?.run_id ?? null;
+  }
 
   // Built fresh for every HTTP request (stateless mode); the store is what lasts.
   function buildServer(): McpServer {
@@ -221,10 +232,9 @@ export function createFrontDoor(store: Store, config: FrontDoorConfig) {
       }
     }
 
-    const order = [...store.orders.values()].find((o) => o.product_id === input.product_id);
     const record: DeliveryRecord = {
       product_id: input.product_id,
-      run_id: order?.run_id ?? null,
+      run_id: currentRunOf(input.product_id),
       kind: input.kind,
       virtual_now: input.virtual_now,
       received_at: receivedAt,

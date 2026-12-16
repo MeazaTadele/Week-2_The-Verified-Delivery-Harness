@@ -339,4 +339,7 @@ connector (not computed by us):
   answers all three scheduled jobs "handled".
 - Read through the Sim Hours connector: every delivery was answered with run 7's exact text, and
   schedule-1 got "rejected … [D1]" again, so the debrief repeated 89 (outcome 4 of 5, change 1 of 2).
-  An older relay was still running and answered them (G88, fixed by P102).
+  Cause (G89, fixed by P103): the harness's front door replayed its stored answers for request ids
+  CK-1, CK-2 and schedule-1, first stored in run 4, because Sim Hours reuses those ids in every run.
+  The new app was never asked. Runs 7 and 9 therefore both scored run 4's app. (I first blamed a
+  second relay; Meaza's relay log showed only one.)
