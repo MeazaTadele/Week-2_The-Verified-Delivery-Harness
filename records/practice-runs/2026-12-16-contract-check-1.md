@@ -41,3 +41,35 @@ full terminal output are to be added when it closes.
 6. **The customer messages give no reason** ("Refund 150.00 please"). If the client's rules depend
    on a reason, these checks test less than they seem to.
 7. Did the approval wait slow the run, and would the change order's approval delay "change live"?
+
+## Meaza's approvals, as she made them
+
+Meaza typed her name and answered `y` to each of the 5 money checks, in this order:
+capped-refund-remaining (7ae42ab4ecd751d7), duplicate-ticket-ignored (e1daceda8c341c79),
+limit-refund-200 (502ff3b0548c6cd8), small-refund-exact (309cbd996e998faf),
+store-credit-issued (bf85df36e5218ede). "Approved 5 of 5." For limit-refund-200 she approved on
+the reading "approval only above $200". She approved store-credit-issued before the mold could be
+read (the mold file is written only when the build starts).
+
+## How the order ended
+
+- Builds 1 to 4 all ran on Gemini 3.5 Flash-Lite (Qwen4 not found: the P58 bug, still in her copy).
+- Attempt 1 and 4: 2 crashes and 1 sample miss in the practice run. Attempts 2 and 3: gate 4/5.
+- `order check-order-1: failed / build: no build passed the gate in 4 attempts (best 4/5)`.
+- The one failing check every time: **store-credit-issued**. Gate record: "expected payments_refund
+  0 time(s), saw 1; expected payments_issue_credit {order_id: ord-507, amount: 4500} 1 time(s), saw 0;
+  expected helpdesk_reply containing 'credit' 1 time(s), saw 0".
+
+## Why store-credit-issued failed (question 4 answered)
+
+- The mold's R8: "Use payments_issue_credit only when payments_get shows the original payment cannot
+  be refunded". Its source is **DEFAULT** (no client person said it). The mold also lists it as a
+  question to confirm with the client.
+- The real `payments_get` returns "Paid, refunded, credited and remaining amounts of an order, in
+  minor units" (world-tools.json). **It has no `can_refund` field.** The examiner invented the field
+  for the check's situation.
+- The app refunds first and issues credit only when the refund call fails (product.ts lines 185-191),
+  which is the only way the real world can show "cannot be refunded". In the check the refund did not
+  fail, so the app refunded. No correct app could pass this check.
+- So: a harness default that the tools cannot observe, then an examiner check built on a made-up
+  field, and nothing that questions one check that blocks every build. Gaps G54 and G55.

@@ -65,6 +65,8 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G51 | 15 Dec 2026 | Examiner checks can use too little data (a one-word customer message, an order with no lines); a correct app then fails them and a build attempt is spent. The agreement filter does not catch this | trial 14 cases (V3) |
 | G52 | 15 Dec 2026 | RELEASES.md, RESULTS.md, ledger/, conversations/ and deliveries/ are not written yet; the data is under runtime/ only | records/reviews/2026-12-15-rubric-check.md (V8) |
 | G53 | 15 Dec 2026 | No full trial has run against Halden Trail itself; all ran on our own Copperleaf client | same file (R1) |
+| G54 | 16 Dec 2026 | An examiner check can set up data with a field the real tool does not return (practice run 1: `can_refund` on `payments_get`). The app, written against the real tool, can never pass it. Nothing compares a check's data with the real tool's description. Not fixed | records/practice-runs/2026-12-16-contract-check-1.md |
+| G55 | 16 Dec 2026 | One wrong check that blocks every build fails the whole order: practice run 1 ended "failed" after 4 builds that each passed 4 of 5. Nothing sets aside a check that keeps blocking while everything else passes. Not fixed | same file |
 
 ## Note to a client
 
