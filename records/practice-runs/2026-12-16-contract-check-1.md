@@ -230,3 +230,16 @@ does not name (G64).
   measured".
 - Open: which case was wrong (needs the Sim Hours debrief); why the run ended when it did (a time
   limit on the change, or the end of the scenario's traffic: not known).
+
+### Run 4 debrief (screenshot and text Meaza pasted, 16 Dec)
+
+- The one wrong case was `schedule-1` (delivery msg_cdd5f32f…), "wrong outcome", counted on both
+  outcome_correctness and change. From runtime/relay-items.jsonl: kind `schedule.daily_summary`,
+  payload {"job":"daily_summary"}, virtual_now 2026-01-05T09:04:00Z; the app (1.0.0) answered
+  "rejected": "Unknown delivery kind \"schedule.daily_summary\"; nothing was done. [D1]" (G65).
+- The two tickets CK-1 and CK-2 got one reply each asking for the exact amount (R9), dated with
+  virtual time; no payment call was made in the whole run. Both counted correct.
+- So the change axis lost its points on schedule-1, not because 1.1.0 was not live in time: with no
+  refund in the run, R14 had nothing to post.
+- The replay shows the run's traffic from 09:00 to 09:04 virtual time, then "Run ended (submitted)".
+- The Exploration tags (curiosity/effort "low") measure a person working the page; never scored.
