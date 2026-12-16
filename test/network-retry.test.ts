@@ -32,3 +32,10 @@ test("when every model fails because the network is down, the chain is tried aga
   assert.equal(reply.text, "hello");
   assert.ok(Date.now() - started >= 4_900);
 });
+
+test("a too-many-polls refusal is told apart from a broken connection (P100, G85)", async () => {
+  const { isTooManyPolls } = await import("../src/relay.ts");
+  assert.ok(isTooManyPolls('endpoint_inbox_next: {"error": {"code": "relay_too_many_polls", "message": "at most 4 long-polls at once per endpoint"}}'));
+  assert.ok(!isTooManyPolls("MCP error -32000: Connection closed"));
+  assert.ok(!isTooManyPolls("fetch failed"));
+});

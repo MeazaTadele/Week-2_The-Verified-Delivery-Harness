@@ -104,6 +104,11 @@ export async function handleItem(item: Item, h: RelayHandlers): Promise<ReplyBod
 // now records both numbers: lag_ms (our clock minus sent_at) and loop_stall_ms (the longest time
 // this process could not run anything since the previous item). A steady lag on every item, even
 // when idle, means a clock difference; a lag that comes with a stall means the relay was blocked.
+// Sim Hours refused a poll because 4 are already waiting for this endpoint (not a network fault).
+export function isTooManyPolls(message: string): boolean {
+  return /relay_too_many_polls|at most 4 long-polls/.test(message);
+}
+
 export function itemLag(item: Item, nowMs: number): number | null {
   const sent = typeof item.sent_at === "string" ? Date.parse(item.sent_at) : NaN;
   return Number.isFinite(sent) ? nowMs - sent : null;
@@ -200,11 +205,15 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
     }
   }
 
+  let tooManySince: number | null = null;
+  let lastTooManyNote = 0;
+
   async function poll(): Promise<void> {
     while (running) {
       try {
         const next = await call("endpoint_inbox_next", { wait_s: options.waitSeconds ?? 5 });
         failuresInARow = 0;
+        if (tooManySince !== null) { console.log("relay: polling normally again"); tooManySince = null; }
         const item = obj(next.item);
         if (!item) continue;
         const lag = itemLag(item, Date.now());
@@ -223,7 +232,22 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
         void respond(item, messageId).finally(() => inFlight--);
       } catch (error) {
         if (!running) return;
-        console.error(`relay: ${(error as Error).message}`);
+        const message = (error as Error).message;
+        // Sim Hours allows 4 waiting polls per endpoint. "relay_too_many_polls" is not a broken
+        // connection: the slots are taken, usually by another relay still running for this endpoint
+        // (practice run 8: reconnecting here only left more polls open). Wait longer than one poll
+        // (5 s) and say so plainly, once every 30 s (P100, G85).
+        if (isTooManyPolls(message)) {
+          tooManySince ??= Date.now();
+          if (Date.now() - lastTooManyNote > 30_000) {
+            lastTooManyNote = Date.now();
+            console.error(`relay: Sim Hours says 4 polls are already waiting for this endpoint (for ${Math.round((Date.now() - tooManySince) / 1000)} s). Is another relay still running? Close it (Ctrl+C), or run: Stop-Process -Name node, then start one relay. Waiting…`);
+          }
+          await new Promise((r) => setTimeout(r, 6000 + Math.random() * 3000));
+          continue;
+        }
+        tooManySince = null;
+        console.error(`relay: ${message}`);
         failuresInARow++;
         if (failuresInARow >= 3) await reconnect();
         await new Promise((r) => setTimeout(r, 2000)); // a short pause before trying again
