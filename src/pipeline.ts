@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { connectWorld, type WorldClient } from "./world-client.ts";
 import { discover } from "./discovery.ts";
 import { examine, markMoney, splitVisible, STAND_IN_FIXTURES } from "./examiner.ts";
-import { moneyReviewSheet, pendingApprovals } from "./check-review.ts";
+import { activeCases, askStuck, moneyReviewSheet, pendingApprovals, setAsideIds, stuckDecision } from "./check-review.ts";
 import { buildLoop, type GateOutcome, type RunningApp } from "./build-loop.ts";
 import { prepareProductDir, toolsMarkdown, deliveriesMarkdown } from "./builder.ts";
 import { runGate } from "./gate.ts";
@@ -214,7 +214,9 @@ async function buildAndRelease(
 
   // 4. Meaza approves the money checks (D13). An approval holds for a check as long as its text
   //    is unchanged, so after a change order only new or changed money checks wait.
-  await waitForApprovals(order, config, hidden, approvalsFile, checks);
+  // The mold is copied next to the sheet, so the rules can be read while approving.
+  writeFileSync(join(checks, "MOLD.md"), moldMarkdown(mold));
+  await waitForApprovals(order, config, hidden, approvalsFile, checks, exam.warnings ?? {});
 
   // 5. Two stand-in worlds made from the world's own tool list (D20):
   //    - one the builder may read (world_read), seeded only with the visible samples;
@@ -249,13 +251,15 @@ async function buildAndRelease(
       gate: async (app, version): Promise<GateOutcome> => {
         setState(config, order, "testing", "gate", `checking ${version}`);
         const record = await runGate({
-          product_id: pid, version, cases: hidden, ruleIds: mold.rules.map((r) => r.id), appUrl: app.url, worldUrl: testWorld.url,
+          // Checks a person set aside (P59, P60) no longer gate; the gate record lists them.
+          product_id: pid, version, cases: activeCases(hidden, approvalsFile), ruleIds: mold.rules.map((r) => r.id), appUrl: app.url, worldUrl: testWorld.url,
           generatedDir: join(checks, "generated", version), recordsDir: join(config.dataDir, "gate", pid), moneyRepeats: 2, approvalsFile,
         });
         setState(config, order, "building", "build", `${version}: ${record.verdict} (${record.reason})`);
         const failed = record.cases.filter((c) => !c.passed);
         return { verdict: record.verdict, passed: record.cases.length - failed.length, total: record.cases.length, failed, cases: record.cases };
       },
+      onStuck: (failed) => askAboutStuckCheck(order, config, hidden.find((c) => c.id === failed.id), failed.errors, exam.warnings?.[failed.id] ?? [], checksDir(config, pid), approvalsFile),
       log: config.log,
     });
     await Promise.all(running.map((app) => app.stop()));
@@ -353,13 +357,13 @@ async function openHome(config: PipelineConfig, order: Order, title: string, bod
   return { bot, repo: { full_name: repo.full_name, html_url: repo.html_url }, issue: issue.number };
 }
 
-async function waitForApprovals(order: Order, config: PipelineConfig, cases: CheckCase[], file: string, checks: string): Promise<void> {
+async function waitForApprovals(order: Order, config: PipelineConfig, cases: CheckCase[], file: string, checks: string, warnings: Record<string, string[]>): Promise<void> {
   const sheet = join(checks, "MONEY_CHECKS.md");
-  writeFileSync(sheet, moneyReviewSheet(cases));
+  writeFileSync(sheet, moneyReviewSheet(cases, warnings));
   const deadline = Date.now() + config.approvalWaitMs;
   let waiting = pendingApprovals(cases, file);
   if (!waiting.length) return;
-  setState(config, order, "testing", "approval", `waiting for Meaza to approve ${waiting.length} money checks: read ${sheet}, then run: npm run approve -- ${order.product_id}`);
+  setState(config, order, "testing", "approval", `waiting for Meaza to approve ${waiting.length} money checks: read ${sheet} (rules: ${join(checks, "MOLD.md")}), then run: npm run approve -- ${order.product_id}`);
   while (waiting.length) {
     if (Date.now() > deadline) throw new Error(`money checks not approved in time: ${waiting.join(", ")}`);
     config.guard.mayContinue(order.run_id);
@@ -367,6 +371,27 @@ async function waitForApprovals(order: Order, config: PipelineConfig, cases: Che
     waiting = pendingApprovals(cases, file);
   }
   config.log(`order ${order.order_id}: money checks approved`);
+}
+
+// G55, P60: the same single check failed two builds in a row. Ask Meaza: keep it, or set it aside.
+// Nothing is set aside without a person: if no answer comes in time, the check is kept.
+async function askAboutStuckCheck(order: Order, config: PipelineConfig, c: CheckCase | undefined, errors: string[], warnings: string[], root: string, approvalsFile: string): Promise<boolean> {
+  if (!c) return false;
+  const file = join(root, "stuck.json");
+  askStuck(file, c, errors, warnings);
+  setState(config, order, "testing", "approval", `check ${c.id} is the only failure on two builds in a row; read ${file}, then run: npm run approve -- ${order.product_id} (keep it or set it aside)`);
+  const deadline = Date.now() + config.approvalWaitMs;
+  while (Date.now() < deadline) {
+    config.guard.mayContinue(order.run_id);
+    const decision = stuckDecision(file, c);
+    if (decision) {
+      config.log(`order ${order.order_id}: check ${c.id}: ${decision === "set_aside" ? "set aside by a person" : "kept by a person"}`);
+      return decision === "set_aside" && setAsideIds([c], approvalsFile).includes(c.id);
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  config.log(`order ${order.order_id}: no answer about check ${c.id} in time; it is kept`);
+  return false;
 }
 
 const CHANGE_RULES = `You update a mold (the description an app is built from) for a change order from the client.

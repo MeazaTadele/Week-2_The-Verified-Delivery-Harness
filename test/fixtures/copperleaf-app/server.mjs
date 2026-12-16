@@ -74,11 +74,15 @@ async function handle(delivery) {
 
 createServer(async (req, res) => {
   if (req.url === "/health") return res.end("ok");
-  if (req.url !== "/deliver" || req.method !== "POST") return res.writeHead(404).end();
+  if ((req.url !== "/deliver" && req.url !== "/webhook") || req.method !== "POST") return res.writeHead(404).end();
   let raw = "";
   for await (const chunk of req) raw += chunk;
   try {
-    res.end(JSON.stringify(await handle(JSON.parse(raw))));
+    const body = JSON.parse(raw);
+    // A world event (approval.decided) comes on /webhook as {webhook_id, type, timestamp, data},
+    // as in the app template; it is handled like a delivery of that kind.
+    const delivery = req.url === "/webhook" ? { request_id: `webhook:${body.webhook_id}`, kind: body.type, virtual_now: body.timestamp, payload: body.data ?? {} } : body;
+    res.end(JSON.stringify(await handle(delivery)));
   } catch (error) {
     res.writeHead(500).end(JSON.stringify({ status: "rejected", summary: String(error.message) }));
   }

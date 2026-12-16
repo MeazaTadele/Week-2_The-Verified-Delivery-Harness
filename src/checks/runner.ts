@@ -29,6 +29,9 @@ export function practiceWorldAdapter(baseUrl: string): WorldAdapter {
   };
 }
 
+// World events that come as webhooks, not as deliveries (the contract page names these two).
+export const WEBHOOK_KINDS = new Set(["approval.decided", "refund.settled"]);
+
 export class CheckFailed extends Error {}
 
 export async function runCase(c: CheckCase, appUrl: string, world: WorldAdapter, attempt: number): Promise<void> {
@@ -43,10 +46,17 @@ export async function runCase(c: CheckCase, appUrl: string, world: WorldAdapter,
       virtual_now: step.virtual_now,
       payload: step.payload,
     };
-    const response = await fetch(`${appUrl}/deliver`, {
+    // An event from the world (approval.decided, refund.settled) reaches the live app on its
+    // /webhook route in Sim Hours, so a check sends it the same way (P62).
+    const viaWebhook = WEBHOOK_KINDS.has(step.kind);
+    const response = await fetch(`${appUrl}${viaWebhook ? "/webhook" : "/deliver"}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(delivery),
+      body: JSON.stringify(
+        viaWebhook
+          ? { webhook_id: delivery.request_id, type: step.kind, timestamp: step.virtual_now, data: step.payload }
+          : delivery,
+      ),
       signal: AbortSignal.timeout(60_000),
     });
     const answer = (await response.json().catch(() => ({}))) as { status?: string; summary?: string };

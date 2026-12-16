@@ -24,7 +24,9 @@ export type ExaminerInput = {
   storeDir: string; // the checks store for this product and mold version
 };
 
-export type ExaminerResult = { cases: CheckCase[]; samples: CheckCase[]; rejected: { case: unknown; reason: string }[]; adjusted: { id: string; note: string }[]; usage: Usage };
+export type ExaminerResult = { cases: CheckCase[]; samples: CheckCase[]; rejected: { case: unknown; reason: string }[]; adjusted: { id: string; note: string }[]; usage: Usage;
+  // Fields a check's data uses that the tool's description does not name (G54): shown to Meaza.
+  warnings: Record<string, string[]> };
 
 const EXAMINER_RULES = `You are an independent examiner. You write checks that decide whether an app follows its client's rules. You never see the app's code.
 Write at least one check per rule, including boundary cases (exactly on a limit, one cent or one day over), duplicate events, and anything where money moves.
@@ -37,7 +39,10 @@ Statuses (the app's answer to the delivery): "handled" means the app finished it
 Dates: every rule about days uses the delivery's virtual_now; set virtual_now and the dates in the fixtures so the day count is exactly what you are testing.
 A repeated delivery or a repeated event must change nothing a second time: expect each change once.
 Expect a call only when a rule requires it in that situation. Never demand a reply wording, a channel, a status or any other name that the mold does not state: a check may ask only for what the client's people said.
-Set "money": true when money moves or an approval is asked for. "rules" lists the rule ids the check covers. "id" uses lower case letters, digits and hyphens.
+Approval limits: when a rule says money above a limit waits for a person's approval, write money checks on BOTH sides of the limit: one exactly on the limit (no approval, paid at once), and one above it that expects the approval request once and NO payment; then, in the same check, a further step delivers the approval decision (approved) and the payment is expected exactly once.
+Customer messages in the data are realistic sentences that say what the rules need to know (the item, the reason, the amount asked for), never one word such as "damaged".
+To check an amount in a reply, match it as the reply would write it with two decimals (for example "80.00"), never a bare number that other amounts also contain.
+Set "money": true when money moves or an approval is asked for. "rules" lists only the rule ids the check really tests (usually one to three), not every rule that is touched on the way. "id" uses lower case letters, digits and hyphens.
 Shape of one check:
 {"id":"exactly-on-limit","title":"Refund exactly on the limit needs no approval","rules":["R2"],"money":true,"fixtures":{...},"steps":[{"kind":"ticket.created","payload":{...},"virtual_now":"2026-01-01T10:00:00Z","expect_status":"handled"}],"expect":[{"tool":"...","match":{...},"times":1}]}
 Also write 3 practice samples in "samples", in the same shape. They are shown to the app's builder so it learns what the deliveries and the world's data look like, and they are never used to decide a release. Make each sample a different situation from every check (other ids, amounts and dates), and cover the main kinds of delivery.
@@ -72,6 +77,10 @@ export const STAND_IN_FIXTURES = `The checks run in a stand-in world made from t
 - "match" picks which call a response answers (e.g. {"order_id": "A-1001"}); leave it {} to answer every call of that tool.
 - A tool that takes an idempotency_key changes something; it answers {"ok": true} unless you give a response for it.
   Give one when the app needs its answer (e.g. an approval request returning {"approval_id": "ap-1"}).
+- Use only fields that the tool's output_schema or description names. Never invent a field or a
+  yes/no flag the tool does not name (for example "can_refund"): the app is written against the real
+  tool and can never see it. If a rule depends on something no reading tool shows, set it up through
+  what the app can observe, such as a call that is refused (an entry in "errors").
 - "errors" makes matching calls fail first (an outage, or a service refusing), then work.
 - A reading call with no response fails with not_found, as a missing record would.`;
 
@@ -87,7 +96,7 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
 
   // One call; if many checks are rejected, or no sample survives, one more call with the reasons
   // named (P43). The better of the two answers is kept.
-  let best: { cases: CheckCase[]; samples: CheckCase[]; rejected: ExaminerResult["rejected"]; adjusted: ExaminerResult["adjusted"] } | null = null;
+  let best: { cases: CheckCase[]; samples: CheckCase[]; rejected: ExaminerResult["rejected"]; adjusted: ExaminerResult["adjusted"]; warnings: ExaminerResult["warnings"] } | null = null;
   let usage: Usage = { input_tokens: 0, output_tokens: 0 };
   let retryNote = "";
   const readErrors: string[] = [];
@@ -110,22 +119,26 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     }
     const rejected: ExaminerResult["rejected"] = [];
     const adjusted: ExaminerResult["adjusted"] = [];
-    const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading, readingInputs, moldText);
+    const warnings: ExaminerResult["warnings"] = {};
+    const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, [], reading, readingInputs, moldText, input.tools, warnings);
     // Samples may not reuse a check's id (P40).
-    const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading, readingInputs, moldText).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
-    if (!best || cases.length + samples.length > best.cases.length + best.samples.length) best = { cases, samples, rejected, adjusted };
+    const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, cases, reading, readingInputs, moldText, input.tools, {}).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+    if (!best || cases.length + samples.length > best.cases.length + best.samples.length) best = { cases, samples, rejected, adjusted, warnings };
     const offered = (parsedReply.cases ?? []).length + (parsedReply.samples ?? []).length;
     // Rules no kept check covers. A small model can write 3 checks for 15 rules (Gemini Flash-Lite
     // on 15 Dec night), so fewer than half covered also earns the second try, naming the gaps.
     const uncovered = input.mold.rules.map((r) => r.id).filter((id) => !cases.some((c) => c.rules.includes(id)));
     const fewCovered = uncovered.length * 2 > input.mold.rules.length;
-    if (rejected.length * 2 <= offered && samples.length > 0 && !fewCovered) break;
-    retryNote = `\n\nYour last answer had these problems; write all the checks and samples again, fixing them:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}${fewCovered ? `\n- these rules have no check at all: ${uncovered.join(", ")}. Write at least one check for EACH of them.` : ""}`;
+    // The riskiest rule must have its own check: in practice run 1 no check asked for an approval
+    // although the mold had an approval limit (P62).
+    const noApprovalCheck = needsApprovalCheck(input) && !hasApprovalCheck(cases, input.tools);
+    if (rejected.length * 2 <= offered && samples.length > 0 && !fewCovered && !noApprovalCheck) break;
+    retryNote = `\n\nYour last answer had these problems; write all the checks and samples again, fixing them:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}${fewCovered ? `\n- these rules have no check at all: ${uncovered.join(", ")}. Write at least one check for EACH of them.` : ""}${noApprovalCheck ? "\n- no check asks for an approval, although the rules set an approval limit: write a check above the limit that expects the approval request and no payment, then the payment once after approval.decided." : ""}`;
   }
   // The reasons are kept: in trial 13 they were thrown away, and the cause (a reply cut off at the
   // model's token limit, C12) had to be found by running it again.
   if (!best) throw new Error(`the examiner's replies could not be read twice: ${readErrors.join(" | ")}`);
-  const { cases, samples, rejected, adjusted } = best;
+  const { cases, samples, rejected, adjusted, warnings } = best;
 
   rmSync(join(input.storeDir, "samples"), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   mkdirSync(join(input.storeDir, "samples"), { recursive: true });
@@ -135,9 +148,20 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
   for (const c of cases) writeFileSync(join(input.storeDir, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
   writeFileSync(
     join(input.storeDir, "examiner-output.json"),
-    JSON.stringify({ at: new Date().toISOString(), mold_version: input.mold.version, accepted: cases.map((c) => c.id), samples: samples.map((c) => c.id), rejected, adjusted }, null, 2),
+    JSON.stringify({ at: new Date().toISOString(), mold_version: input.mold.version, accepted: cases.map((c) => c.id), samples: samples.map((c) => c.id), rejected, adjusted, warnings }, null, 2),
   );
-  return { cases, samples, rejected, adjusted, usage };
+  writeFileSync(join(input.storeDir, "field-warnings.json"), JSON.stringify(warnings, null, 2) + "\n");
+  return { cases, samples, rejected, adjusted, warnings, usage };
+}
+
+// Does the mold set an approval limit, and does the world have a tool to ask for one? (P62)
+export function needsApprovalCheck(input: Pick<ExaminerInput, "mold" | "tools">): boolean {
+  const text = JSON.stringify([input.mold.rules, input.mold.decisions]).toLowerCase();
+  return /approv/.test(text) && input.tools.some((t) => /approval/i.test(t.name) && isChangingTool(t as PublishedTool));
+}
+export function hasApprovalCheck(cases: CheckCase[], tools: ExaminerInput["tools"]): boolean {
+  const ask = new Set(tools.filter((t) => /approval/i.test(t.name) && isChangingTool(t as PublishedTool)).map((t) => t.name));
+  return cases.some((c) => c.expect.some((e) => ask.has(e.tool) && e.times >= 1));
 }
 
 // The ids in a check's deliveries that a reading tool takes but no fixture answers.
@@ -201,9 +225,42 @@ export function stripUnstated(c: CheckCase, moldText: string, adjusted: { id: st
   }
 }
 
+// The fields a check's data gives a reading tool that the real tool does not return (G54, P61).
+// In practice run 1 the examiner gave payments_get a "can_refund" flag the real tool does not have;
+// the app, written against the real tool, could never pass the check.
+//   strict: the tool publishes an output_schema and the field is not in it (the check is rejected);
+//   loose:  the tool has only a description and does not mention the field (the check is kept,
+//           with a warning for the person who approves it). Descriptions are often short (Halden's
+//           payments_get_order does not mention the delivery date), so a loose miss is not proof.
+export function unnamedFields(c: CheckCase, tools: ExaminerInput["tools"]): { strict: string[]; loose: string[] } {
+  const strict: string[] = [];
+  const loose: string[] = [];
+  const responses = ((c.fixtures as { responses?: { tool?: string; result?: unknown }[] }).responses ?? []);
+  for (const r of responses) {
+    const tool = tools.find((t) => t.name === r.tool);
+    if (!tool || !r.result || typeof r.result !== "object" || Array.isArray(r.result)) continue;
+    if (isChangingTool(tool as PublishedTool)) continue; // a changing call's answer (an id) is the check's own choice
+    const outProps = Object.keys(((tool.outputSchema as { properties?: object } | undefined)?.properties) ?? {});
+    const inputs = Object.keys(((tool.inputSchema as { properties?: object } | undefined)?.properties) ?? {});
+    const words = (tool.description ?? "").toLowerCase();
+    for (const key of Object.keys(r.result as object)) {
+      if (outProps.length) {
+        if (!outProps.includes(key)) strict.push(`${tool.name}.${key}`);
+        continue;
+      }
+      if (inputs.includes(key) || key.endsWith("_id") || key === "id") continue;
+      const k = key.toLowerCase();
+      const stem = k.replace(/(ed|s)$/, "");
+      if (words.includes(k) || words.includes(k.replace(/_/g, " ")) || (stem.length >= 4 && words.includes(stem))) continue;
+      loose.push(`${tool.name}.${key}`);
+    }
+  }
+  return { strict: [...new Set(strict)], loose: [...new Set(loose)] };
+}
+
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
-function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>, moldText: string): CheckCase[] {
+function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerResult["rejected"], adjusted: ExaminerResult["adjusted"], taken: CheckCase[], reading: Set<string>, readingInputs: Map<string, string[]>, moldText: string, tools: ExaminerInput["tools"] = [], warnings: Record<string, string[]> = {}): CheckCase[] {
   const cases: CheckCase[] = [];
   for (const candidate of raw) {
     const parsed = CheckCase.safeParse(candidate);
@@ -234,6 +291,12 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
         continue;
       }
     }
+    const fields = unnamedFields(parsed.data, tools);
+    if (fields.strict.length) {
+      rejected.push({ case: candidate, reason: `its data uses fields the tool's output_schema does not have: ${fields.strict.join(", ")}` });
+      continue;
+    }
+    if (fields.loose.length) warnings[parsed.data.id] = [`its data uses fields the tool's description does not name: ${fields.loose.join(", ")}. Check that the real tool returns them.`];
     if ([...taken, ...cases].some((c) => c.id === parsed.data.id)) {
       rejected.push({ case: candidate, reason: `duplicate id ${parsed.data.id}` });
       continue;

@@ -101,13 +101,22 @@ export function caseHash(c: CheckCase): string {
   return createHash("sha256").update(JSON.stringify(c)).digest("hex").slice(0, 16);
 }
 
-type Approvals = Record<string, { hash: string; approved_by: string; at: string }>;
+// One entry per check: Meaza's decision on the check's exact text (its fingerprint).
+// "approved" (an entry with no decision, from before 16 Dec, counts as approved) or "set_aside":
+// a set-aside check no longer gates, and the reason is kept (P59: before this, a "no" left the gate
+// waiting for ever).
+type Decision = { hash: string; approved_by: string; at: string; decision?: "approved" | "set_aside"; reason?: string };
+type Approvals = Record<string, Decision>;
 
 function readApprovals(file: string): Approvals {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Approvals) : {};
 }
+function writeApprovals(file: string, approvals: Approvals): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(approvals, null, 2) + "\n");
+}
 
-// Money checks with no approval, or whose text changed since it was approved.
+// Money checks with no decision, or whose text changed since the decision.
 export function pendingApprovals(cases: CheckCase[], file: string): string[] {
   const approvals = readApprovals(file);
   return cases.filter((c) => c.money && approvals[c.id]?.hash !== caseHash(c)).map((c) => c.id);
@@ -116,16 +125,61 @@ export function pendingApprovals(cases: CheckCase[], file: string): string[] {
 // Records that a person approved these checks exactly as they are now.
 export function approve(cases: CheckCase[], ids: string[], who: string, file: string): void {
   const approvals = readApprovals(file);
-  for (const c of cases.filter((x) => ids.includes(x.id))) approvals[c.id] = { hash: caseHash(c), approved_by: who, at: new Date().toISOString() };
+  for (const c of cases.filter((x) => ids.includes(x.id))) approvals[c.id] = { hash: caseHash(c), approved_by: who, at: new Date().toISOString(), decision: "approved" };
+  writeApprovals(file, approvals);
+}
+
+// Records that a person set these checks aside, with the reason (P59).
+export function setAside(cases: CheckCase[], ids: string[], who: string, reason: string, file: string): void {
+  const approvals = readApprovals(file);
+  for (const c of cases.filter((x) => ids.includes(x.id))) approvals[c.id] = { hash: caseHash(c), approved_by: who, at: new Date().toISOString(), decision: "set_aside", reason };
+  writeApprovals(file, approvals);
+}
+
+// The checks a person set aside (their text unchanged since).
+export function setAsideIds(cases: CheckCase[], file: string): string[] {
+  const approvals = readApprovals(file);
+  return cases.filter((c) => approvals[c.id]?.decision === "set_aside" && approvals[c.id].hash === caseHash(c)).map((c) => c.id);
+}
+
+// The checks that still gate: every check a person has not set aside.
+export function activeCases(cases: CheckCase[], file: string): CheckCase[] {
+  const aside = new Set(setAsideIds(cases, file));
+  return cases.filter((c) => !aside.has(c.id));
+}
+
+// ---- A check that keeps blocking (G55, P60) ----
+// When the same single check is the only failure on two builds in a row, the harness asks Meaza:
+// keep it (it goes on blocking) or set it aside. The question and the answer are kept in stuck.json.
+type StuckEntry = { id: string; hash: string; asked_at: string; errors: string[]; warnings: string[]; decision?: "keep" | "set_aside"; by?: string; at?: string; reason?: string };
+
+export function readStuck(file: string): StuckEntry[] {
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as StuckEntry[]) : [];
+}
+export function askStuck(file: string, c: CheckCase, errors: string[], warnings: string[]): void {
+  const all = readStuck(file).filter((e) => !(e.id === c.id && !e.decision));
+  all.push({ id: c.id, hash: caseHash(c), asked_at: new Date().toISOString(), errors: errors.map((e) => e.slice(0, 600)), warnings });
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(approvals, null, 2) + "\n");
+  writeFileSync(file, JSON.stringify(all, null, 2) + "\n");
+}
+export function answerStuck(file: string, id: string, decision: "keep" | "set_aside", who: string, reason: string): void {
+  const all = readStuck(file);
+  const open = all.find((e) => e.id === id && !e.decision);
+  if (!open) return;
+  Object.assign(open, { decision, by: who, at: new Date().toISOString(), reason });
+  writeFileSync(file, JSON.stringify(all, null, 2) + "\n");
+}
+export function stuckDecision(file: string, c: CheckCase): "keep" | "set_aside" | null {
+  const entry = readStuck(file).filter((e) => e.id === c.id && e.hash === caseHash(c)).at(-1);
+  return entry?.decision ?? null;
 }
 
 // A plain-language sheet of the money checks, for a person to read before approving.
-export function moneyReviewSheet(cases: CheckCase[]): string {
+export function moneyReviewSheet(cases: CheckCase[], warnings: Record<string, string[]> = {}): string {
   const lines = ["# Money checks to read before approving", ""];
   for (const c of cases.filter((x) => x.money)) {
     lines.push(`## ${c.id} (${c.rules.join(", ")})`, "", c.title, "");
+    for (const w of warnings[c.id] ?? []) lines.push(`- **Warning:** ${w}`);
     for (const s of c.steps) lines.push(`- Sends \`${s.kind}\` at ${s.virtual_now}${s.expect_status ? `, expects the answer "${s.expect_status}"` : ""}`);
     for (const e of c.expect) lines.push(`- Then \`${e.tool}\` ${JSON.stringify(e.match)} must happen ${e.times} time(s)`);
     lines.push(`- Fingerprint: ${caseHash(c)}`, "");

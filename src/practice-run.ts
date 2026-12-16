@@ -55,7 +55,10 @@ export function practiceProblems(lines: PracticeLine[]): string[] {
   for (const l of lines) {
     if (l.error) problems.push(`${l.request_id}: the app failed: ${l.error}`);
     else if (!STATUSES.has(String(l.answer?.status))) problems.push(`${l.request_id}: the app answered status "${l.answer?.status}", which is not handled, deferred or rejected`);
-    for (const c of l.calls) if (!c.ok) problems.push(`${l.request_id}: ${c.tool} failed: ${c.error}`);
+    // A reading call answered not_found is not a crash (G50): the sample simply did not set that
+    // record up, and the real world answers the same for an unknown id. If the app then fails,
+    // the lines above already catch it.
+    for (const c of l.calls) if (!c.ok && !/^not_found\b/.test(String(c.error))) problems.push(`${l.request_id}: ${c.tool} failed: ${c.error}`);
   }
   return problems;
 }

@@ -37,6 +37,10 @@ export async function buildLoop(options: {
   deploy: (version: string) => Promise<RunningApp>;
   gate: (app: RunningApp, version: string) => Promise<GateOutcome>;
   feedbackLevel?: FeedbackLevel; chain?: string[]; log?: (m: string) => void;
+  // A check that keeps blocking (G55, P60): asked when the same single check is the only failure on
+  // two gate runs in a row. Answers true if a person set it aside; the gate then runs again at once
+  // on the same build (the gate leaves set-aside checks out).
+  onStuck?: (failed: CaseResult) => Promise<boolean>;
 }): Promise<{ attempts: AttemptRecord[]; best: AttemptRecord | null; released: boolean }> {
   const log = options.log ?? (() => {});
   const bestDir = join(options.dir, "..", "best-version");
@@ -45,6 +49,7 @@ export async function buildLoop(options: {
   let feedback: string | undefined;
   let bestFailed: CaseResult[] = [];
   const reports = new Map<number, string>(); // attempt -> its practice report, for feedback
+  let lastLoneFailure: string | null = null; // the id of the only failed check on the last gate run
 
   for (let n = 1; n <= options.maxAttempts; n++) {
     const version = `${options.versionPrefix}-${n}`;
@@ -78,7 +83,16 @@ export async function buildLoop(options: {
           ...report.crashes.map((p) => `- ${p}`), "", report.markdown].join("\n");
         continue;
       }
-      const gate = await options.gate(app, version);
+      let gate = await options.gate(app, version);
+      const lone = gate.failed.length === 1 ? gate.failed[0] : null;
+      if (lone && lone.id === lastLoneFailure && options.onStuck) {
+        log(`attempt ${n}: check ${lone.id} is the only failure for the second time in a row; asking a person`);
+        if (await options.onStuck(lone)) {
+          gate = await options.gate(app, version);
+          log(`attempt ${n}: ${lone.id} set aside by a person; gate run again on the same build`);
+        }
+      }
+      lastLoneFailure = gate.failed.length === 1 ? gate.failed[0].id : null;
       record.gate = { verdict: gate.verdict, passed: gate.passed, total: gate.total, cases: gate.cases.map((c) => ({ id: c.id, rules: c.rules, passed: c.passed, errors: c.errors.map((e) => e.slice(0, 300)) })) };
       log(`attempt ${n}: gate ${gate.verdict} (${gate.passed}/${gate.total} checks passed)`);
       if (!best || gate.passed > (best.gate?.passed ?? -1)) {
