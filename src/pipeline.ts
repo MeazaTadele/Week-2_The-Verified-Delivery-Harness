@@ -92,6 +92,7 @@ export function archiveOldProduct(config: Pick<PipelineConfig, "dataDir" | "log"
     ["code", join(config.dataDir, "products", productId, "code")],
     ["checks", join(config.dataDir, "checks", productId)],
     ["gate records", join(config.dataDir, "gate", productId)],
+    ["releases", join(config.dataDir, "releases", productId)],
   ] as const) {
     if (!existsSync(from)) continue;
     const to = join(config.dataDir, "archive", productId, stamp, name.replace(" ", "-"));
@@ -146,6 +147,16 @@ async function newProduct(order: Order, world: WorldClient, config: PipelineConf
   const pid = order.product_id;
   // A new order starts from nothing (G75): every practice run reuses the product id, and in run 5
   // Pi started from run 4's finished code and the approval script read run 4's checks.
+  // An earlier run's version of this product may still be running (the relay restarts live
+  // versions on start, P93). Its world is gone, and a new 1.0.0 is copied into the same release
+  // folder, which Windows refuses while the old app runs from it (practice run 8: "EPERM …
+  // releases\product-check-order-1\1.0.0"). So it is stopped first (P101, G86).
+  const earlier = config.store.live.get(pid);
+  if (earlier) {
+    await config.deployer.stop(pid, earlier.version);
+    config.store.clearLive(pid);
+    config.log(`order ${order.order_id}: stopped ${pid} ${earlier.version} from an earlier run`);
+  }
   const moved = archiveOldProduct(config, pid, order.run_id);
   if (moved.length) config.log(`order ${order.order_id}: moved the earlier ${moved.join(", ")} of ${pid} aside (archive/${pid}/)`);
   // The factory token also lists the harness's own tools (view, ask_person, ...). The app never has
@@ -368,6 +379,9 @@ async function buildAndRelease(
   //    the product folder never touch the running version. Traffic switches once it is healthy.
   setState(config, order, "deploying", "deploy", `starting ${options.version}`);
   const releaseDir = join(config.dataDir, "releases", pid, options.version);
+  // A version of the same number still running from this folder is stopped before it is replaced
+  // (P101): on Windows a running app locks its folder.
+  if (config.deployer.isRunning(pid, options.version)) await config.deployer.stop(pid, options.version);
   rmSync(releaseDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   cpSync(dir, releaseDir, { recursive: true, filter: (src) => !/[\\/](data|\.git|node_modules)$/.test(src) && !src.endsWith("FEEDBACK.md") });
   await config.ledger.stage(info("deploy", "none", "none"), async () => {

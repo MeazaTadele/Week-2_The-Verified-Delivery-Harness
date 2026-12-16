@@ -9,7 +9,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startPracticeWorld } from "../src/practice-world/world.ts";
@@ -167,4 +167,25 @@ test("an order whose build never passes ends failed, with the reason", async () 
   assert.equal(o.state, "failed");
   assert.match(o.note, /no build passed the gate/);
   assert.equal(store.live.get("copperleaf")?.version, "1.1.0"); // the live version keeps serving
+});
+
+test("a new run of the same product stops the earlier run's live version before releasing (P101, G86)", async () => {
+  // Practice run 8: the relay restarted the earlier run's 1.0.0, then the new 1.0.0 could not
+  // replace its release folder on Windows (EPERM), and the order failed after a passing gate.
+  const second: PipelineConfig = {
+    ...config,
+    models: {
+      questioner: scripted([{ persona_id: "lena", question: "When do damaged books get a refund?" }, { done: true, why: "enough" }]),
+      moldWriter: scripted([mold1]),
+      examiner: scripted([{ cases, samples: [{ ...cases[1], id: "changed-mind-5" }] }]),
+    },
+  };
+  const o = { ...newOrder("new_product", "ord-1", "Refunds for damaged books."), run_id: "run-2" };
+  await runOrder(o, second);
+  assert.equal(o.state, "live", `${o.stage}: ${o.note}\n${logs.slice(-15).join("\n")}`);
+  assert.equal(store.live.get("copperleaf")?.version, "1.0.0");
+  assert.equal(deployer.isRunning("copperleaf", "1.1.0"), false, "the earlier run's version is stopped");
+  assert.ok(logs.some((l) => /stopped copperleaf 1\.1\.0 from an earlier run/.test(l)));
+  const [stamp] = readdirSync(join(work, "archive", "copperleaf")).filter((d) => d.endsWith("before-run-2"));
+  assert.ok(existsSync(join(work, "archive", "copperleaf", stamp, "releases", "1.1.0")), "its release folder is archived, not deleted");
 });

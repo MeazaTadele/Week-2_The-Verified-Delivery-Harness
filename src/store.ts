@@ -86,6 +86,11 @@ export class Store {
     );
   }
 
+  clearLive(productId: string): void {
+    this.live.delete(productId);
+    this.save("live.json", [...this.live.entries()]);
+  }
+
   setLive(productId: string, version: LiveVersion): void {
     this.live.set(productId, version);
     this.save("live.json", [...this.live.entries()]);

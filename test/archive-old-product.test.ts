@@ -13,8 +13,9 @@ test("an earlier run's code, checks and gate records are moved to archive/, noth
   writeFileSync(join(data, "products", "p1", "world-tools.json"), "[]");
   mkdirSync(join(data, "checks", "p1", "mold-v2", "cases"), { recursive: true });
   mkdirSync(join(data, "gate", "p1"), { recursive: true });
+  mkdirSync(join(data, "releases", "p1", "1.0.0"), { recursive: true });
   const moved = archiveOldProduct({ dataDir: data, log: () => {} }, "p1", "run-5");
-  assert.deepEqual(moved, ["code", "checks", "gate records"]);
+  assert.deepEqual(moved, ["code", "checks", "gate records", "releases"]);
   assert.equal(existsSync(join(data, "products", "p1", "code")), false);
   assert.equal(existsSync(join(data, "checks", "p1")), false);
   assert.equal(existsSync(join(data, "products", "p1", "world-tools.json")), true); // rewritten by the new order anyway
