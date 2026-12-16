@@ -116,6 +116,23 @@ export async function startHarness(input: { dataDir: string; log?: (m: string) =
     queues.set(order.product_id, before.then(() => runOrder(order, config)));
   };
 
+  // RETRY_ORDER=<order id>: start a failed order again, in the same Sim Hours run, if its world has
+  // not expired (P105). For a run that is still open after the harness failed an order.
+  const retryId = process.env.RETRY_ORDER;
+  if (retryId) {
+    const order = store.orders.get(retryId);
+    const expires = Date.parse(String(order?.world?.expires_at ?? ""));
+    if (!order) log(`retry: no order ${retryId} in the store`);
+    else if (order.state !== "failed") log(`retry: order ${retryId} is ${order.state}, not failed; nothing done`);
+    else if (Number.isFinite(expires) && expires < Date.now()) log(`retry: order ${retryId}'s world expired at ${order.world.expires_at}; nothing done`);
+    else {
+      log(`retry: starting order ${retryId} again in run ${order.run_id} (it failed at ${order.stage}: ${order.note})`);
+      order.state = "queued"; order.stage = ""; order.note = "";
+      store.saveOrder(order);
+      onOrder(order);
+    }
+  }
+
   const { tools } = createFrontDoor(store, {
     name: pkg.name,
     version: pkg.version,

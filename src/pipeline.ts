@@ -258,6 +258,14 @@ async function buildAndRelease(
     return { value: r, usage: r.usage, outcome: (r.rounds_run ? "passed" : "error") as "passed" | "error", note: `${r.rounds_run} prediction rounds; ${dropped} of ${allMarked.length} checks dropped${r.errors.length ? `; ${r.errors.join(" | ")}` : ""}` };
   });
   writeFileSync(join(checks, "agreement.json"), JSON.stringify({ rounds_run: agreement.rounds_run, errors: agreement.errors, records: agreement.records }, null, 2) + "\n");
+  // If the filter drops EVERY check, the filter itself is more likely wrong than every check (graded
+  // Halden attempt 1, 16 Dec: the order failed here). The checks are then all kept; the money checks
+  // still go to Meaza one by one, and she sets aside the bad ones (P104, G90).
+  if (allMarked.length && !agreement.kept.length && !(reused && reused.hidden.length)) {
+    config.log(`order ${order.order_id}: the agreement filter dropped all ${allMarked.length} checks; keeping them all for Meaza's review (P104; reasons in agreement.json)`);
+    agreement.kept = allMarked;
+    agreement.records = agreement.records.map((r) => ({ ...r, kept: true }));
+  }
   mkdirSync(join(checks, "dropped"), { recursive: true });
   for (const r of agreement.records.filter((x) => !x.kept)) {
     const from = join(checks, "cases", `${r.id}.json`);
