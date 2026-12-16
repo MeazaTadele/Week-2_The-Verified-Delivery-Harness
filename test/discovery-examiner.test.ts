@@ -109,3 +109,28 @@ test("the examiner keeps valid cases and sets aside invalid ones with the reason
   assert.equal(result.rejected.length, 3);
   assert.deepEqual(readdirSync(join(storeDir, "cases")), ["exactly-50.json"]);
 });
+
+test("checks from every examiner try are kept; a later try only fills the gaps (P70)", async () => {
+  const w = await connectWorld(`http://localhost:${PORT}/mcp`, "f");
+  const tools = await w.tools();
+  await w.close();
+  const mold = { ...goodMold, product_id: "copperleaf", version: 1, client_name: "Copperleaf Books", success: [], services: [], delivery_kinds: [], open_questions: [], changes: [] } as never;
+  const check = (id: string, rule: string) => ({
+    id, title: id, rules: [rule], money: false, fixtures: { orders: [], tickets: [] },
+    steps: [{ kind: "ticket.created", payload: { note: id }, virtual_now: "2026-12-13T10:00:00Z" }],
+    expect: [{ tool: "chat_request_approval", match: {}, times: 0 }],
+  });
+  const sample = (id: string) => ({ ...check(id, "R1"), id });
+  // First try covers only R2 (1 of 3 rules); the second covers the rest.
+  const result = await examine({
+    mold, tools, fixturesFormat: "orders, tickets", storeDir: join(work, "checks-store", "merge", "v1"),
+    examiner: scripted([
+      { cases: [check("first-r2", "R2")], samples: [sample("s1")] },
+      { cases: [check("second-r1", "R1"), check("second-r3", "R3"), check("first-r2", "R2")], samples: [] },
+    ]),
+  });
+  assert.deepEqual(result.cases.map((c) => c.id).sort(), ["first-r2", "second-r1", "second-r3"]);
+  assert.deepEqual(result.samples.map((c) => c.id), ["sample-s1"]);
+  // The repeated id from the second try is refused, not counted twice.
+  assert.ok(result.rejected.some((r) => (r.case as { id?: string }).id === "first-r2"));
+});

@@ -100,12 +100,19 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
   const moldText = JSON.stringify([input.mold.rules, input.mold.decisions, input.mold.success, input.mold.delivery_kinds]).toLowerCase();
 
   // One call; if many checks are rejected, or no sample survives, one more call with the reasons
-  // named (P43). The better of the two answers is kept.
+  // named (P43). Since practice run 2 (16 Dec, P70) the checks of every try are kept together:
+  // a later try writes checks only for the rules still without one and redoes the rejected ones,
+  // instead of rewriting everything and keeping only the better of two answers. Up to 3 tries.
   let best: { cases: CheckCase[]; samples: CheckCase[]; rejected: ExaminerResult["rejected"]; adjusted: ExaminerResult["adjusted"]; warnings: ExaminerResult["warnings"] } | null = null;
+  const kept: CheckCase[] = [];
+  let keptSamples: CheckCase[] = [];
+  const allRejected: ExaminerResult["rejected"] = [];
+  const allAdjusted: ExaminerResult["adjusted"] = [];
+  const allWarnings: ExaminerResult["warnings"] = {};
   let usage: Usage = { input_tokens: 0, output_tokens: 0 };
   let retryNote = "";
   const readErrors: string[] = [];
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
     const reply = await input.examiner(
       [
         { role: "system", content: EXAMINER_RULES },
@@ -125,11 +132,18 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     const rejected: ExaminerResult["rejected"] = [];
     const adjusted: ExaminerResult["adjusted"] = [];
     const warnings: ExaminerResult["warnings"] = {};
-    const taken = (input.takenIds ?? []).map((id) => ({ id }) as CheckCase);
-    const cases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, taken, reading, readingInputs, moldText, input.tools, warnings);
+    const taken = [...(input.takenIds ?? []).map((id) => ({ id }) as CheckCase), ...kept, ...keptSamples];
+    const newCases = acceptCases(parsedReply.cases ?? [], ruleIds, rejected, adjusted, taken, reading, readingInputs, moldText, input.tools, warnings);
     // Samples may not reuse a check's id (P40).
-    const samples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, [...taken, ...cases], reading, readingInputs, moldText, input.tools, {}).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
-    if (!best || cases.length + samples.length > best.cases.length + best.samples.length) best = { cases, samples, rejected, adjusted, warnings };
+    const newSamples = acceptCases(parsedReply.samples ?? [], ruleIds, rejected, adjusted, [...taken, ...newCases], reading, readingInputs, moldText, input.tools, {}).map((c) => ({ ...c, id: c.id.startsWith("sample-") ? c.id : `sample-${c.id}` }));
+    kept.push(...newCases);
+    if (newSamples.length > keptSamples.length) keptSamples = newSamples;
+    allRejected.push(...rejected);
+    allAdjusted.push(...adjusted);
+    Object.assign(allWarnings, warnings);
+    const cases = kept;
+    const samples = keptSamples;
+    best = { cases, samples, rejected: allRejected, adjusted: allAdjusted, warnings: allWarnings };
     const offered = (parsedReply.cases ?? []).length + (parsedReply.samples ?? []).length;
     // Rules no kept check covers. A small model can write 3 checks for 15 rules (Gemini Flash-Lite
     // on 15 Dec night), so fewer than half covered also earns the second try, naming the gaps.
@@ -140,7 +154,7 @@ export async function examine(input: ExaminerInput): Promise<ExaminerResult> {
     // although the mold had an approval limit (P62).
     const noApprovalCheck = needsApprovalCheck(input) && !hasApprovalCheck(cases, input.tools);
     if (rejected.length * 2 <= offered && samples.length > 0 && !fewCovered && !noApprovalCheck) break;
-    retryNote = `\n\nYour last answer had these problems; write all the checks and samples again, fixing them:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}${fewCovered ? `\n- these rules have no check at all: ${uncovered.join(", ")}. Write at least one check for EACH of them.` : ""}${noApprovalCheck ? "\n- no check asks for an approval, although the rules set an approval limit: write a check above the limit that expects the approval request and no payment, then the payment once after approval.decided." : ""}`;
+    retryNote = `\n\nThese checks are already accepted and kept: ${kept.map((c) => c.id).join(", ") || "none"}. Do not repeat them or their ids. Write NEW checks for what is missing below, and fix the rejected ones${samples.length ? "" : ", plus 3 samples"}:\n${rejected.map((r) => `- ${(r.case as { id?: string })?.id ?? "(no id)"}: ${r.reason.slice(0, 200)}`).join("\n")}${samples.length ? "" : "\n- no usable practice sample"}${fewCovered ? `\n- these rules have no check at all: ${uncovered.join(", ")}. Write at least one check for EACH of them.` : ""}${noApprovalCheck ? "\n- no check asks for an approval, although the rules set an approval limit: write a check above the limit that expects the approval request and no payment, then the payment once after approval.decided." : ""}`;
   }
   // The reasons are kept: in trial 13 they were thrown away, and the cause (a reply cut off at the
   // model's token limit, C12) had to be found by running it again.
@@ -172,13 +186,18 @@ export function hasApprovalCheck(cases: CheckCase[], tools: ExaminerInput["tools
 }
 
 // The ids in a check's deliveries that a reading tool takes but no fixture answers.
-export function unreadableIds(c: CheckCase, responses: { tool?: string; match?: Record<string, unknown> }[], readingInputs: Map<string, string[]>): string[] {
+// An id that the check's own data hands out (for example an approval_id returned by the approval
+// request, then named by approval.decided) is not missing: it comes from the world within the check.
+// Practice run 2 (16 Dec) lost its approval-path check to this rule before (P69).
+export function unreadableIds(c: CheckCase, responses: { tool?: string; match?: Record<string, unknown>; result?: unknown }[], readingInputs: Map<string, string[]>): string[] {
   const missing: string[] = [];
+  const handedOut = JSON.stringify(responses.map((r) => r.result ?? null));
   for (const step of c.steps) {
     for (const [key, value] of Object.entries(step.payload ?? {})) {
       if (!key.endsWith("_id") || typeof value !== "string") continue;
       const tools = [...readingInputs].filter(([, inputs]) => inputs.includes(key)).map(([name]) => name);
       if (!tools.length) continue; // no reading tool takes this id
+      if (handedOut.includes(JSON.stringify(value))) continue; // the check's own data gave this id out
       const answered = responses.some((r) => tools.includes(String(r.tool)) && (r.match?.[key] === undefined || r.match[key] === value));
       if (!answered) missing.push(`${key} ${value} (${tools.join(" or ")})`);
     }
@@ -292,7 +311,7 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
     // that id, the fixtures must answer it (P43). In the fourth pipeline trial the checks gave the
     // order but not the ticket the delivery named, so every app failed on its first read.
     if (responses) {
-      const missing = unreadableIds(parsed.data, responses as { tool?: string; match?: Record<string, unknown> }[], readingInputs);
+      const missing = unreadableIds(parsed.data, responses as { tool?: string; match?: Record<string, unknown>; result?: unknown }[], readingInputs);
       if (missing.length) {
         rejected.push({ case: candidate, reason: `no fixture answers ${missing.join(", ")}, which the delivery names` });
         continue;

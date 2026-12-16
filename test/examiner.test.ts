@@ -21,6 +21,14 @@ test("a check that expects a refund or an approval is money, whatever the examin
   assert.equal(isMoneyCheck({ ...base, expect: [{ tool: "helpdesk_reply", match: { body: { contains: "R9" } }, times: 1 }] } as never), false);
 });
 
+test("an id the check's own data hands out is not missing (P69: the approval path)", () => {
+  const c = { id: "x", title: "t", rules: ["R5"], money: true, fixtures: {}, expect: [],
+    steps: [{ kind: "approval.decided", payload: { approval_id: "ap-99", decision: "approved" }, virtual_now: "2026-01-01T00:00:00Z" }] } as never;
+  const inputs = new Map([["teamchat_get_approval", ["approval_id"]]]);
+  assert.deepEqual(unreadableIds(c, [{ tool: "teamchat_request_approval", match: {}, result: { approval_id: "ap-99" } }], inputs), []);
+  assert.equal(unreadableIds(c, [{ tool: "teamchat_request_approval", match: {}, result: { approval_id: "ap-1" } }], inputs).length, 1);
+});
+
 test("a delivery's ids must be answerable by the world's reading tools (P43)", () => {
   const c = { id: "x", title: "t", rules: ["R1"], money: true, fixtures: {}, expect: [],
     steps: [{ kind: "ticket.created", payload: { ticket_id: "T1", order_id: "O1" }, virtual_now: "2026-01-01T00:00:00Z" }] } as never;

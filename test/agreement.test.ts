@@ -27,6 +27,13 @@ test("a reading tool with a money word in its name is not money (payments_get_or
   assert.deepEqual(outcomeOf(c).money, [30]);
 });
 
+test("the same amount in cents and in dollars is not a disagreement (P68)", () => {
+  const c: CheckCase = { ...r9, steps: r9.steps.map((s) => ({ ...s, expect_status: undefined })), expect: [{ tool: "payments_refund", match: { amount: 25000 }, times: 1 }] };
+  assert.deepEqual(disagreements(outcomeOf(c), { id: "r9", money: [250] }), []);
+  assert.deepEqual(disagreements(outcomeOf(c), { id: "r9", money: [25000] }), []);
+  assert.equal(disagreements(outcomeOf(c), { id: "r9", money: [200] }).length, 1);
+});
+
 test("a prediction that differs is reported in plain words", () => {
   const d = disagreements(outcomeOf(r9), { id: "r9", statuses: ["deferred"], money: [], approval_requested: true });
   assert.equal(d.length, 2); // status and money; the check says nothing about approval

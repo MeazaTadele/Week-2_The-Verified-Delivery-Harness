@@ -68,7 +68,12 @@ export function disagreements(check: Outcome, p: Prediction): string[] {
     const predicted = [...p.money].map(Number).sort((a, b) => a - b);
     const sameCount = check.money.length === predicted.length;
     // An amount the check leaves open (NaN) matches any predicted amount.
-    const sameAmounts = sameCount && known.every((m) => predicted.some((q) => Math.abs(q - m) < 0.005));
+    // The same amount in another unit is not a disagreement: the world's tools count in cents
+    // (minor units) while the rules say "$250", and practice run 2 (16 Dec) dropped a correct check
+    // because both predictions said 250 for the check's 25000 (P68). A factor of exactly 100 either
+    // way is read as cents against dollars.
+    const same = (m: number, q: number) => Math.abs(q - m) < 0.005 || Math.abs(q * 100 - m) < 0.5 || Math.abs(q - m * 100) < 0.5;
+    const sameAmounts = sameCount && known.every((m) => predicted.some((q) => same(m, q)));
     if (!sameAmounts) out.push(`money: check says ${JSON.stringify(check.money)}, prediction says ${JSON.stringify(predicted)}`);
   }
   if (check.approval !== null && typeof p.approval_requested === "boolean" && p.approval_requested !== check.approval) {
@@ -93,7 +98,7 @@ function prompt(moldText: string, cases: CheckCase[]): string {
     `The cases:\n${JSON.stringify(situations)}\n\n` +
     "For EVERY case answer:\n" +
     '{"predictions": [{"id": "<case id>", "statuses": ["handled" | "deferred" | "rejected", ... one per delivery, in order], ' +
-    '"money": [every amount the app pays, refunds or credits in this case, in the units the data uses; [] if none], ' +
+    '"money": [every amount the app pays, refunds or credits in this case, in the units the world\'s tools use (if the data counts in cents or minor units, answer in cents, e.g. 25000 for $250.00); [] if none], ' +
     '"approval_requested": true | false}]}\n' +
     '"deferred" means the app accepted the delivery and waits (for example for an approval); "handled" means it finished its work, ' +
     'including a polite refusal or a handoff to a person; "rejected" means it could not process the delivery at all.'

@@ -100,3 +100,16 @@ the order failed, as advised).
     would use a third of it. To ask the staff or on Ask Swan before the graded run.
   - `personas.reply_timeout_s` 20: a client person has 20 s to answer a discovery question.
   - "recorded on another engine version": the run was graded on engine 0.48.1; noted only.
+
+## Practice run 2 (16 Dec, run 01a27e1a…): what happened
+
+- The relay first started nothing: Sim Hours sent `check-order-1` again, and the front door treated
+  it as a repeat of run 1's order. Fixed (P67); the run was ended and a new one started.
+- In the new run: discovery passed, then "the agreement filter dropped every check".
+  - The examiner wrote 3 checks and 3 samples. Kept: `refund-exactly-250`. Rejected:
+    `refund-above-250-approval-flow` (approval id `ap-99` "not answered", though the check's own
+    approval request returns it: P69) and `reject-unparseable-amount` (order `o3` with no payment
+    data: a fair rejection). Sample `sample-2` had no data for any reading tool.
+  - The agreement filter dropped `refund-exactly-250`: "check says [25000], prediction says [250]"
+    in both predictions: cents against dollars (P68).
+  - Too few checks for about 11 rules: P70.
