@@ -31,3 +31,16 @@ test("ids and empty answers", () => {
   for (const v of [{}, [], "", null, undefined]) assert.equal(isEmptyAnswer(v), true);
   assert.equal(isEmptyAnswer({ text: "x" }), false);
 });
+
+test("pages listed with a plain \"id\" are read with the family's reading tool (graded attempt 2)", async () => {
+  const calls: string[] = [];
+  const world = {
+    call: async (tool: string, args: Record<string, unknown> = {}) => {
+      calls.push(`${tool} ${JSON.stringify(args)}`);
+      if (tool === "policy_list") return { pages: [{ id: "returns-v1", title: "Returns" }] };
+      return { text: "R1 ..." };
+    },
+  };
+  await readWorldSamples(world, tools);
+  assert.deepEqual(calls, ['policy_list {}', 'policy_read {"page_id":"returns-v1"}']);
+});

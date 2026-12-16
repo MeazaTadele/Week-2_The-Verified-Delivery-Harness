@@ -23,14 +23,14 @@ const IDS_PER_KEY = 3;
 
 const required = (t: Tool) => ((t.inputSchema as { required?: string[] })?.required ?? []);
 
-// Every value of a key that ends in "_id" anywhere in an answer, in order, without repeats.
+// Every value of a key "id" or ending in "_id" anywhere in an answer, in order, without repeats.
 export function idsIn(answer: unknown): Map<string, string[]> {
   const found = new Map<string, string[]>();
   const walk = (v: unknown) => {
     if (Array.isArray(v)) return v.forEach(walk);
     if (v && typeof v === "object") {
       for (const [k, x] of Object.entries(v)) {
-        if (k.endsWith("_id") && (typeof x === "string" || typeof x === "number")) {
+        if ((k === "id" || k.endsWith("_id")) && (typeof x === "string" || typeof x === "number")) {
           const list = found.get(k) ?? [];
           if (!list.includes(String(x))) list.push(String(x));
           found.set(k, list);
@@ -65,10 +65,16 @@ export async function readWorldSamples(world: Caller, tools: Tool[], log: (m: st
   for (const t of reading.filter((t) => required(t).length === 0 && /list/.test(t.name))) {
     const answer = await call(t.name, {});
     if (answer == null) continue;
-    // 2. The tools that take exactly one id named in that answer (page_id -> policy_read).
+    // 2. The tools that take exactly one id named in that answer (page_id -> policy_read). A plain
+    //    "id" (graded Halden attempt 2: policy_list's pages carry "id", not "page_id", so no page
+    //    was read and the checks faked the policy again) goes to a reading tool of the same family
+    //    (policy_list -> policy_*) whose one required input ends in "_id".
+    const family = t.name.split("_")[0];
     for (const [key, values] of idsIn(answer)) {
-      for (const next of reading.filter((r) => required(r).length === 1 && required(r)[0] === key)) {
-        for (const value of values.slice(0, IDS_PER_KEY)) await call(next.name, { [key]: value });
+      const targets = reading.filter((r) => r.name !== t.name && required(r).length === 1 &&
+        (required(r)[0] === key || (key === "id" && required(r)[0].endsWith("_id") && r.name.split("_")[0] === family)));
+      for (const next of targets) {
+        for (const value of values.slice(0, IDS_PER_KEY)) await call(next.name, { [required(next)[0]]: value });
       }
     }
   }
