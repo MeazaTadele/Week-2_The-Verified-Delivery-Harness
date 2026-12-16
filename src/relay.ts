@@ -177,7 +177,7 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
   async function poll(): Promise<void> {
     while (running) {
       try {
-        const next = await call("endpoint_inbox_next", { wait_s: options.waitSeconds ?? 20 });
+        const next = await call("endpoint_inbox_next", { wait_s: options.waitSeconds ?? 5 });
         const item = obj(next.item);
         if (!item) continue;
         const lag = itemLag(item, Date.now());
@@ -202,7 +202,10 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
     }
   }
 
-  const loops = Array.from({ length: Math.min(options.pollers ?? 2, 4) }, () => poll());
+  // 4 polls of 5 s each (G76): in practice run 5 items were taken up to about 6 s after they were
+  // sent (beyond the laptop's clock offset), so a 5 s health check and a 10 s submit_order expired.
+  // 4 pollers x 12 polls a minute = 48 polls a minute, inside the relay's 4-at-once and 600-a-minute limits.
+  const loops = Array.from({ length: Math.min(options.pollers ?? 4, 4) }, (_, i) => new Promise<void>((r) => setTimeout(r, i * 1250)).then(poll));
   return {
     stop: async () => {
       running = false;

@@ -8,7 +8,7 @@
 // no longer gates. Either decision is tied to the check's exact text (its fingerprint), so a check
 // that changes later must be decided again. The harness waits for this before building.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { answerStuck, approve, caseHash, pendingApprovals, moneyReviewSheet, readStuck, setAside } from "../src/check-review.ts";
@@ -25,8 +25,9 @@ if (!existsSync(root)) {
   console.error(`no checks for ${productId} in ${root}`);
   process.exit(1);
 }
-// The newest mold version's checks: mold-v1, mold-v2, ...
-const newest = readdirSync(root).filter((d) => /^mold-v\d+$/.test(d)).sort((a, b) => Number(a.slice(6)) - Number(b.slice(6))).at(-1);
+// The mold version the pipeline wrote last (G75: by time, not by number, so a folder left over
+// from an earlier run with a higher number is never read instead).
+const newest = readdirSync(root).filter((d) => /^mold-v\d+$/.test(d)).sort((a, b) => statSync(join(root, a)).mtimeMs - statSync(join(root, b)).mtimeMs).at(-1);
 if (!newest) {
   console.error(`no mold-v* folder in ${root}`);
   process.exit(1);

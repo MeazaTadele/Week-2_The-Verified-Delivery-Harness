@@ -82,6 +82,31 @@ const productFile = (config: PipelineConfig, productId: string) => join(config.d
 const productDir = (config: PipelineConfig, productId: string) => join(config.dataDir, "products", productId, "code");
 const checksDir = (config: PipelineConfig, productId: string) => join(config.dataDir, "checks", productId);
 
+// Moves an earlier run's code, checks and gate records of this product id to archive/<id>/<time>/,
+// so a new order is built from nothing and judged only by its own checks (G75). Nothing is deleted.
+export function archiveOldProduct(config: Pick<PipelineConfig, "dataDir" | "log">, productId: string, runId: string): string[] {
+  const stamp = `${new Date().toISOString().replace(/[:.]/g, "-")}-before-${runId.replace(/[^A-Za-z0-9-]/g, "_")}`;
+  const moved: string[] = [];
+  for (const [name, from] of [
+    ["code", join(config.dataDir, "products", productId, "code")],
+    ["checks", join(config.dataDir, "checks", productId)],
+    ["gate records", join(config.dataDir, "gate", productId)],
+  ] as const) {
+    if (!existsSync(from)) continue;
+    const to = join(config.dataDir, "archive", productId, stamp, name.replace(" ", "-"));
+    mkdirSync(join(to, ".."), { recursive: true });
+    try {
+      renameSync(from, to);
+    } catch {
+      // A folder still in use (Windows) is copied, then emptied as far as it can be.
+      cpSync(from, to, { recursive: true });
+      rmSync(from, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    }
+    moved.push(name);
+  }
+  return moved;
+}
+
 function loadProduct(config: PipelineConfig, productId: string): ProductState | null {
   const file = productFile(config, productId);
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as ProductState) : null;
@@ -118,6 +143,10 @@ export async function runOrder(order: Order, config: PipelineConfig): Promise<vo
 
 async function newProduct(order: Order, world: WorldClient, config: PipelineConfig): Promise<void> {
   const pid = order.product_id;
+  // A new order starts from nothing (G75): every practice run reuses the product id, and in run 5
+  // Pi started from run 4's finished code and the approval script read run 4's checks.
+  const moved = archiveOldProduct(config, pid, order.run_id);
+  if (moved.length) config.log(`order ${order.order_id}: moved the earlier ${moved.join(", ")} of ${pid} aside (archive/${pid}/)`);
   // The factory token also lists the harness's own tools (view, ask_person, ...). The app never has
   // them in the shift, so neither the builder nor the stand-in world sees them (C11, cause E: the
   // built app called ask_person to hand a ticket over).

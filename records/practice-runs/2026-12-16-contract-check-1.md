@@ -264,3 +264,23 @@ Checked and fine: the relay takes items in parallel (2 pollers, up to 32 in flig
 request or event id returns the first answer; money calls carry keys from stable parts; policy pages
 are read in full during discovery; a change build starts from the live code (fresh: false); the
 checks can simulate an outage ("errors" fixtures); cost is not scored in Halden Trail.
+
+## Practice run 5 (16 Dec, started about 13:00 UTC)
+
+From the relay output and commands Meaza pasted (not computed by us):
+
+- Before the run: two health checks expired, the endpoint card showed endpoint_timeout (6443 ms).
+  An earlier run (3:50 PM local) closed at 0, started while the relay was not answering. Then a
+  health check was accepted, and the run started.
+- Every item logged 89 to 95 s after sent_at with 0 s stall; one at 89 s was accepted: the laptop
+  clock is about 85 to 90 s ahead (G76, explains G67). submit_order's reply expired (10 s limit),
+  but the run went on.
+- The approval script first read run 4's mold-v2 ("nothing to do"); Meaza renamed it to
+  run4-mold-v2, then approved 3 of 4 money checks: ambiguous-amount-ask (R6 says "confirm"),
+  refund-exceeds-remaining, schedule-jobs-no-action; set aside rejected-approval-flow ("demands
+  an approval subject and the status value \"closed\", which the rules do not fix (G62, open
+  question on status names)").
+- The mold's R7 (DEFAULT) gates every refund on approval (G77). The gate held 3 checks (G78).
+- Build 1.0.0 started while she approved (P81 worked: approval was done before the build ended,
+  263 s). Try-1 blocked 1/3: ambiguous-amount-ask (no reply containing "confirm") and
+  schedule-jobs-no-action (daily_summary "rejected … [D1]", run 4's code: G75).
