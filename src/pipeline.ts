@@ -40,6 +40,7 @@ import type { Store, Order, OrderState } from "./store.ts";
 import type { ProductHome, Bot } from "./product-home.ts";
 import { gitAsync } from "./product-home.ts";
 import { loadCases, type CheckCase } from "./checks/case.ts";
+import { contractChecks } from "./contract-checks.ts";
 
 type Named = ChatFn & { lastModel?: () => string };
 
@@ -257,9 +258,13 @@ async function buildAndRelease(
   const split = splitVisible(marked);
   // Reused checks keep the side they were on: a hidden check never becomes visible to the builder.
   const hidden = [...(reused?.hidden ?? []), ...split.hidden];
+  // The harness's own contract checks (P97): every scheduled kind must be answered "handled".
+  for (const c of contractChecks(mold)) if (!hidden.some((h) => h.id === c.id)) hidden.push(c);
   // What the builder may see: the examiner's practice samples (never used by the gate, P40) and
   // the few non-money checks split off as samples (P34).
   const visible = [...exam.samples, ...(reused?.visible ?? []), ...split.visible];
+  // The builder may see the contract checks too: they come from the public contract, not the mold.
+  for (const c of contractChecks(mold)) if (!visible.some((v) => v.id === `sample-${c.id}`)) visible.push({ ...c, id: `sample-${c.id}` });
   writeFileSync(join(checks, "split.json"), JSON.stringify({ visible: visible.map((c) => c.id), hidden: hidden.map((c) => c.id) }, null, 2) + "\n");
 
   // 4. Meaza approves the money checks (D13). An approval holds for a check as long as its text

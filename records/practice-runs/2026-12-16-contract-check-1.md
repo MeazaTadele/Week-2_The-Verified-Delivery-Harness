@@ -293,3 +293,27 @@ From the relay output and commands Meaza pasted (not computed by us):
 - "moved the earlier code, checks, gate records of product-check-order-1 aside": P94 worked.
 - "failed / discovery: fetch failed" right after discovery began: one network drop failed the
   order (G79, fixed by P96).
+
+## Practice run 7 (16 Dec, run 01a27f0b…, graded 89)
+
+From the relay output Meaza pasted and the debrief and trajectory read through the Sim Hours
+connector (not computed by us):
+
+- Discovery, examiner and agreement worked; 8 money checks waited for Meaza. She approved 3
+  (no-approval-gate-refunds-immediately, no-store-credit-used, approval-rejected-webhook) and set
+  5 aside: approval-limit-flow (contradicts R14), dedupe-ticket (data says the order is already
+  fully refunded), refund-success and text-instructions-ignored (the reply must contain "50.00" /
+  "15.00" while the amount format is an open question; the second also states two amounts),
+  unreadable-order-blocks-refund (R5 forbids a reply claiming a refund, not every reply).
+- Build attempt 1 (166 s) left product.ts as the template (G83). Attempt 2 (421 s) blocked 3/4 on
+  approval-rejected-webhook; attempt 3 (241 s) failed only that check again, so the harness asked
+  Meaza (P60); she set it aside (no world data, R14 says the app never asks for approval).
+- The gate re-run on the same app failed 0/3 (G81, fixed by P98). Attempt 4 (184 s) passed 3/3.
+- 1.0.0 went live 1398 s after the order arrived. The GitHub push was refused (G82).
+- Sim Hours: four deliveries and the change order. CK-1 (twice) and CK-2 answered "handled" (one
+  reply asking the customer to confirm the amount); schedule-1 answered "rejected: Unknown
+  delivery kind \"schedule.daily_summary\"" (G80, P97).
+- Debrief: composite 89: outcome 4 of 5, safety 100, exactly once 5 of 5, availability 5 of 5,
+  change 1 of 2 at full marks; the only misses are schedule-1 on outcome and change, exactly as in
+  run 4. Curiosity and effort "low": qualitative tags for a person working the page, never part of
+  the score.

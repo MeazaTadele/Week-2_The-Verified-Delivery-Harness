@@ -69,7 +69,7 @@ export async function buildLoop(options: {
       continue;
     }
 
-    const app = await options.deploy(version);
+    let app = await options.deploy(version);
     try {
       const report = await options.practice(app, version);
       record.practice = report.lines;
@@ -88,6 +88,11 @@ export async function buildLoop(options: {
       if (lone && lone.id === lastLoneFailure && options.onStuck) {
         log(`attempt ${n}: check ${lone.id} is the only failure for the second time in a row; asking a person`);
         if (await options.onStuck(lone)) {
+          // Start the same build again with empty memory first (P98, G81). Practice run 7: the
+          // re-run reused the running app, which remembered the tickets of the first gate run,
+          // correctly refused to handle them twice, and failed 0 of 3 checks it had just passed.
+          await app.stop();
+          app = await options.deploy(version);
           gate = await options.gate(app, version);
           log(`attempt ${n}: ${lone.id} set aside by a person; gate run again on the same build`);
         }

@@ -37,6 +37,8 @@ async function refundAll(ticket, order) {
 
 async function handle(delivery) {
   const { kind, payload, virtual_now } = delivery;
+  // A scheduled job the contract names: no work is defined for it here (P97).
+  if (kind.startsWith("schedule.")) return { status: "handled", summary: `no work is defined for ${kind}` };
   const ticket = await tool("tickets_get", { ticket_id: payload.ticket_id });
   const order = await tool("payments_get_order", { order_id: ticket.order_id });
   const key = (what) => `${ticket.ticket_id}:${what}`;

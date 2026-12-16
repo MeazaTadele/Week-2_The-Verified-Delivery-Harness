@@ -128,8 +128,8 @@ test("a new order runs to a live 1.0.0 and mark_build_complete", async () => {
   assert.ok(!existsSync(join(work, "products", "copperleaf", "code", "cases")));
   // The examiner's practice sample is shown to the builder; the checks themselves are not.
   const split = JSON.parse(readFileSync(join(work, "checks", "copperleaf", "mold-v1", "split.json"), "utf8"));
-  assert.deepEqual(split.visible, ["sample-changed-mind-2"]);
-  assert.deepEqual(split.hidden.sort(), ["not-damaged", "small-refund"]);
+  assert.deepEqual(split.visible, ["sample-changed-mind-2", "sample-contract-daily-summary-is-handled", "sample-contract-weekly-report-is-handled", "sample-contract-packing-report-is-handled"]);
+  assert.deepEqual(split.hidden.sort(), ["contract-daily-summary-is-handled", "contract-packing-report-is-handled", "contract-weekly-report-is-handled", "not-damaged", "small-refund"]);
   // Every stage wrote a ledger line.
   const stages = readFileSync(join(work, "ledger", "copperleaf.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l).stage);
   for (const s of ["discovery", "examiner", "implement", "deploy"]) assert.ok(stages.includes(s), `no ${s} in ${stages}`);
