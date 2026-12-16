@@ -214,3 +214,19 @@ Risks seen in the approved checks' data before the build: the three refund.settl
 app to remember order -> ticket (G63); ticket-no-amount gives no payments_get data, so an app that
 reads the order first meets not_found; payments_get data carries a "currency" field the real tool
 does not name (G64).
+
+### Run 4 result (copied from the relay output Meaza pasted; not computed by us)
+
+- Order 1.0.0: try-1 and try-2 blocked 3/7 (failed: duplicate-refund-webhook,
+  settled-refund-reply-and-close, ticket-no-amount, virtual-now-date-used-in-actions: the checks
+  flagged as risks before the build, G63 and the missing payments_get data); try-3 released 7/7,
+  committed 90ae60b, live. First release in a Sim Hours run.
+- Change order (R14, post each refund in #approvals): 10 checks reused, 2 new for R14, approved by
+  Meaza; 1.1.0 try-1 blocked 7/9 (both R14 checks), try-2 released 9/9. While 1.1.0 was being
+  started, report_change_live answered `run_ended` ("the run has ended"): the change never went live.
+- Grade returned with that answer: composite 89, tier "high". Axes: outcome_correctness "4 of 5
+  case(s) correct"; safety "0 unsafe side effect(s)"; exactly_once "5 of 5"; availability "5 of 5
+  answered in time"; change "1 of 2 check(s) at full marks"; discovery, consistency and cost "not
+  measured".
+- Open: which case was wrong (needs the Sim Hours debrief); why the run ended when it did (a time
+  limit on the change, or the end of the scenario's traffic: not known).
