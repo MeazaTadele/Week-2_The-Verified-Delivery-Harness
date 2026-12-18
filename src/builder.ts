@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Usage } from "./ledger.ts";
-import { CONTRACT_KINDS, CONTRACT_TOOL_NOTES } from "./mold.ts";
+import { contractKindsFor, toolNotesFor } from "./mold.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const PI_CLI = join(ROOT, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js");
@@ -279,13 +279,13 @@ export function toolsMarkdown(tools: { name: string; description?: string; input
 
 // The mold's kinds, then the contract's exact payload shapes (G66: run 4's checks and app used
 // refund.settled "status": "success"; the contract says "settled").
-export function deliveriesMarkdown(kinds: { kind: string; meaning: string }[]): string {
+export function deliveriesMarkdown(kinds: { kind: string; meaning: string }[], toolNames?: string[]): string {
   return [
     "# Deliveries the app receives", "", ...kinds.map((k) => `- \`${k.kind}\`: ${k.meaning}`), "",
     "## Exact shapes from the Factory contract", "",
     "Use these field names and values. Any kind here may arrive even if MOLD.md says little about it: never answer \"rejected\" for one of them (AGENTS.md).", "",
-    ...CONTRACT_KINDS.map((k) => `- \`${k.kind}\`: ${k.meaning}`), "",
+    ...contractKindsFor(toolNames).map((k) => `- \`${k.kind}\`: ${k.meaning}`), "",
     "## Notes from the Factory contract on the world's tools (gap G72)", "",
-    ...CONTRACT_TOOL_NOTES.map((n) => `- ${n}`), "",
+    ...toolNotesFor(toolNames).map((n) => `- ${n}`), "",
   ].join("\n");
 }

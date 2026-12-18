@@ -118,3 +118,18 @@ test("a DEFAULT may not invent a business number; it becomes an open question (G
   assert.equal(m.rules.some((r) => r.id === "R3"), false);
   assert.match(m.open_questions.at(-1)!, /R3 was a DEFAULT with a number nobody gave \(250\)/);
 });
+
+// P118: a client whose world has no help desk, approvals or refunds gets none of Halden's kinds.
+import { contractKindsFor, toolNotesFor } from "../src/mold.ts";
+test("contract kinds and tool notes follow the client's tools", () => {
+  const other = ["orders_list", "orders_get", "inventory_adjust", "crm_note"];
+  const kinds = contractKindsFor(other).map((k) => k.kind);
+  assert.ok(!kinds.includes("ticket.created") && !kinds.includes("approval.decided") && !kinds.includes("refund.settled"));
+  assert.ok(kinds.includes("schedule.daily_summary"));
+  assert.ok(!toolNotesFor(other).some((n) => n.includes("helpdesk_get_ticket") || n.includes("payments_refund")));
+  const halden = ["helpdesk_get_ticket", "teamchat_request_approval", "payments_refund"];
+  assert.deepEqual(contractKindsFor(halden).map((k) => k.kind), contractKindsFor().map((k) => k.kind));
+  const m: Mold = { product_id: "p", version: 2, client_name: "c", purpose: "x", rules: [], decisions: [], success: [], delivery_kinds: [{ kind: "order.placed", meaning: "x" }], open_questions: [], changes: [] };
+  ensureContractKinds(m, undefined, ["order.placed"]);
+  assert.deepEqual(m.delivery_kinds.map((d) => d.kind), ["order.placed"]);
+});

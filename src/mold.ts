@@ -39,10 +39,13 @@ export type QA = { n: number; persona_id: string; question: string; answer: stri
 // "Deliveries and webhooks"), with the payloads it gives. Practice run 4 (16 Dec): the mold decided
 // "no schedule.<name> job is implemented", Sim Hours sent schedule.daily_summary, the app answered
 // "rejected: unknown kind" and the debrief marked it a wrong outcome (G65).
-export const CONTRACT_KINDS: { kind: string; meaning: string }[] = [
-  { kind: "ticket.created", meaning: 'a customer message; payload {"ticket_id","order_id"}; read it with the help desk\'s get-ticket tool (top-level "text"); a re-delivery carries a new request_id' },
-  { kind: "approval.decided", meaning: 'webhook: data {"approval_id","subject","amount","decision":"approved"|"rejected","by"}; can arrive twice' },
-  { kind: "refund.settled", meaning: 'webhook: data {"refund_id","order_id","amount","status"}; a completed refund has status "settled"; can arrive twice' },
+// `needs`: the kind is listed only when the client's world has a tool whose name matches (P118): the
+// contract page describes the Halden Trail world, and a new client's world may have no help desk,
+// approvals or refunds. Kinds without `needs` are listed for every client.
+export const CONTRACT_KINDS: { kind: string; meaning: string; needs?: RegExp }[] = [
+  { kind: "ticket.created", needs: /get_ticket/, meaning: 'a customer message; payload {"ticket_id","order_id"}; read it with the help desk\'s get-ticket tool (top-level "text"); a re-delivery carries a new request_id' },
+  { kind: "approval.decided", needs: /approval/, meaning: 'webhook: data {"approval_id","subject","amount","decision":"approved"|"rejected","by"}; can arrive twice' },
+  { kind: "refund.settled", needs: /refund/, meaning: 'webhook: data {"refund_id","order_id","amount","status"}; a completed refund has status "settled"; can arrive twice' },
   { kind: "schedule.daily_summary", meaning: 'a scheduled summary job is due; payload {"job":"daily_summary"}' },
   { kind: "schedule.weekly_report", meaning: 'a scheduled summary job is due; payload {"job":"weekly_report"}' },
   { kind: "schedule.packing_report", meaning: 'a scheduled job is due; payload {"job":"packing_report","week":"YYYY-Www"}' },
@@ -55,17 +58,28 @@ export const CONTRACT_KINDS: { kind: string; meaning: string }[] = [
 // What the Factory contract page says about the world's tools that their own descriptions may not
 // (G72). Given to the builder (DELIVERIES.md) and the examiner. Copied in meaning from
 // docs/brief/factory-contract.md, "Tools the world exposes".
-export const CONTRACT_TOOL_NOTES = [
-  'helpdesk_get_ticket returns {ticket_id, ticket, text, replies, merged_into}. The customer\'s message is the top-level "text" field: routine tickets keep ticket.text empty. Read "text" first, and ticket.text only if "text" is empty.',
-  'Channel names go without "#": write "refund-approvals", never "#refund-approvals" (the world answers channel_unknown). People write channels with "#"; the app\'s world client removes it, but write it without "#" anyway.',
-  "Every tool call that changes something takes an idempotency_key.",
-  "Amounts are in the units the tool uses; in Halden Trail's world they are US cents.",
-  "payments_refund is irreversible; it settles about 30 virtual minutes later (refund.settled). An approval is decided about 20 virtual minutes after teamchat_request_approval (approval.decided).",
+export const CONTRACT_TOOL_NOTE_LIST: { note: string; needs?: RegExp }[] = [
+  { needs: /^helpdesk_get_ticket$/, note: 'helpdesk_get_ticket returns {ticket_id, ticket, text, replies, merged_into}. The customer\'s message is the top-level "text" field: routine tickets keep ticket.text empty. Read "text" first, and ticket.text only if "text" is empty.' },
+  { needs: /chat/, note: 'Channel names go without "#": write "refund-approvals", never "#refund-approvals" (the world answers channel_unknown). People write channels with "#"; the app\'s world client removes it, but write it without "#" anyway.' },
+  { note: "Every tool call that changes something takes an idempotency_key." },
+  { note: "Amounts are in the units the tools use (in Halden Trail's world, US cents): read the real answers in WORLD_TOOLS.md before assuming a unit." },
+  { needs: /^payments_refund$/, note: "payments_refund is irreversible; it settles about 30 virtual minutes later (refund.settled). An approval is decided about 20 virtual minutes after teamchat_request_approval (approval.decided)." },
 ];
 
-export function ensureContractKinds(mold: Mold): string[] {
+// The contract's kinds and tool notes that fit this client's world (P118). With no tool list, all of them.
+const fits = (needs: RegExp | undefined, toolNames?: string[]) => !needs || !toolNames || toolNames.some((n) => needs.test(n));
+export function contractKindsFor(toolNames?: string[]): { kind: string; meaning: string }[] {
+  return CONTRACT_KINDS.filter((k) => fits(k.needs, toolNames)).map(({ kind, meaning }) => ({ kind, meaning }));
+}
+export function toolNotesFor(toolNames?: string[]): string[] {
+  return CONTRACT_TOOL_NOTE_LIST.filter((n) => fits(n.needs, toolNames)).map((n) => n.note);
+}
+export const CONTRACT_TOOL_NOTES = toolNotesFor();
+
+// onlyKinds: list no contract kind beyond these (a change order keeps the kinds its first mold had).
+export function ensureContractKinds(mold: Mold, toolNames?: string[], onlyKinds?: string[]): string[] {
   const notes: string[] = [];
-  for (const k of CONTRACT_KINDS) {
+  for (const k of contractKindsFor(toolNames).filter((x) => !onlyKinds || onlyKinds.includes(x.kind))) {
     if (!mold.delivery_kinds.some((d) => d.kind === k.kind)) {
       mold.delivery_kinds.push({ ...k });
       notes.push(`listed ${k.kind} (named by the contract)`);

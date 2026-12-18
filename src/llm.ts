@@ -154,7 +154,8 @@ export function chain(links: { name: string; chat: ChatFn }[], list = "chain"): 
         recordMove(list, link.name, next, String((error as Error).message));
       }
     }
-    throw lastError;
+    // Every model skipped (keys refused earlier in the run) leaves no error: throw a real one (G103).
+    throw lastError ?? new Error(`${list}: no model left to try (every key was refused earlier in this run)`);
   }) as ChatFn & { lastModel: () => string };
   // When every model failed only because the network was down (G79: practice run 6 failed on one
   // "fetch failed"), the whole chain is tried again after a pause: 5, 15 and 30 s.

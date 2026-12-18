@@ -320,7 +320,7 @@ async function buildAndRelease(
     const sampleNote = visible.length
       ? `\nPractice samples (what the practice run sends; world_read shows their data): ${visible.map((c) => `\`${c.id}\` ${c.title}`).join("; ")}.\n`
       : "";
-    prepareProductDir(dir, { mold: moldMarkdown(mold), worldTools: toolsMarkdown(tools, worldSamples), deliveries: deliveriesMarkdown(mold.delivery_kinds) + sampleNote });
+    prepareProductDir(dir, { mold: moldMarkdown(mold), worldTools: toolsMarkdown(tools, worldSamples), deliveries: deliveriesMarkdown(mold.delivery_kinds, tools.map((t) => t.name)) + sampleNote });
 
     setState(config, order, "building", "build", `building ${options.version}`);
     const loop = config.buildLoop ?? buildLoop;
@@ -343,6 +343,7 @@ async function buildAndRelease(
           // Checks a person set aside (P59, P60) no longer gate; the gate record lists them.
           product_id: pid, version, cases: activeCases(hidden, approvalsFile), ruleIds: mold.rules.map((r) => r.id), appUrl: app.url, worldUrl: testWorld.url,
           generatedDir: join(checks, "generated", version), recordsDir: join(config.dataDir, "gate", pid), moneyRepeats: 2, approvalsFile,
+          webhookKinds: mold.delivery_kinds.filter((d) => /^\s*webhook/i.test(d.meaning)).map((d) => d.kind),
         });
         setState(config, order, "building", "build", `${version}: ${record.verdict} (${record.reason})`);
         const failed = record.cases.filter((c) => !c.passed);
@@ -537,7 +538,7 @@ export async function updateMold(mold: Mold, conversation: QA[], order: Pick<Ord
     if (parsed.success) {
       const problems = moldProblems(parsed.data, conversation);
       if (!problems.length) {
-        ensureContractKinds(parsed.data); // a change keeps every contract kind and its rule (G65)
+        ensureContractKinds(parsed.data, undefined, mold.delivery_kinds.map((d) => d.kind)); // a change keeps every contract kind it had, and its rule (G65, P118)
         return { mold: parsed.data, usage };
       }
       feedback = `\n\nYour last answer had these problems; fix them: ${problems.join("; ")}`;

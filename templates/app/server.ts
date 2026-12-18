@@ -186,8 +186,12 @@ createServer(async (req, res) => {
     if (req.method === "POST" && req.url === "/webhook") {
       const w = await body(req);
       const data = (w.data ?? {}) as Record<string, unknown>;
-      // A duplicate event can come with a new webhook id, so the event's own id is preferred.
-      const eventId = data.approval_id ?? data.refund_id ?? data.event_id ?? w.webhook_id;
+      // A duplicate event can come with a new webhook id, so the event's own id is preferred: the
+      // field named after the event ("approval.decided" -> approval_id), then event_id or id, then
+      // the first field ending in "_id" (P118: a new client's events have other names).
+      const own = `${String(w.type).split(".")[0]}_id`;
+      const firstId = Object.keys(data).find((k) => k.endsWith("_id"));
+      const eventId = data[own] ?? data.approval_id ?? data.refund_id ?? data.event_id ?? data.id ?? (firstId ? data[firstId] : undefined) ?? w.webhook_id;
       const delivery: Delivery = { request_id: `webhook:${String(w.webhook_id)}`, kind: String(w.type), virtual_now: String(w.timestamp ?? ""), payload: data };
       return send(200, await once(`event:${String(w.type)}:${String(eventId)}`, delivery));
     }

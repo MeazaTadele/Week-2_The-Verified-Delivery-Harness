@@ -31,6 +31,7 @@ export type GateInput = {
   moneyRepeats: number;
   label?: string; // e.g. "mutant-3", written into the record's file name
   approvalsFile?: string; // if given, money checks must be approved by a person (D13)
+  webhookKinds?: string[]; // kinds the world sends as webhooks, from the mold (P118)
 };
 
 export type CaseResult = { id: string; rules: string[]; money: boolean; attempts: boolean[]; passed: boolean; errors: string[] };
@@ -85,7 +86,7 @@ function runTests(files: string[], env: Record<string, string>): Promise<Line[]>
 export async function runGate(input: GateInput): Promise<GateRecord> {
   const started = new Date();
   const files = generateTests(input.cases, input.generatedDir, input.moneyRepeats);
-  const lines = await runTests(files, { CHECK_APP_URL: input.appUrl, CHECK_WORLD_URL: input.worldUrl });
+  const lines = await runTests(files, { CHECK_APP_URL: input.appUrl, CHECK_WORLD_URL: input.worldUrl, CHECK_WEBHOOK_KINDS: (input.webhookKinds ?? []).join(",") });
 
   const cases: CaseResult[] = input.cases.map((c) => {
     const mine = lines.filter((l) => l.name.startsWith(`${c.id} :: attempt`));

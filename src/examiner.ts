@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { CheckCase } from "./checks/case.ts";
 import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
-import { CONTRACT_KINDS, CONTRACT_TOOL_NOTES, type Mold } from "./mold.ts";
+import { contractKindsFor, toolNotesFor, type Mold } from "./mold.ts";
 import type { Usage } from "./ledger.ts";
 
 export type ExaminerInput = {
@@ -71,8 +71,8 @@ export function inputPack(input: Omit<ExaminerInput, "examiner" | "storeDir">): 
       decisions: mold.decisions.map((d) => ({ id: d.id, text: d.text })),
       success: mold.success.map((s) => ({ id: s.id, text: s.text })),
       delivery_kinds: mold.delivery_kinds,
-      contract_kinds: CONTRACT_KINDS,
-      contract_tool_notes: CONTRACT_TOOL_NOTES,
+      contract_kinds: contractKindsFor(input.tools.map((t) => t.name)),
+      contract_tool_notes: toolNotesFor(input.tools.map((t) => t.name)),
       world_tools: input.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema, output_schema: t.outputSchema })),
       fixtures_format: input.fixturesFormat,
       examples: input.examples ?? [],
@@ -438,7 +438,9 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
 // been shown to the builder and skipped Meaza's reading. A check counts as money when the examiner
 // says so, or when it expects (or forbids) a call to a tool that moves money or asks to, or a call
 // with an amount.
-const MONEY_TOOL = /refund|credit|payment|pay_|approval|exchange|replacement|label|charge|payout/i;
+// P118: wider than Halden's words, because a new client may move money in other ways (an invoice,
+// a transfer, a purchase order, a discount, a fee, a deposit).
+const MONEY_TOOL = /refund|credit|payment|pay_|approval|exchange|replacement|label|charge|payout|invoice|transfer|purchase|discount|fee|deposit|reimburse|compensat|voucher|coupon|bill/i;
 export function isMoneyCheck(c: CheckCase): boolean {
   return c.money || c.expect.some((e) => MONEY_TOOL.test(e.tool) || "amount" in (e.match as Record<string, unknown>));
 }

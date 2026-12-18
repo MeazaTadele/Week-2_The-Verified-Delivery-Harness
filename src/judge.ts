@@ -86,7 +86,8 @@ export function startJudge(options: { chat: ChatFn & { lastModel?: () => string 
       options.onJudgement?.({ question, options: choices, answer, model: options.chat.lastModel?.() ?? "unknown", usage, seconds: (Date.now() - t0) / 1000 });
       send(200, { answer });
     } catch (error) {
-      send(502, { error: (error as Error).message.slice(0, 300) });
+      // Never let a strange error (not an Error, or none) crash the harness that hosts the judge (G103).
+      send(502, { error: String((error as Error | undefined)?.message ?? error ?? "unknown error").slice(0, 300) });
     }
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => {

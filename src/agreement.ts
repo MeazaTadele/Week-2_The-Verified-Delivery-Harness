@@ -23,7 +23,7 @@ import { parseJsonReply } from "./llm.ts";
 import type { CheckCase } from "./checks/case.ts";
 
 // Tools that move money (approvals are compared separately). Same family of words as MONEY_TOOL.
-const PAYS = /refund|credit|payment|pay_|exchange|replacement|charge|payout/i;
+const PAYS = /refund|credit|payment|pay_|exchange|replacement|charge|payout|invoice|transfer|purchase|discount|fee|deposit|reimburse|compensat|voucher|coupon|bill/i;
 const APPROVAL = /approval/i;
 // Reading tools never move money, even when their name holds a money word (payments_get_order).
 const READS = /(^|_)(get|find|search|list|read|view|lookup)(_|$)/i;

@@ -29,8 +29,12 @@ export function practiceWorldAdapter(baseUrl: string): WorldAdapter {
   };
 }
 
-// World events that come as webhooks, not as deliveries (the contract page names these two).
+// World events that come as webhooks, not as deliveries. The contract page names these two; a new
+// client's world can have others, so the gate also passes the mold's webhook kinds in
+// CHECK_WEBHOOK_KINDS (P118: the Friday client is not Halden).
 export const WEBHOOK_KINDS = new Set(["approval.decided", "refund.settled"]);
+export const isWebhookKind = (kind: string) =>
+  WEBHOOK_KINDS.has(kind) || (process.env.CHECK_WEBHOOK_KINDS ?? "").split(",").map((k) => k.trim()).includes(kind);
 
 export class CheckFailed extends Error {}
 
@@ -71,7 +75,7 @@ export async function runCase(original: CheckCase, appUrl: string, world: WorldA
     };
     // An event from the world (approval.decided, refund.settled) reaches the live app on its
     // /webhook route in Sim Hours, so a check sends it the same way (P62).
-    const viaWebhook = WEBHOOK_KINDS.has(step.kind);
+    const viaWebhook = isWebhookKind(step.kind);
     const response = await fetch(`${appUrl}${viaWebhook ? "/webhook" : "/deliver"}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
