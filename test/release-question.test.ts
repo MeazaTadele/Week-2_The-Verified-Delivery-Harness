@@ -52,3 +52,12 @@ test("the sheet warns on the last attempt that a rebuild means no app goes live"
   assert.equal(attemptOf("1.0.0-try-3"), 3);
   assert.equal(attemptOf("1.1.0"), 1);
 });
+
+// P125: a paid key with its limit used up moves the builder to the next (free) model.
+import { OUT_OF_CREDIT } from "../src/builder.ts";
+test("OpenRouter's out-of-credit answers are recognised, other errors are not", () => {
+  assert.ok(OUT_OF_CREDIT.test("402 This request requires more credits, or fewer max_tokens"));
+  assert.ok(OUT_OF_CREDIT.test("403 Key limit exceeded"));
+  assert.ok(!OUT_OF_CREDIT.test("429 rate limit exceeded, retry in 10s"));
+  assert.ok(!OUT_OF_CREDIT.test("401 User not found"));
+});

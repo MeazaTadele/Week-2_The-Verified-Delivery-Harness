@@ -39,6 +39,10 @@ export const BUILDER_CHAIN = process.env.BUILDER_CHAIN?.split(",").map((m) => m.
   "nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b",
 ];
 
+// A paid key whose spending limit is used up (P125: OpenRouter answers 402, "more credits" or "key
+// limit exceeded"). It will not come back before the limit resets, so the model is skipped for the
+// rest of the run and the next one (the free Qwen) builds instead.
+export const OUT_OF_CREDIT = /\b402\b|more credits|insufficient credits|credit limit|key limit|payment required/i;
 const UNAVAILABLE = /\b(429|503)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|quota|rate.?limit|overloaded|high demand|billing|queue/i;
 
 export type PiRun = {
@@ -245,6 +249,12 @@ export async function build(options: { dir: string; agentDir: string; feedback?:
       skipUntil.set(model, Date.now() + 24 * 60 * 60_000);
       log(`build: ${model} refused the key (${run.error.slice(0, 120)}); check its key in .env; next model`);
       recordMove("builder", model, nextAfter(model), `key refused: ${run.error}`);
+      continue;
+    }
+    if (run.error && OUT_OF_CREDIT.test(run.error)) {
+      skipUntil.set(model, Date.now() + 24 * 60 * 60_000);
+      log(`build: ${model} is out of credit (${run.error.slice(0, 120)}); next model for the rest of the run`);
+      recordMove("builder", model, nextAfter(model), `out of credit: ${run.error}`);
       continue;
     }
     if (run.unavailable) {

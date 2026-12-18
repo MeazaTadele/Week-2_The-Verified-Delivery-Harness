@@ -374,7 +374,7 @@ async function buildAndRelease(
       const seconds = a.build_seconds;
       const now = new Date();
       config.ledger.write({
-        ...info("implement", "pi", a.model), usage, cost_usd: 0, cost_note: "free tier (D11); provider list price not charged",
+        ...info("implement", "pi", a.model), usage, cost_usd: 0, cost_note: a.model.startsWith("openrouter/") ? "paid through OpenRouter (P125); the price is not worked out here: see the key's usage on OpenRouter" : "free tier (D11); provider list price not charged",
         started_at: new Date(now.getTime() - seconds * 1000).toISOString(), ended_at: now.toISOString(), seconds,
         outcome: a.gate?.verdict === "release" ? "passed" : "failed", commit: null,
         note: `attempt ${a.attempt} (${a.version}): ${a.gate ? `gate ${a.gate.passed}/${a.gate.total} ${a.gate.verdict}` : `no gate: ${a.problems[0] ?? "crashed in practice"}`}`,

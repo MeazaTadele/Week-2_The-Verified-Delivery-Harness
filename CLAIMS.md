@@ -121,6 +121,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G107 | 18 Dec 2026 | During the Sim Hours outage the relay crashed on every start (uncaught 502 on the first connection), and the change order that was building was lost on restart, so the change cases were served by 1.0.0. | P123: the first connection is retried; cut-off orders resume once the relay is connected. | fixed; to confirm on the next run |
 | G108 | 18 Dec 2026 | The gate released an app that moved no money: every check that expected a refund or credit had been set aside (they could not be passed, because the examiner's data lacked fields such as meal prices), and the 4 checks left could all be passed by an app that does nothing. The gate listed 17 rules with no check (R8 missing-item refund among them) and still said "release". | P124 (Meaza chose option b): such a release now waits for her answer (release or rebuild). | fixed; to confirm on the next run |
 | G109 | 18 Dec 2026 | The judge's log keeps the question and the answer but not the text it was asked about, so an empty text (G106) could only be found through the app's `calls.jsonl`. | Not fixed. | open |
+| G110 | 18 Dec 2026 | Builds on the paid OpenRouter model (P125) are recorded in the ledger with cost 0 and a note; RESULTS.md therefore does not show what they cost. | Not fixed: the cost is on the key's OpenRouter usage page. | open |
 
 ## Note to a client
 
