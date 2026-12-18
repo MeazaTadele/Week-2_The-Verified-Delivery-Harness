@@ -167,7 +167,20 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
     await c.connect(transport);
     return c;
   };
-  let client = await open();
+  // G107: during the Sim Hours outage the first connect answered 502, the error was not caught, and
+  // the relay crashed on every start (and once with a Windows assertion). Now the first connect is
+  // tried again with growing waits until Sim Hours answers; the live apps keep running meanwhile.
+  let first: Client | undefined;
+  for (let attempt = 1; !first; attempt++) {
+    try {
+      first = await open();
+    } catch (error) {
+      const wait = Math.min(5 * attempt, 30);
+      console.error(`relay: Sim Hours did not answer the connection (${String((error as Error)?.message ?? error).split("\n")[0].slice(0, 120)}); trying again in ${wait} s`);
+      await new Promise((r) => setTimeout(r, wait * 1000));
+    }
+  }
+  let client: Client = first;
 
   // Keep the relay's own tool list, so we can read the exact schemas it uses.
   const listed = await client.listTools();
@@ -355,4 +368,5 @@ if (isMain(import.meta.url)) {
     },
   });
   console.log("relay connected; waiting for items");
+  harness.resumeInterrupted();
 }

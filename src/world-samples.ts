@@ -12,6 +12,7 @@
 // samples help the examiner, they never stop an order.
 
 import { isChangingTool, type PublishedTool } from "./stand-in-world.ts";
+import { withFlatCopy, withoutEnvelope } from "../templates/app/world.ts";
 
 export type WorldSample = { tool: string; args: Record<string, unknown>; answer: unknown };
 type Tool = { name: string; inputSchema: unknown };
@@ -53,7 +54,8 @@ export async function readWorldSamples(world: Caller, tools: Tool[], log: (m: st
   const call = async (tool: string, args: Record<string, unknown>) => {
     if (samples.length >= MAX_CALLS) return null;
     try {
-      const answer = await world.call(tool, args);
+      // The same unwrapping the app's own world client does (G106), so the builder sees the shape the app gets.
+      const answer = withFlatCopy(withoutEnvelope(tool, await world.call(tool, args)));
       samples.push({ tool, args, answer: shorten(answer) });
       return answer;
     } catch (error) {

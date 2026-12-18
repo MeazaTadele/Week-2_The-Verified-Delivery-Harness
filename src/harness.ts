@@ -137,6 +137,23 @@ export async function startHarness(input: { dataDir: string; log?: (m: string) =
     }
   }
 
+  // G107 (Larkspur run 1): Sim Hours went down, the supervisor restarted the relay, and the change
+  // order that was building was lost (only RETRY_ORDER's order was started again). So once the relay
+  // is connected again, every order a restart cut off mid-way (not live, not failed, world not
+  // expired) is started again by itself, one queue per product as usual.
+  const IN_PROGRESS = new Set(["queued", "discovering", "building", "testing", "deploying"]);
+  const resumeInterrupted = () => {
+    for (const order of [...store.orders.values()].sort((a, b) => a.received_at.localeCompare(b.received_at))) {
+      if (!IN_PROGRESS.has(order.state) || order.order_id === retryId) continue;
+      const expires = Date.parse(String(order.world?.expires_at ?? ""));
+      if (!Number.isFinite(expires) || expires < Date.now()) continue;
+      log(`resume: starting order ${order.order_id} again in run ${order.run_id} (a restart cut it off while ${order.state} at ${order.stage})`);
+      order.state = "queued"; order.stage = ""; order.note = "";
+      store.saveOrder(order);
+      onOrder(order);
+    }
+  };
+
   const { tools } = createFrontDoor(store, {
     name: pkg.name,
     version: pkg.version,
@@ -170,7 +187,7 @@ export async function startHarness(input: { dataDir: string; log?: (m: string) =
     }
   };
 
-  return { tools, store, deployer, onWebhook, stop: () => { deployer.stopAll(); judge.server.close(); } };
+  return { tools, store, deployer, onWebhook, resumeInterrupted, stop: () => { deployer.stopAll(); judge.server.close(); } };
 }
 
 export async function restoreLive(store: Store, deployer: Deployer, dataDir: string, judgeUrl: string, log: (m: string) => void): Promise<string[]> {

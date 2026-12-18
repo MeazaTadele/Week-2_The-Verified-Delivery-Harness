@@ -50,6 +50,27 @@ export function withFlatCopy(answer: unknown): unknown {
   return { ...flat, ...answer };
 }
 
+// The live world, called with the app's token, wraps every answer in an envelope:
+//   {"ok": true, "data": {"status": "ok", "replayed": false, "response": {...the answer...}, "tool": "..."}, "error": null, "grade": null}
+// Gap G106 (Larkspur run 1, composite 67): the app read "text" at the top of helpdesk_get_ticket's
+// answer, found nothing, sent the judge an empty text, and every ticket got the "generic" reply: no
+// refund or credit moved in the whole run. The stand-in world the gate uses has no envelope, so no
+// check could see it. So here the envelope is taken off: the app's code gets the answer itself. An
+// envelope that reports a failure is raised as an error, so a refused refund is never taken for a
+// success. An answer with no envelope is returned unchanged.
+export function withoutEnvelope(name: string, answer: unknown): unknown {
+  if (!isPlain(answer) || !("ok" in answer) || !("data" in answer) || !("error" in answer)) return answer;
+  const failed = (detail: unknown) => {
+    const text = typeof detail === "string" ? detail : JSON.stringify(detail);
+    return new WorldError(`${name}: ${text}`, TRANSIENT.test(text));
+  };
+  if (answer.ok === false || (answer.error !== null && answer.error !== undefined && answer.error !== false)) throw failed(answer.error ?? answer);
+  const data = answer.data;
+  if (!isPlain(data) || !("response" in data)) return data;
+  if (typeof data.status === "string" && /error|fail|denied|refused|rejected|invalid/i.test(data.status)) throw failed(data.error ?? data.response ?? data.status);
+  return data.response;
+}
+
 // How long one call keeps trying while a service is down (waits 1, 2, 4, 8, 8 ... s). After that the
 // error goes up marked transient, and the app answers the delivery "deferred" and tries it again
 // later (server.ts, gap G70). Kept well inside a delivery's deadline (60 s by default).
@@ -81,12 +102,14 @@ export class World {
         const result = reply.result ?? {};
         const text = (result.content ?? []).map((c: { text?: string }) => c.text ?? "").join("");
         if (result.isError) throw new WorldError(`${name}: ${text}`, TRANSIENT.test(text));
-        if (result.structuredContent) return withFlatCopy(result.structuredContent);
+        if (result.structuredContent) return withFlatCopy(withoutEnvelope(name, result.structuredContent));
+        let parsed: unknown;
         try {
-          return withFlatCopy(JSON.parse(text));
+          parsed = JSON.parse(text);
         } catch {
           return text;
         }
+        return withFlatCopy(withoutEnvelope(name, parsed));
       } catch (error) {
         const transient = error instanceof WorldError ? error.transient : true; // network errors are worth another try
         const wait = Math.min(1000 * 2 ** (attempt - 1), 8000);
