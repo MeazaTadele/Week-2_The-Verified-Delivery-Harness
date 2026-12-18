@@ -23,14 +23,15 @@ import { join } from "node:path";
 import { connectWorld, type WorldClient } from "./world-client.ts";
 import { discover } from "./discovery.ts";
 import { readWorldSamples } from "./world-samples.ts";
+import { actingChecks, askRelease, attemptOf, releaseDecision } from "./release-question.ts";
 import { examine, markMoney, splitVisible, STAND_IN_FIXTURES } from "./examiner.ts";
 import { activeCases, askStuck, moneyReviewSheet, pendingApprovals, setAsideIds, stuckDecision } from "./check-review.ts";
 import { buildLoop, type GateOutcome, type RunningApp } from "./build-loop.ts";
 import { prepareProductDir, toolsMarkdown, deliveriesMarkdown } from "./builder.ts";
-import { runGate } from "./gate.ts";
+import { runGate, type CaseResult } from "./gate.ts";
 import { practiceFromSamples } from "./practice-run.ts";
 import { practiceWorldAdapter } from "./checks/runner.ts";
-import { startStandInWorld, type PublishedTool } from "./stand-in-world.ts";
+import { isChangingTool, startStandInWorld, type PublishedTool } from "./stand-in-world.ts";
 import { agreementFilter } from "./agreement.ts";
 import { Mold, moldMarkdown, moldProblems, type QA, ensureContractKinds } from "./mold.ts";
 import { addUsage, parseJsonReply, type ChatFn } from "./llm.ts";
@@ -347,6 +348,19 @@ async function buildAndRelease(
         });
         setState(config, order, "building", "build", `${version}: ${record.verdict} (${record.reason})`);
         const failed = record.cases.filter((c) => !c.passed);
+        // P124 (G108, Meaza's option b): a release that no passing check shows doing real work waits
+        // for a person (release.json, answered with npm run approve).
+        if (record.verdict === "release") {
+          const passedCases = hidden.filter((c) => record.cases.some((r) => r.id === c.id && r.passed));
+          const changing = new Set(tools.filter((t) => isChangingTool(t as PublishedTool)).map((t) => t.name));
+          if (!actingChecks(passedCases, changing).length) {
+            const rebuild = await askAboutRelease(order, config, version, passedCases, record.cases.map((c) => c.id), record.rules_without_check, checksDir(config, pid));
+            if (rebuild) {
+              const asked: CaseResult = { id: "person-asked-for-rebuild", rules: [], money: false, attempts: [false], passed: false, errors: [rebuild] };
+              return { verdict: "block", passed: record.cases.length - failed.length, total: record.cases.length + 1, failed: [...failed, asked], cases: [...record.cases, asked] };
+            }
+          }
+        }
         return { verdict: record.verdict, passed: record.cases.length - failed.length, total: record.cases.length, failed, cases: record.cases };
       },
       onStuck: (failed) => askAboutStuckCheck(order, config, hidden.find((c) => c.id === failed.id), failed.errors, exam.warnings?.[failed.id] ?? [], checksDir(config, pid), approvalsFile),
@@ -498,6 +512,36 @@ async function waitForApprovals(order: Order, config: PipelineConfig, cases: Che
 
 // G55, P60: the same single check failed two builds in a row. Ask Meaza: keep it, or set it aside.
 // Nothing is set aside without a person: if no answer comes in time, the check is kept.
+// P124: asks a person whether a build that no check shows doing real work may go live. Answers the
+// feedback for the coding agent when the person asks for a rebuild, or null to release.
+async function askAboutRelease(order: Order, config: PipelineConfig, version: string, passed: CheckCase[], gatedIds: string[], rulesWithoutCheck: string[], root: string): Promise<string | null> {
+  const file = join(root, "release.json");
+  const approvalsFile = join(root, "approvals.json");
+  const approvals = existsSync(approvalsFile) ? (JSON.parse(readFileSync(approvalsFile, "utf8")) as Record<string, { decision?: string }>) : {};
+  askRelease(file, {
+    version, attempt: attemptOf(version), max_attempts: config.maxAttempts,
+    passed: passed.map((c) => ({ id: c.id, title: c.title, rules: c.rules })),
+    set_aside: Object.entries(approvals).filter(([id, a]) => a.decision === "set_aside" && !gatedIds.includes(id)).map(([id]) => id),
+    rules_without_check: rulesWithoutCheck,
+  });
+  setState(config, order, "testing", "approval", `build ${version} passed, but no passing check shows it moving money or changing anything; read ${file}, then run: npm run approve -- ${order.product_id} (r = release, b = rebuild)`);
+  const deadline = Date.now() + config.approvalWaitMs;
+  while (Date.now() < deadline) {
+    config.guard.mayContinue(order.run_id);
+    const answer = releaseDecision(file, version);
+    if (answer) {
+      config.log(`order ${order.order_id}: build ${version}: ${answer.decision === "rebuild" ? "a person asked for a rebuild" : "a person released it"}`);
+      if (answer.decision === "release") return null;
+      return `A person reviewing build ${version} asked for a rebuild: no check proved that the app ever moves money or changes anything, and an app that does nothing would have passed. ` +
+        `Make sure every rule that refunds, credits, changes a box or requests an approval really calls that tool, reading the customer's text and the order and payment data correctly (AGENTS.md rules 2 and 5). ` +
+        `Their reason: ${answer.reason ?? "none given"}`;
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  config.log(`order ${order.order_id}: no answer about releasing ${version} in time; it is released`);
+  return null;
+}
+
 async function askAboutStuckCheck(order: Order, config: PipelineConfig, c: CheckCase | undefined, errors: string[], warnings: string[], root: string, approvalsFile: string): Promise<boolean> {
   if (!c) return false;
   const file = join(root, "stuck.json");

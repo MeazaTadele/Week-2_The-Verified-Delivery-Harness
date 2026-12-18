@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { answerStuck, approve, caseHash, pendingApprovals, moneyReviewSheet, readStuck, setAside } from "../src/check-review.ts";
 import { loadCases } from "../src/checks/case.ts";
+import { answerRelease, readRelease, releaseSheet } from "../src/release-question.ts";
 
 const productId = process.argv[2];
 const dataDir = process.env.DATA_DIR ?? "runtime";
@@ -41,7 +42,9 @@ const openStuck = readStuck(stuckFile).filter((e) => !e.decision);
 const warningsFile = join(dir, "field-warnings.json");
 const warnings = existsSync(warningsFile) ? (JSON.parse(readFileSync(warningsFile, "utf8")) as Record<string, string[]>) : {};
 const waiting = pendingApprovals(cases, file);
-if (!waiting.length && !openStuck.length) {
+const releaseFile = join(root, "release.json");
+const openRelease = readRelease(releaseFile).filter((e) => !e.decision);
+if (!waiting.length && !openStuck.length && !openRelease.length) {
   console.log("Every money check is decided and no check is waiting for you. Nothing to do.");
   process.exit(0);
 }
@@ -50,6 +53,21 @@ console.log(`The rules the checks test are in ${join(dir, "MOLD.md")}.`);
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 const who = (await rl.question("Your name (written into the approval record): ")).trim() || "Meaza";
 const reasonFor = async (id: string) => (await rl.question(`Why set ${id} aside? (one line, kept in the record): `)).trim() || "no reason given";
+
+// 0. A build that passed, but that no passing check shows doing real work (P124, G108).
+for (const q of openRelease) {
+  console.log("\n" + releaseSheet(q) + "\n");
+  let answer = "";
+  while (answer !== "r" && answer !== "b") answer = (await rl.question("r = release it (it goes live as it is), b = rebuild (one more build attempt): ")).trim().toLowerCase();
+  if (answer === "b") {
+    const reason = (await rl.question("What should the coding agent fix? (one line, sent to it as feedback): ")).trim() || "no reason given";
+    answerRelease(releaseFile, q.version, "rebuild", who, reason);
+    console.log(`Rebuild asked for ${q.version}.`);
+  } else {
+    answerRelease(releaseFile, q.version, "release", who, "released");
+    console.log(`${q.version} released.`);
+  }
+}
 
 // 1. Checks that keep blocking a build.
 for (const entry of openStuck) {
