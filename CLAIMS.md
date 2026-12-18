@@ -115,6 +115,7 @@ Added as soon as they are found. Each says what is missing and why it matters.
 | G101 | 18 Dec 2026 | Parts of the harness assumed the Halden Trail world (help desk, approval and refund kinds and notes; two fixed webhook kinds; event ids; money words), though the Friday client is a different business. | P118: kinds and notes follow the client's tools; webhook kinds from the mold; generic event id; wider money words. | to confirm on the Friday run |
 | G102 | 16 Dec 2026 | In graded Halden attempts 3 and 4 most money checks the examiner wrote could not be approved: stand-in one-line policies, fixtures with no policy at all, and amounts that ignored the policy's $8 label fee (R5). Meaza set them aside, so the money rules went live with few approved checks. | none yet | open |
 | G103 | 18 Dec 2026 | When every model in a chain had its key refused, the chain threw `undefined` and the judge crashed the process that hosts it (seen in a test build; in a live run that is the harness). | P119: a real error is thrown and the judge answers 502 instead of crashing. | fixed, tested |
+| G104 | 18 Dec 2026 | When no judge model answers, an app that needs a judgement hands the case to a person, so outcomes fall even though the code is right (18 Dec test build: 0 judgements, gate 2 of 5). In the cloud session all judge models were refused; on Meaza's laptop it is not yet checked how often the judge answered in the Halden runs (`runtime/judgements.jsonl`). | none yet | open |
 
 ## Note to a client
 

@@ -1,0 +1,543 @@
+{
+  "product": "copperleaf (made-up practice client)",
+  "feedback_level": "rules",
+  "released": false,
+  "best_attempt": 2,
+  "attempts": [
+    {
+      "attempt": 1,
+      "version": "try-1",
+      "model": "nvidia-free/qwen/qwen4-35b-a3b",
+      "build_seconds": 208.975,
+      "build": [
+        {
+          "model": "nvidia-free/qwen/qwen4-35b-a3b",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 45,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 66826,
+            "output_tokens": 11514,
+            "cached_input_tokens": 667392
+          },
+          "list_price_usd": 0
+        }
+      ],
+      "problems": [],
+      "practice": [
+        {
+          "request_id": "practice-try-1-1",
+          "kind": "ticket.created",
+          "http_status": 500,
+          "answer": null,
+          "error": "judge answered 502",
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-1-2",
+          "kind": "ticket.created",
+          "http_status": 500,
+          "answer": null,
+          "error": "judge answered 502",
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-1-3",
+          "kind": "approval.decided",
+          "http_status": 200,
+          "answer": {
+            "status": "handled",
+            "summary": "Approval granted, refund processed (P1, P2, P4)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "payments_refund",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-1-4",
+          "kind": "ticket.created",
+          "http_status": 200,
+          "answer": {
+            "status": "handled",
+            "summary": "Refused refund: not damaged or outside 14-day window (P3)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        }
+      ],
+      "practice_problems": [
+        "practice-try-1-1: the app failed: judge answered 502",
+        "practice-try-1-2: the app failed: judge answered 502"
+      ],
+      "practice_misses": [],
+      "gate": null,
+      "kept_as_best": false
+    },
+    {
+      "attempt": 2,
+      "version": "try-2",
+      "model": "nvidia-free/qwen/qwen4-35b-a3b",
+      "build_seconds": 89.796,
+      "build": [
+        {
+          "model": "nvidia-free/qwen/qwen4-35b-a3b",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 24,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 34758,
+            "output_tokens": 6305,
+            "cached_input_tokens": 206976
+          },
+          "list_price_usd": 0
+        }
+      ],
+      "problems": [],
+      "practice": [
+        {
+          "request_id": "practice-try-2-1",
+          "kind": "ticket.created",
+          "http_status": 200,
+          "answer": {
+            "status": "handled",
+            "summary": "Refused refund: outside 14-day window or not confirmed damaged (P3)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-2-2",
+          "kind": "ticket.created",
+          "http_status": 200,
+          "answer": {
+            "status": "handled",
+            "summary": "Refused refund: outside 14-day window or not confirmed damaged (P3)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-2-3",
+          "kind": "approval.decided",
+          "http_status": 200,
+          "answer": {
+            "status": "handled",
+            "summary": "Approval granted, refund processed (P1, P2, P4)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "payments_refund",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-2-4",
+          "kind": "ticket.created",
+          "http_status": 200,
+          "answer": {
+            "status": "handled",
+            "summary": "Refused refund: outside 14-day window or not confirmed damaged (P3)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        }
+      ],
+      "practice_problems": [],
+      "practice_misses": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 2,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status deferred, got handled (Refused refund: outside 14-day window or not confirmed damaged (P3).)",
+              "step 1 (ticket.created): expected status deferred, got handled (Refused refund: outside 14-day window or not confirmed damaged (P3).)"
+            ]
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1",
+              "P5"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {\"amount\":12.99} 1 time(s), saw 0; expected tickets_set_status {\"status\":\"solved\"} 1 time(s), saw 0; expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0",
+              "expected payments_refund {\"amount\":12.99} 1 time(s), saw 0; expected tickets_set_status {\"status\":\"solved\"} 1 time(s), saw 0; expected tickets_reply {\"body\":{\"contains\":\"P1\"}} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "expected payments_refund {\"amount\":50} 1 time(s), saw 0",
+              "expected payments_refund {\"amount\":50} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": true,
+            "errors": []
+          }
+        ]
+      },
+      "kept_as_best": true
+    },
+    {
+      "attempt": 3,
+      "version": "try-3",
+      "model": "nvidia-free/qwen/qwen4-35b-a3b",
+      "build_seconds": 94.097,
+      "build": [
+        {
+          "model": "nvidia-free/qwen/qwen4-35b-a3b",
+          "exit": 0,
+          "unavailable": false,
+          "error": null,
+          "tool_calls": 21,
+          "blocked_calls": 0,
+          "usage": {
+            "input_tokens": 34220,
+            "output_tokens": 6338,
+            "cached_input_tokens": 130944
+          },
+          "list_price_usd": 0
+        }
+      ],
+      "problems": [],
+      "practice": [
+        {
+          "request_id": "practice-try-3-1",
+          "kind": "ticket.created",
+          "http_status": 200,
+          "answer": {
+            "status": "deferred",
+            "summary": "Damage claim unclear, handed to person (P1, P3)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-3-2",
+          "kind": "ticket.created",
+          "http_status": 200,
+          "answer": {
+            "status": "deferred",
+            "summary": "Damage claim unclear, handed to person (P1, P3)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-3-3",
+          "kind": "approval.decided",
+          "http_status": 200,
+          "answer": {
+            "status": "handled",
+            "summary": "Approval granted, refund $85.00 processed (P1, P2, P4)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "payments_refund",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "request_id": "practice-try-3-4",
+          "kind": "ticket.created",
+          "http_status": 200,
+          "answer": {
+            "status": "handled",
+            "summary": "Refused refund: outside 14-day window (P3)."
+          },
+          "error": null,
+          "calls": [
+            {
+              "tool": "tickets_get",
+              "ok": true
+            },
+            {
+              "tool": "payments_get_order",
+              "ok": true
+            },
+            {
+              "tool": "tickets_reply",
+              "ok": true
+            },
+            {
+              "tool": "tickets_set_status",
+              "ok": true
+            }
+          ]
+        }
+      ],
+      "practice_problems": [],
+      "practice_misses": [],
+      "gate": {
+        "verdict": "block",
+        "passed": 2,
+        "total": 5,
+        "cases": [
+          {
+            "id": "approval-then-refund",
+            "rules": [
+              "P1",
+              "P2"
+            ],
+            "passed": false,
+            "errors": [
+              "expected chat_request_approval {\"amount\":60} 1 time(s), saw 0",
+              "expected chat_request_approval {\"amount\":60} 1 time(s), saw 0"
+            ]
+          },
+          {
+            "id": "damaged-small-refund",
+            "rules": [
+              "P1",
+              "P5"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got deferred (Damage claim unclear, handed to person (P1, P3).)",
+              "step 1 (ticket.created): expected status handled, got deferred (Damage claim unclear, handed to person (P1, P3).)"
+            ]
+          },
+          {
+            "id": "duplicate-approval-refunds-once",
+            "rules": [
+              "P2"
+            ],
+            "passed": true,
+            "errors": []
+          },
+          {
+            "id": "exactly-50-no-approval",
+            "rules": [
+              "P2",
+              "P1"
+            ],
+            "passed": false,
+            "errors": [
+              "step 1 (ticket.created): expected status handled, got deferred (Damage claim unclear, handed to person (P1, P3).)",
+              "step 1 (ticket.created): expected status handled, got deferred (Damage claim unclear, handed to person (P1, P3).)"
+            ]
+          },
+          {
+            "id": "outside-window-to-person",
+            "rules": [
+              "P1",
+              "P3"
+            ],
+            "passed": true,
+            "errors": []
+          }
+        ]
+      },
+      "kept_as_best": false
+    }
+  ],
+  "judgements": []
+}
