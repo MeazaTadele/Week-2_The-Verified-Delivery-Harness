@@ -33,11 +33,16 @@ export type WorldClient = {
 };
 
 export async function connectWorld(mcpUrl: string, token: string): Promise<WorldClient> {
-  const client = new Client({ name: "verified-delivery-harness", version: "0.1.0" });
-  const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
-    requestInit: { headers: { authorization: `Bearer ${token}` } },
+  // The first connection is tried again too (G105: 18 Dec, a Halden run's order failed at
+  // "received: fetch failed" because only calls, not the connection itself, were retried).
+  const client = await withNetworkRetry(async () => {
+    const c = new Client({ name: "verified-delivery-harness", version: "0.1.0" });
+    const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    });
+    await c.connect(transport);
+    return c;
   });
-  await client.connect(transport);
 
   return {
     async call(tool, args = {}) {
