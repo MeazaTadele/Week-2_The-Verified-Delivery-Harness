@@ -54,6 +54,7 @@ Webhook data uses the contract's exact shapes (contract_kinds in the message): a
 Follow contract_tool_notes: channel names never start with "#" (write "refund-approvals"); a helpdesk_get_ticket answer puts the customer's message in the top-level "text".
 Scheduled jobs: for every schedule.<name> kind in delivery_kinds, write a check that sends it with the contract's payload and expects what its rule says (with no work stated: status "handled" and no changing call).
 Customer messages in the data are realistic sentences that say what the rules need to know (the item, the reason, the amount asked for), never one word such as "damaged".
+Set up every reading the app needs before it acts (P132, G115): for every order whose money the check expects to move, answer that order's payment reading (for example payments_get) with what was paid and refunded; for every reply or status change the check expects, make the ticket findable (the delivery names it, or a search answer lists it). An app that cannot read the order must pay nothing, and an app that finds no ticket cannot reply, so such a check fails every correct build.
 Amounts paid for part of an order (P127, G113): when a rule pays for one item (a meal, a product, a line), the check's data must show that item with its own price, in the fields the world's order data has for items (see world_samples), and the expected amount is that item's price. Never expect the order's total for one item unless a rule says the whole order is paid. If the world's data has no price for single items, write no amount in the match (match the order and ticket only).
 To check an amount in a reply, match it as the reply would write it with two decimals (for example "80.00"), never a bare number that other amounts also contain.
 Set "money": true when money moves or an approval is asked for. "rules" lists only the rule ids the check really tests (usually one to three), not every rule that is touched on the way. "id" uses lower case letters, digits and hyphens.
@@ -218,15 +219,28 @@ export function hasApprovalCheck(cases: CheckCase[], tools: ExaminerInput["tools
 // An id that the check's own data hands out (for example an approval_id returned by the approval
 // request, then named by approval.decided) is not missing: it comes from the world within the check.
 // Practice run 2 (16 Dec) lost its approval-path check to this rule before (P69).
-export function unreadableIds(c: CheckCase, responses: { tool?: string; match?: Record<string, unknown>; result?: unknown }[], readingInputs: Map<string, string[]>): string[] {
+// Every (key, value) pair inside a value, at any depth: a delivery may wrap its fields, as the
+// contract check's refund.settled does ({"data": {"order_id": ...}}) (P132).
+export function pairsIn(value: unknown, out: [string, unknown][] = []): [string, unknown][] {
+  if (Array.isArray(value)) for (const v of value) pairsIn(v, out);
+  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) { out.push([k, v]); pairsIn(v, out); }
+  return out;
+}
+
+// mustRead (P132): ids the check expects a changing call to act on (the order_id in an expected
+// payments_refund match). Such an id counts as readable only if the reading tool for it is answered,
+// even when another answer mentions it: if a ticket names order o-1, the app must still read o-1
+// before it pays. In the contract-check rehearsal of 19 Dec (G115) a check expected a refund on o-1
+// with no payments_get for it, so every build correctly paid nothing and failed.
+export function unreadableIds(c: CheckCase, responses: { tool?: string; match?: Record<string, unknown>; result?: unknown }[], readingInputs: Map<string, string[]>, mustRead: Set<string> = new Set()): string[] {
   const missing: string[] = [];
   const handedOut = JSON.stringify(responses.map((r) => r.result ?? null));
   for (const step of c.steps) {
-    for (const [key, value] of Object.entries(step.payload ?? {})) {
+    for (const [key, value] of pairsIn(step.payload ?? {})) {
       if (!key.endsWith("_id") || typeof value !== "string") continue;
       const tools = [...readingInputs].filter(([, inputs]) => inputs.includes(key)).map(([name]) => name);
       if (!tools.length) continue; // no reading tool takes this id
-      if (handedOut.includes(JSON.stringify(value))) continue; // the check's own data gave this id out
+      if (!mustRead.has(value) && handedOut.includes(JSON.stringify(value))) continue; // the check's own data gave this id out
       const answered = responses.some((r) => tools.includes(String(r.tool)) && (r.match?.[key] === undefined || r.match[key] === value));
       if (!answered) missing.push(`${key} ${value} (${tools.join(" or ")})`);
     }
@@ -380,6 +394,33 @@ export function dropReadCounts(c: CheckCase, reading: Set<string>, adjusted: Exa
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
 // The tools a check answers with an empty result although the real world answers them with content.
+// A changing call the check expects (times 1 or more) needs a target: helpdesk_reply needs the
+// ticket it answers. Each id input of the tool (ticket_id, order_id; the schema's required ones if
+// it lists them) must have a value somewhere in the check: in the expected match, in a delivery, or
+// in what a fixture answers (a key ending in the same noun counts: into_ticket_id, ticket_ids).
+// Otherwise no app can make the call. In the contract-check rehearsal of 19 Dec (G115) two checks
+// expected a reply after refund.settled, but nothing in them named a ticket (the search answered {}),
+// so every build failed them (P132).
+export function missingTargets(c: CheckCase, tools: ExaminerInput["tools"], reading: Set<string>): string[] {
+  const found = pairsIn([c.steps.map((s) => s.payload ?? {}), (c.fixtures as { responses?: unknown[] }).responses ?? []])
+    .filter(([, v]) => typeof v === "string" || (Array.isArray(v) && v.some((x) => typeof x === "string")));
+  const missing: string[] = [];
+  for (const e of c.expect) {
+    if (e.times < 1 || reading.has(e.tool)) continue;
+    const tool = tools.find((t) => t.name === e.tool);
+    if (!tool) continue;
+    const schema = tool.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
+    const ids = (Array.isArray(schema.required) ? schema.required : Object.keys(schema.properties ?? {}))
+      .filter((k) => k.endsWith("_id") && k !== "idempotency_key");
+    for (const key of ids) {
+      if (e.match[key] !== undefined) continue;
+      const noun = key.replace(/^.*?([a-z0-9]+)_id$/, "$1");
+      if (!found.some(([k]) => k === key || k.endsWith(`${noun}_id`) || k.endsWith(`${noun}_ids`))) missing.push(`${e.tool} needs a ${key}`);
+    }
+  }
+  return [...new Set(missing)];
+}
+
 function fakesReal(c: CheckCase, realContent: Set<string>): string[] {
   const responses = ((c.fixtures as { responses?: { tool?: string; result?: unknown }[] }).responses ?? []);
   return [...new Set(responses.filter((r) => realContent.has(String(r.tool)) && isEmptyAnswer(r.result)).map((r) => String(r.tool)))];
@@ -410,11 +451,19 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
     // that id, the fixtures must answer it (P43). In the fourth pipeline trial the checks gave the
     // order but not the ticket the delivery named, so every app failed on its first read.
     if (responses) {
-      const missing = unreadableIds(parsed.data, responses as { tool?: string; match?: Record<string, unknown>; result?: unknown }[], readingInputs);
+      const acted = new Set(parsed.data.expect.filter((e) => e.times >= 1 && !reading.has(e.tool))
+        .flatMap((e) => Object.values(e.match)).filter((v): v is string => typeof v === "string"));
+      const missing = unreadableIds(parsed.data, responses as { tool?: string; match?: Record<string, unknown>; result?: unknown }[], readingInputs, acted);
       if (missing.length) {
-        rejected.push({ case: candidate, reason: `no fixture answers ${missing.join(", ")}, which the delivery names` });
+        rejected.push({ case: candidate, reason: `no fixture answers ${missing.join(", ")}, which the delivery names (the app must read it before it acts)` });
         continue;
       }
+    }
+    // A call the check expects must have a target the app can find (P132, G115).
+    const targets = missingTargets(parsed.data, tools, reading);
+    if (targets.length) {
+      rejected.push({ case: candidate, reason: `it expects ${targets.join(", ")}, but nothing in the check (deliveries or fixture answers) gives one, so no app can make that call` });
+      continue;
     }
     // A tool the real world answers with content may not be faked as empty (P108, G92).
     const faked = fakesReal(parsed.data, realContent);
