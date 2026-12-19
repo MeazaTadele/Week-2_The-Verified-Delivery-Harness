@@ -394,16 +394,41 @@ export function dropReadCounts(c: CheckCase, reading: Set<string>, adjusted: Exa
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
 // The tools a check answers with an empty result although the real world answers them with content.
-// A changing call the check expects (times 1 or more) needs a target: helpdesk_reply needs the
-// ticket it answers. Each id input of the tool (ticket_id, order_id; the schema's required ones if
-// it lists them) must have a value somewhere in the check: in the expected match, in a delivery, or
-// in what a fixture answers (a key ending in the same noun counts: into_ticket_id, ticket_ids).
-// Otherwise no app can make the call. In the contract-check rehearsal of 19 Dec (G115) two checks
-// expected a reply after refund.settled, but nothing in them named a ticket (the search answered {}),
-// so every build failed them (P132).
+// A changing call the check expects (times 1 or more) needs a target the app can reach: helpdesk_reply
+// needs the ticket it answers. "Reachable" (P136): the strings a delivery carries are known; a
+// reading answer is reachable when every text its match asks for is known (or it matches anything),
+// and then the strings in its result are known too; what a changing call answers (an approval id)
+// is known, as the app gets it from its own call. Each id input of the expected tool (ticket_id,
+// order_id; the schema's required ones if it lists them) must then be known: the id written in the
+// expected match, or, when the match leaves it open, a value under a key ending in the same noun
+// (into_ticket_id, ticket_ids). In the contract-check rehearsal of 19 Dec (G115) two checks expected a
+// reply after refund.settled with no ticket anywhere (P132); in Larkspur run 3 another named the
+// ticket only in its expected reply and in an answer the app could never ask for (P136).
+const strings = (v: unknown): string[] => pairsIn([v]).flatMap(([, x]) => (typeof x === "string" ? [x] : Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : []));
+export function reachable(c: CheckCase, reading: Set<string>): { known: Set<string>; pairs: [string, unknown][] } {
+  const responses = ((c.fixtures as { responses?: { tool?: string; match?: Record<string, unknown>; result?: unknown }[] }).responses ?? []);
+  const payloads = c.steps.map((s) => s.payload ?? {});
+  const known = new Set(strings(payloads));
+  for (const p of payloads) for (const v of Object.values(p as Record<string, unknown>)) if (typeof v === "string") known.add(v);
+  const pairs: [string, unknown][] = pairsIn(payloads);
+  const used = new Set<number>();
+  for (let changed = true; changed;) {
+    changed = false;
+    responses.forEach((r, i) => {
+      if (used.has(i)) return;
+      const asks = Object.values(r.match ?? {}).filter((v): v is string => typeof v === "string");
+      if (reading.has(String(r.tool)) && !asks.every((v) => known.has(v))) return;
+      used.add(i); changed = true;
+      for (const x of strings(r.result)) known.add(x);
+      pairs.push(...pairsIn([r.result ?? null]));
+    });
+  }
+  return { known, pairs };
+}
+
 export function missingTargets(c: CheckCase, tools: ExaminerInput["tools"], reading: Set<string>): string[] {
-  const found = pairsIn([c.steps.map((s) => s.payload ?? {}), (c.fixtures as { responses?: unknown[] }).responses ?? []])
-    .filter(([, v]) => typeof v === "string" || (Array.isArray(v) && v.some((x) => typeof x === "string")));
+  const { known, pairs } = reachable(c, reading);
+  const found = pairs.filter(([, v]) => typeof v === "string" || (Array.isArray(v) && v.some((x) => typeof x === "string")));
   const missing: string[] = [];
   for (const e of c.expect) {
     if (e.times < 1 || reading.has(e.tool)) continue;
@@ -413,7 +438,12 @@ export function missingTargets(c: CheckCase, tools: ExaminerInput["tools"], read
     const ids = (Array.isArray(schema.required) ? schema.required : Object.keys(schema.properties ?? {}))
       .filter((k) => k.endsWith("_id") && k !== "idempotency_key");
     for (const key of ids) {
-      if (e.match[key] !== undefined) continue;
+      const given = e.match[key];
+      if (typeof given === "string") {
+        if (!known.has(given)) missing.push(`${e.tool} on ${key} ${given}, which the app cannot find from the deliveries or the answers it can ask for`);
+        continue;
+      }
+      if (given !== undefined) continue;
       const noun = key.replace(/^.*?([a-z0-9]+)_id$/, "$1");
       if (!found.some(([k]) => k === key || k.endsWith(`${noun}_id`) || k.endsWith(`${noun}_ids`))) missing.push(`${e.tool} needs a ${key}`);
     }
@@ -462,7 +492,7 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
     // A call the check expects must have a target the app can find (P132, G115).
     const targets = missingTargets(parsed.data, tools, reading);
     if (targets.length) {
-      rejected.push({ case: candidate, reason: `it expects ${targets.join(", ")}, but nothing in the check (deliveries or fixture answers) gives one, so no app can make that call` });
+      rejected.push({ case: candidate, reason: `it expects ${targets.join("; ")}: nothing the app can reach in the check gives that target, so no app can make that call` });
       continue;
     }
     // A tool the real world answers with content may not be faked as empty (P108, G92).

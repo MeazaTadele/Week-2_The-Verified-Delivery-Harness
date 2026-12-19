@@ -71,3 +71,23 @@ test("an unknown order with no money expected is still a fair check (P132)", () 
   assert.deepEqual(unreadableIds(c, (c as { fixtures: { responses: never[] } }).fixtures.responses, readingInputs, acted(c)), []);
   assert.deepEqual(missingTargets(c, tools, reading), []);
 });
+
+test("a reply on a ticket the app can never find is rejected, even when the expected reply names it (P136)", () => {
+  // Larkspur run 3: refund.settled names no ticket; t-123 is only in the expected reply and in a ticket
+  // answer the app could ask for only if it already knew t-123.
+  const c = { ...base, id: "refund-settled-flow", money: false,
+    fixtures: { responses: [{ tool: "helpdesk_get_ticket", match: { ticket_id: "t-123" }, result: { ticket_id: "t-123", order_id: "o-999", text: "Missing item" } }] },
+    steps: [{ kind: "refund.settled", payload: { refund_id: "ref-1", order_id: "o-999", amount: 1500, status: "settled" }, virtual_now: "2026-03-01T10:00:00Z" }],
+    expect: [{ tool: "helpdesk_reply", match: { ticket_id: "t-123", text: { contains: "settled" } }, times: 1 }] } as never;
+  assert.equal(missingTargets(c, tools, reading).length, 1);
+  // Once a search by the order lists the ticket, the app can find it, and the check is fair.
+  const fair = { ...(c as object), fixtures: { responses: [
+    { tool: "helpdesk_search", match: { query: "o-999" }, result: { ticket_ids: ["t-123"] } },
+    { tool: "helpdesk_get_ticket", match: { ticket_id: "t-123" }, result: { ticket_id: "t-123", order_id: "o-999" } }] } } as never;
+  assert.deepEqual(missingTargets(fair, tools, reading), []);
+  // An id the app's own changing call hands out (an approval id) counts as reachable.
+  const approval = { ...base, id: "ap", fixtures: { responses: [{ tool: "teamchat_request_approval", match: {}, result: { approval_id: "ap-1" } }] },
+    steps: [{ kind: "ticket.created", payload: { ticket_id: "T-1" }, virtual_now: "2026-03-01T10:00:00Z" }],
+    expect: [{ tool: "helpdesk_reply", match: { ticket_id: "T-1" }, times: 1 }] } as never;
+  assert.deepEqual(missingTargets(approval, tools, reading), []);
+});
