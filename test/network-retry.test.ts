@@ -53,3 +53,10 @@ test("a second relay sees the first one's lock; a stale lock does not count (P10
   writeFileSync(join(dir, "relay.lock"), "2147483646"); // a process that does not exist
   assert.equal(otherRelayRunning(dir, process.pid), null);
 });
+
+test("Sim Hours' busy answers are tried again (P130: the 19 Dec rehearsal failed on 'MCP error 0')", async () => {
+  for (const text of ["MCP error 0: ", "Streamable HTTP error: Error POSTing to endpoint: {\"error\": {\"code\": \"service_unavailable\", \"message\": \"server is busy; retry shortly\"}}", "{\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}"]) {
+    let n = 0;
+    assert.equal(await withNetworkRetry(async () => { if (++n < 2) throw new Error(text); return "ok"; }, [10, 10]), "ok", text);
+  }
+});

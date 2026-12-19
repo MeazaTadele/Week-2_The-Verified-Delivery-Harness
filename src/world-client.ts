@@ -11,7 +11,10 @@ export class WorldError extends Error {}
 // after 2, 5, 10 and 20 s (G79: practice run 6 failed on one "fetch failed" during discovery).
 // Changing calls carry idempotency keys, and the harness's own calls (mark_build_complete,
 // report_change_live) are idempotent per run, so a repeat is safe.
-const NETWORK = /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|Request timed out|terminated|other side closed|\b(502|503|504)\b/i;
+// P130: Sim Hours' busy answers of 19 Dec ("service_unavailable", "server is busy; retry shortly",
+// "the relay failed; try again", and "MCP error 0" with no text) count as dropped connections too:
+// the contract-check rehearsal failed at its first world call on one of them.
+const NETWORK = /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|Request timed out|terminated|other side closed|\b(502|503|504)\b|service_unavailable|server is busy|retry shortly|try again|MCP error 0\b/i;
 export async function withNetworkRetry<T>(work: () => Promise<T>, pauses = [2_000, 5_000, 10_000, 20_000]): Promise<T> {
   for (let i = 0; ; i++) {
     try {
