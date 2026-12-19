@@ -79,3 +79,40 @@ test("percentile uses the nearest rank", () => {
   assert.equal(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.95), 10);
   assert.ok(Number.isNaN(percentile([], 0.5)));
 });
+
+test("the export copies each run's checks, gate records and molds, and CHECKS.md shows what covers each rule (P134)", () => {
+  const data = mkdtempSync(join(tmpdir(), "export-checks-"));
+  const out = mkdtempSync(join(tmpdir(), "export-checks-out-"));
+  mkdirSync(join(data, "ledger"), { recursive: true });
+  writeFileSync(join(data, "ledger", "p1.jsonl"),
+    line({ ...entry("examiner", "m", "2026-12-19T10:00:00Z", "2026-12-19T10:01:00Z", 60), run_id: "run-old" }) +
+    line({ ...entry("examiner", "m", "2026-12-19T12:00:00Z", "2026-12-19T12:01:00Z", 60), run_id: "run-new" }));
+  const writeChecks = (root: string, at: string) => {
+    const v = join(root, "mold-v1");
+    mkdirSync(join(v, "cases"), { recursive: true });
+    writeFileSync(join(v, "MOLD.md"), "# Mold\n\n## Rules\n- **R1** Refund missing items. _(source: aoife, question 1)_\n- **R2** Never refund twice. _(source: the request)_\n\n## Decisions\n- none\n\n## How success is measured\n- **S1** Every refund follows the rules. _(source: the request)_\n");
+    writeFileSync(join(v, "cases", "refund.json"), JSON.stringify({ id: "refund", rules: ["R1"], money: true }));
+    writeFileSync(join(v, "cases", "reply.json"), JSON.stringify({ id: "reply", rules: ["R1"], money: false }));
+    writeFileSync(join(v, "split.json"), JSON.stringify({ visible: ["reply"], hidden: ["refund"] }));
+    writeFileSync(join(v, "examiner-output.json"), JSON.stringify({ at, accepted: ["refund", "reply"], rejected: [{ case: {}, reason: "x" }] }));
+    writeFileSync(join(root, "approvals.json"), JSON.stringify({ refund: { decision: "set_aside", approved_by: "meaza", reason: "r" } }));
+  };
+  // The current run's checks, and an earlier run's in the archive.
+  writeChecks(join(data, "checks", "p1"), "2026-12-19T12:01:05Z");
+  mkdirSync(join(data, "gate", "p1"), { recursive: true });
+  writeFileSync(join(data, "gate", "p1", "p1-1.0.0-try-1-1.json"), JSON.stringify({ version: "1.0.0-try-1", started_at: "2026-12-19T12:30:00Z", verdict: "block", reason: "failed: reply", cases: [{ id: "refund", passed: true }, { id: "reply", passed: false }] }));
+  writeChecks(join(data, "archive", "p1", "stamp-1", "checks"), "2026-12-19T10:01:02Z");
+
+  exportRecords({ data, out, runs: ["run-new"] });
+  const md = readFileSync(join(out, "CHECKS.md"), "utf8");
+  assert.match(md, /## run-new\/p1/);
+  assert.match(md, /## run-old\/p1/); // every run's checks are kept, even with --run
+  assert.match(md, /1\.0\.0-try-1: 1\/2 block/);
+  assert.match(md, /\| R1 \| Refund missing items\. \| `refund` \(H, \$, set aside by a person, last gate passed\)<br>`reply` \(V, last gate failed\) \|/);
+  assert.match(md, /\| R2 \| Never refund twice\. \| \*\*none\*\* \|/);
+  assert.match(md, /Rules and decisions with no check: 1 of 2\./);
+  assert.match(md, /kept 2 and rejected 1/);
+  assert.ok(readFileSync(join(out, "checks", "run-new", "p1", "mold-v1", "cases", "refund.json"), "utf8").includes("refund"));
+  assert.ok(readFileSync(join(out, "gate", "run-new", "p1", "p1-1.0.0-try-1-1.json"), "utf8").includes("block"));
+  assert.match(readFileSync(join(out, "molds", "run-new", "p1-mold-v1.md"), "utf8"), /Refund missing items/);
+});

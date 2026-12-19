@@ -8,6 +8,14 @@
 //   RELEASES.md                    each release: product, version, commit, time, run
 //   RESULTS.md                     time and tokens per stage, per accepted change and per
 //                                  delivery, and each routing change with its reason and effect
+//   checks/<run>/<product>/        the checks of every run (not limited by --run), as the harness kept them: each mold
+//                                  version's MOLD.md, cases/ (hidden and visible), split.json,
+//                                  MONEY_CHECKS.md, examiner-output.json (kept and rejected, with
+//                                  reasons), agreement.json, and approvals.json (Meaza's answers)
+//   gate/<run>/<product>/          every gate record of that run (one per build tried)
+//   molds/<run>/<product>-mold-v<N>.md   each mold, copied out of checks/ so it is easy to find
+//   CHECKS.md                      for every run and mold: which checks cover each rule, hidden or
+//                                  visible, money or not, Meaza's answer, and the last gate result
 //
 // Every figure is computed here from those files. Nothing is typed by hand (CLAUDE.md rule 1).
 //
@@ -15,7 +23,7 @@
 // With --run, deliveries/ and the delivery figures keep only those Sim Hours runs (the brief asks
 // for the runs you submitted). Without it, every run in the data folder is kept.
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMain } from "../src/is-main.ts";
 import type { LedgerEntry } from "../src/ledger.ts";
@@ -156,7 +164,9 @@ export function exportRecords(options: { data: string; out: string; runs: string
   const resultsMd = [
     "# Results", "",
     `Made by \`scripts/export-records.ts\` on ${(options.now ?? new Date()).toISOString()} from \`ledger/\`, \`deliveries.log.jsonl\`, \`orders.json\`, \`records/\` and \`routing.jsonl\` in the harness's data folder${options.runs.length ? `, keeping only the runs ${options.runs.join(", ")}` : ""}. Nothing here is typed by hand.`, "",
-    "Cost: every model used is on a free tier, so no price is recorded and cost shows as \"not priced\". Tokens are what each provider reported.", "",
+    ledger.some((e) => e.model.startsWith("openrouter/"))
+      ? "Cost: the free-tier models record no price, so their cost shows as \"not priced\". The paid builder (DeepSeek through OpenRouter, P125) is not priced in the ledger either: its lines say to see the key's usage on OpenRouter (gap G118). Tokens are what each provider reported, cached input included in the input column only where the provider reported it separately."
+      : "Cost: every model used is on a free tier, so no price is recorded and cost shows as \"not priced\". Tokens are what each provider reported.", "",
     "## Per stage", "",
     stageRows.length ? table(["Stage", "Runs", "Passed", "Total seconds", "Seconds per run", "Input tokens", "Output tokens", "Cost"], stageRows) : "No ledger lines.", "",
     "## Per accepted change", "",
@@ -173,7 +183,118 @@ export function exportRecords(options: { data: string; out: string; runs: string
   ].join("\n");
   writeFileSync(join(out, "RESULTS.md"), resultsMd);
   written.push(join(out, "RESULTS.md"));
+  written.push(...exportChecks(data, out, ledger, keepRun));
   return written;
+}
+
+// 5. checks/, gate/, molds/ and CHECKS.md (the rubric reads the checks "where DESIGN.md states",
+// the gate's records and which rules each check covers; P134). A product's checks of an earlier
+// run were moved to archive/<product>/<time>/ when a new run began (G75), so both places are read.
+// Which run a folder belongs to: the examiner's ledger line closest in time to the examiner's own
+// output (examiner-output.json "at"), else the product's saved state for the current folder.
+type Group = { product: string; checks: string; gate: string; run: string };
+const dirs = (dir: string) => (existsSync(dir) ? readdirSync(dir).filter((f) => statSync(join(dir, f)).isDirectory()).sort() : []);
+
+export function runOfChecks(checksRoot: string, product: string, ledger: LedgerEntry[]): string | null {
+  const outputs = dirs(checksRoot).filter((d) => d.startsWith("mold-v"))
+    .map((d) => json<{ at?: string }>(join(checksRoot, d, "examiner-output.json"), {}).at).filter((a): a is string => !!a);
+  let best: { run: string; gap: number } | null = null;
+  for (const at of outputs) {
+    for (const e of ledger) {
+      if (e.product_id !== product || e.stage !== "examiner" || !e.run_id) continue;
+      const gap = Math.abs(ms(e.ended_at, at));
+      if (gap <= 15 * 60_000 && (!best || gap < best.gap)) best = { run: e.run_id, gap };
+    }
+  }
+  return best?.run ?? null;
+}
+
+function exportChecks(data: string, out: string, ledger: LedgerEntry[], keepRun: (run: string | null) => boolean): string[] {
+  const written: string[] = [];
+  const groups: Group[] = [];
+  for (const product of dirs(join(data, "checks"))) {
+    const checks = join(data, "checks", product);
+    const saved = json<{ run_id?: string }>(join(data, "products", product, "state.json"), {}).run_id ?? null;
+    groups.push({ product, checks, gate: join(data, "gate", product), run: runOfChecks(checks, product, ledger) ?? saved ?? "run-unknown" });
+  }
+  for (const product of dirs(join(data, "archive"))) {
+    for (const stamp of dirs(join(data, "archive", product))) {
+      const checks = join(data, "archive", product, stamp, "checks");
+      if (!existsSync(checks)) continue;
+      groups.push({ product, checks, gate: join(data, "archive", product, stamp, "gate-records"), run: runOfChecks(checks, product, ledger) ?? `run-unknown-${stamp}` });
+    }
+  }
+  // Every run's checks, molds and gate records are kept, even with --run: CLAIMS.md cites the
+  // practice runs' checks for its gaps. --run still limits deliveries/ and the delivery figures.
+  void keepRun;
+  const kept = groups;
+  const used = new Set<string>();
+  const sections: string[] = [];
+  for (const g of kept.sort((a, b) => `${a.run}/${a.product}`.localeCompare(`${b.run}/${b.product}`))) {
+    let name = `${g.run}/${g.product}`;
+    for (let n = 2; used.has(name); n++) name = `${g.run}/${g.product}-${n}`;
+    used.add(name);
+    cpSync(g.checks, join(out, "checks", name), { recursive: true });
+    written.push(join(out, "checks", name));
+    if (existsSync(g.gate)) { cpSync(g.gate, join(out, "gate", name), { recursive: true }); written.push(join(out, "gate", name)); }
+    for (const v of dirs(g.checks).filter((d) => d.startsWith("mold-v"))) {
+      if (!existsSync(join(g.checks, v, "MOLD.md"))) continue;
+      const mold = join(out, "molds", `${name}-${v.replace("mold-", "mold-")}.md`);
+      mkdirSync(join(mold, ".."), { recursive: true });
+      copyFileSync(join(g.checks, v, "MOLD.md"), mold);
+      written.push(mold);
+    }
+    sections.push(checksSection(name, g));
+  }
+  const md = [
+    "# Checks", "",
+    "Made by `scripts/export-records.ts` from the checks and gate records the harness kept (now copied to `checks/` and `gate/`). Nothing here is typed by hand.", "",
+    "For each run, product and mold version: every rule, the checks that cite it (**H** hidden: only the gate runs it; **V** visible: the builder sees it), whether it moves money (**$**), Meaza's answer to a money check, and the result in the last gate record. A rule with no check is not tested before release.", "",
+    sections.length ? sections.join("\n") : "No checks kept.", "",
+  ].join("\n");
+  writeFileSync(join(out, "CHECKS.md"), md);
+  written.push(join(out, "CHECKS.md"));
+  return written;
+}
+
+type CaseFile = { id: string; rules: string[]; money: boolean; title?: string };
+type GateFile = { version: string; started_at: string; verdict: string; reason: string; cases: { id: string; passed: boolean }[] };
+type Answer = { decision?: string; approved_by?: string; reason?: string };
+
+function checksSection(name: string, g: Group): string {
+  const approvals = json<Record<string, Answer>>(join(g.checks, "approvals.json"), {});
+  const gates = files(g.gate, ".json").filter((f) => !f.startsWith("mutation-")).map((f) => json<GateFile>(join(g.gate, f), {} as GateFile))
+    .filter((r) => r.started_at).sort((a, b) => a.started_at.localeCompare(b.started_at));
+  const last = gates.at(-1);
+  const parts: string[] = [`## ${name}`, ""];
+  parts.push(gates.length
+    ? `Gate records: ${gates.length}. ` + gates.map((r) => `${r.version}: ${r.cases.filter((c) => c.passed).length}/${r.cases.length} ${r.verdict}`).join("; ") + "."
+    : "Gate records: none (no build reached the gate).", "");
+  for (const v of dirs(g.checks).filter((d) => d.startsWith("mold-v"))) {
+    const dir = join(g.checks, v);
+    const cases = files(join(dir, "cases"), ".json").map((f) => json<CaseFile>(join(dir, "cases", f), {} as CaseFile)).filter((c) => c.id);
+    const split = json<{ visible?: string[]; hidden?: string[] }>(join(dir, "split.json"), {});
+    const exam = json<{ accepted?: string[]; rejected?: unknown[] }>(join(dir, "examiner-output.json"), {});
+    const moldText = existsSync(join(dir, "MOLD.md")) ? readFileSync(join(dir, "MOLD.md"), "utf8") : "";
+    const rules = [...moldText.split("## How success")[0].matchAll(/^- \*\*([A-Z]+\d+)\*\* (.*)$/gm)].map((m) => ({ id: m[1], text: m[2].replace(/ _\(source:.*$/, "") }));
+    const label = (c: CaseFile) => {
+      const side = split.visible?.includes(c.id) ? "V" : "H";
+      const answer = approvals[c.id]?.decision === "set_aside" ? ", set aside by a person" : approvals[c.id]?.decision === "approved" ? ", approved" : "";
+      const result = last ? last.cases.find((x) => x.id === c.id) : undefined;
+      return `\`${c.id}\` (${side}${c.money ? ", $" : ""}${answer}${result ? `, last gate ${result.passed ? "passed" : "failed"}` : ""})`;
+    };
+    const rows = rules.map((r) => {
+      const covering = cases.filter((c) => c.rules.includes(r.id));
+      return [r.id, r.text.replace(/\|/g, "/").slice(0, 120), covering.length ? covering.map(label).join("<br>") : "**none**"];
+    });
+    const uncovered = rows.filter((r) => r[2] === "**none**").length;
+    parts.push(`### ${v}`, "",
+      `Checks: ${cases.length} (hidden ${cases.filter((c) => !split.visible?.includes(c.id)).length}, visible ${cases.filter((c) => split.visible?.includes(c.id)).length}). ` +
+      `The examiner's output kept ${exam.accepted?.length ?? 0} and rejected ${exam.rejected?.length ?? 0} (reasons in \`checks/${name}/${v}/examiner-output.json\`). ` +
+      `Rules and decisions with no check: ${uncovered} of ${rules.length}.`, "",
+      rows.length ? table(["Rule", "Text", "Checks"], rows) : (moldText ? "No rules found in MOLD.md." : "This folder has no MOLD.md (an older run): the checks are listed by file in `cases/`."), "");
+  }
+  return parts.join("\n");
 }
 
 if (isMain(import.meta.url)) {
