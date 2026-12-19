@@ -160,6 +160,16 @@ async function newProduct(order: Order, world: WorldClient, config: PipelineConf
     config.store.clearLive(pid);
     config.log(`order ${order.order_id}: stopped ${pid} ${earlier.version} from an earlier run`);
   }
+  // P127 (G112): a restart in the middle of an order (relay crash, Sim Hours outage) used to start it
+  // over: discovery again, new checks, and Meaza's approvals moved to archive/. In Larkspur run 2 that
+  // cost the whole build. If discovery already finished for this same run, its rules, checks and
+  // approvals are kept, and only the build runs again. RETRY_FRESH=1 forces the old fresh start.
+  const saved = loadProduct(config, pid);
+  if (saved && saved.run_id === order.run_id && saved.mold && process.env.RETRY_FRESH !== "1") {
+    config.log(`order ${order.order_id}: resume: discovery already finished in this run; keeping its ${saved.mold.rules.length} rules, the checks and the approvals (P127)`);
+    await buildAndRelease(order, world, config, saved, { version: "1.0.0", issue: null, bot: null, fresh: true, resume: true });
+    return;
+  }
   const moved = archiveOldProduct(config, pid, order.run_id);
   if (moved.length) config.log(`order ${order.order_id}: moved the earlier ${moved.join(", ")} of ${pid} aside (archive/${pid}/)`);
   // The factory token also lists the harness's own tools (view, ask_person, ...). The app never has
@@ -214,7 +224,7 @@ async function changeProduct(order: Order, world: WorldClient, config: PipelineC
 // Steps 3 to 8, shared by a new product and a change.
 async function buildAndRelease(
   order: Order, world: WorldClient, config: PipelineConfig, state: ProductState,
-  options: { version: string; issue: number | null; bot: Bot | null; fresh: boolean; previous?: Mold },
+  options: { version: string; issue: number | null; bot: Bot | null; fresh: boolean; previous?: Mold; resume?: boolean },
 ): Promise<void> {
   const pid = state.product_id;
   const { mold, tools } = state;
@@ -222,6 +232,19 @@ async function buildAndRelease(
   const checks = join(checksDir(config, pid), `mold-v${mold.version}`);
   const approvalsFile = join(checksDir(config, pid), "approvals.json");
 
+  // Real answers of the world's list tools and the pages they name (P108, P110): for the examiner, and
+  // for the builder in WORLD_TOOLS.md (P111: in graded attempt 2 the app looked for "page_id", never
+  // read the policy, and escalated every ticket; the real list names pages with "id").
+  const worldSamples = await readWorldSamples(world, tools, config.log);
+  // P127: after a restart in the same run, the checks already written (and approved) are used again.
+  const resumed = options.resume ? resumedChecks(checks, mold) : null;
+  let hidden: CheckCase[];
+  let visible: CheckCase[];
+  let warnings: Record<string, string[]>;
+  if (resumed) {
+    config.log(`order ${order.order_id}: resume: reusing ${resumed.hidden.length} checks written before the restart; approvals already given still hold`);
+    ({ hidden, visible, warnings } = resumed);
+  } else {
   // 3a. A change order (G49, P66): the checks of rules whose text did not change are reused as they
   //     are, so their approvals still hold, and the examiner writes checks only for the rest.
   const reused = options.previous ? reusableChecks(config, pid, options.previous, mold) : null;
@@ -230,10 +253,6 @@ async function buildAndRelease(
   }
 
   // 3. The examiner writes the checks. They stay in the checks store, outside the product folder.
-  // Real answers of the world's list tools and the pages they name (P108, P110): for the examiner, and
-  // for the builder in WORLD_TOOLS.md (P111: in graded attempt 2 the app looked for "page_id", never
-  // read the policy, and escalated every ticket; the real list names pages with "id").
-  const worldSamples = await readWorldSamples(world, tools, config.log);
   setState(config, order, "testing", "examiner", reused ? `writing checks for the changed rules: ${reused.focus.join(", ")}` : "writing the hidden checks");
   const exam = reused && !reused.focus.length
     ? { cases: [] as CheckCase[], samples: [] as CheckCase[], rejected: [], adjusted: [], warnings: {} as Record<string, string[]>, usage: NO_USAGE }
@@ -285,15 +304,17 @@ async function buildAndRelease(
   for (const c of marked) writeFileSync(join(checks, "cases", `${c.id}.json`), JSON.stringify(c, null, 2) + "\n");
   const split = splitVisible(marked);
   // Reused checks keep the side they were on: a hidden check never becomes visible to the builder.
-  const hidden = [...(reused?.hidden ?? []), ...split.hidden];
+  hidden = [...(reused?.hidden ?? []), ...split.hidden];
   // The harness's own contract checks (P97): every scheduled kind must be answered "handled".
   for (const c of contractChecks(mold)) if (!hidden.some((h) => h.id === c.id)) hidden.push(c);
   // What the builder may see: the examiner's practice samples (never used by the gate, P40) and
   // the few non-money checks split off as samples (P34).
-  const visible = [...exam.samples, ...(reused?.visible ?? []), ...split.visible];
+  visible = [...exam.samples, ...(reused?.visible ?? []), ...split.visible];
   // The builder may see the contract checks too: they come from the public contract, not the mold.
   for (const c of contractChecks(mold)) if (!visible.some((v) => v.id === `sample-${c.id}`)) visible.push({ ...c, id: `sample-${c.id}` });
   writeFileSync(join(checks, "split.json"), JSON.stringify({ visible: visible.map((c) => c.id), hidden: hidden.map((c) => c.id) }, null, 2) + "\n");
+  warnings = exam.warnings ?? {};
+  }
 
   // 4. Meaza approves the money checks (D13). An approval holds for a check as long as its text
   //    is unchanged, so after a change order only new or changed money checks wait.
@@ -304,7 +325,7 @@ async function buildAndRelease(
   // then two builds). The builder never sees the hidden checks, so her answers do not change what it
   // builds; they decide which checks gate the release. A refusal to wait (timeout) is kept for the
   // gate, which then fails the order as before.
-  const approved = waitForApprovals(order, config, hidden, approvalsFile, checks, exam.warnings ?? {});
+  const approved = waitForApprovals(order, config, hidden, approvalsFile, checks, warnings);
   approved.catch(() => {}); // seen by the gate's await; not an unhandled rejection meanwhile
 
   // 5. Two stand-in worlds made from the world's own tool list (D20):
@@ -363,7 +384,7 @@ async function buildAndRelease(
         }
         return { verdict: record.verdict, passed: record.cases.length - failed.length, total: record.cases.length, failed, cases: record.cases };
       },
-      onStuck: (failed) => askAboutStuckCheck(order, config, hidden.find((c) => c.id === failed.id), failed.errors, exam.warnings?.[failed.id] ?? [], checksDir(config, pid), approvalsFile),
+      onStuck: (failed) => askAboutStuckCheck(order, config, hidden.find((c) => c.id === failed.id), failed.errors, warnings[failed.id] ?? [], checksDir(config, pid), approvalsFile),
       log: config.log,
     });
     await Promise.all(running.map((app) => app.stop()));
@@ -470,6 +491,26 @@ export function reusableChecks(config: Pick<PipelineConfig, "dataDir">, pid: str
     visible: old.filter((c) => split.visible.includes(c.id)),
     focus,
   };
+}
+
+// P127: the checks of an order cut off by a restart in the same run, as the examiner and the agreement
+// filter left them (split.json says which side each is on). Null if they were not all written yet,
+// so the examiner writes them again.
+export function resumedChecks(checks: string, mold: Mold): { hidden: CheckCase[]; visible: CheckCase[]; warnings: Record<string, string[]> } | null {
+  if (!existsSync(join(checks, "split.json")) || !existsSync(join(checks, "cases"))) return null;
+  const split = JSON.parse(readFileSync(join(checks, "split.json"), "utf8")) as { visible: string[]; hidden: string[] };
+  const all = new Map<string, CheckCase>();
+  for (const c of loadCases(join(checks, "cases"))) all.set(c.id, c);
+  if (existsSync(join(checks, "samples"))) for (const c of loadCases(join(checks, "samples"))) all.set(c.id, c);
+  for (const c of contractChecks(mold)) {
+    if (!all.has(c.id)) all.set(c.id, c);
+    if (!all.has(`sample-${c.id}`)) all.set(`sample-${c.id}`, { ...c, id: `sample-${c.id}` });
+  }
+  const pick = (ids: string[]) => ids.map((id) => all.get(id)).filter((c): c is CheckCase => !!c);
+  const hidden = pick(split.hidden);
+  if (!hidden.length || hidden.length < split.hidden.length) return null;
+  const file = join(checks, "field-warnings.json");
+  return { hidden, visible: pick(split.visible), warnings: existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, string[]>) : {} };
 }
 
 function hiddenNote(checks: string): string {

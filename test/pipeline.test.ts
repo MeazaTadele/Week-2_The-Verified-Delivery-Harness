@@ -189,3 +189,20 @@ test("a new run of the same product stops the earlier run's live version before 
   const [stamp] = readdirSync(join(work, "archive", "copperleaf")).filter((d) => d.endsWith("before-run-2"));
   assert.ok(existsSync(join(work, "archive", "copperleaf", stamp, "releases", "1.1.0")), "its release folder is archived, not deleted");
 });
+
+test("a restart in the same run keeps discovery's rules, the checks and the approvals, and only builds again (P127, G112)", async () => {
+  // Larkspur run 2: a Sim Hours outage restarted the relay mid-build; the order started over, its
+  // checks and Meaza's approvals were moved to archive/, and the run ran out of time.
+  const never = (async () => { throw new Error("must not be called when an order resumes"); }) as unknown as ChatFn;
+  const resumed: PipelineConfig = { ...config, models: { questioner: never, moldWriter: never, examiner: never } };
+  const archivedBefore = readdirSync(join(work, "archive", "copperleaf")).length;
+  const start = logs.length;
+  const o = { ...newOrder("new_product", "ord-1", "Refunds for damaged books."), run_id: "run-2" };
+  await runOrder(o, resumed);
+  const mine = logs.slice(start);
+  assert.equal(o.state, "live", `${o.stage}: ${o.note}\n${logs.slice(-15).join("\n")}`);
+  assert.ok(mine.some((l) => /resume: discovery already finished in this run/.test(l)), mine.join("\n"));
+  assert.ok(mine.some((l) => /resume: reusing 5 checks written before the restart/.test(l)), mine.join("\n"));
+  assert.ok(!mine.some((l) => /waiting for Meaza to approve/.test(l)), `approvals already given still hold:\n${mine.join("\n")}`);
+  assert.equal(readdirSync(join(work, "archive", "copperleaf")).length, archivedBefore, "nothing moved to archive/");
+});

@@ -54,6 +54,7 @@ Webhook data uses the contract's exact shapes (contract_kinds in the message): a
 Follow contract_tool_notes: channel names never start with "#" (write "refund-approvals"); a helpdesk_get_ticket answer puts the customer's message in the top-level "text".
 Scheduled jobs: for every schedule.<name> kind in delivery_kinds, write a check that sends it with the contract's payload and expects what its rule says (with no work stated: status "handled" and no changing call).
 Customer messages in the data are realistic sentences that say what the rules need to know (the item, the reason, the amount asked for), never one word such as "damaged".
+Amounts paid for part of an order (P127, G113): when a rule pays for one item (a meal, a product, a line), the check's data must show that item with its own price, in the fields the world's order data has for items (see world_samples), and the expected amount is that item's price. Never expect the order's total for one item unless a rule says the whole order is paid. If the world's data has no price for single items, write no amount in the match (match the order and ticket only).
 To check an amount in a reply, match it as the reply would write it with two decimals (for example "80.00"), never a bare number that other amounts also contain.
 Set "money": true when money moves or an approval is asked for. "rules" lists only the rule ids the check really tests (usually one to three), not every rule that is touched on the way. "id" uses lower case letters, digits and hyphens.
 Shape of one check:
@@ -364,6 +365,18 @@ export function dropUnusedLooseFields(c: CheckCase, loose: string[], adjusted: E
   else delete warnings[c.id];
 }
 
+// A check may not count calls to a reading tool (P127, G114). Reading twice is harmless, and the prompt
+// already says "never expect a read", but in Larkspur run 2 the examiner still wrote a check whose only
+// demand was "teamchat_get_approval 1 time", so a safe app that read the approval again would fail.
+// Such expectations are removed and recorded; a check left with none is rejected (false).
+export function dropReadCounts(c: CheckCase, reading: Set<string>, adjusted: ExaminerResult["adjusted"]): boolean {
+  const reads = c.expect.filter((e) => reading.has(e.tool));
+  if (!reads.length) return true;
+  c.expect = c.expect.filter((e) => !reading.has(e.tool));
+  adjusted.push({ id: c.id, note: `removed expectations on reading tools (${[...new Set(reads.map((e) => e.tool))].join(", ")}): reads change nothing` });
+  return c.expect.length > 0;
+}
+
 // Keeps the candidates that are valid checks: the right shape, rules from the mold, no repeated id,
 // and no idempotency_key in a match (the app chooses its own keys; removed and recorded, never silently).
 // The tools a check answers with an empty result although the real world answers them with content.
@@ -424,6 +437,10 @@ function acceptCases(raw: unknown[], ruleIds: Set<string>, rejected: ExaminerRes
         delete e.match.idempotency_key;
         adjusted.push({ id: parsed.data.id, note: `removed idempotency_key from the ${e.tool} match` });
       }
+    }
+    if (!dropReadCounts(parsed.data, reading, adjusted)) {
+      rejected.push({ case: candidate, reason: "it only counts reads (calls that change nothing), so it cannot tell a working app from a broken one" });
+      continue;
     }
     stripChannelHash(parsed.data, adjusted);
     dropUnusedLooseFields(parsed.data, fields.loose, adjusted, warnings);
