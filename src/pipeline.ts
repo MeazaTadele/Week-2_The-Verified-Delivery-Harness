@@ -20,7 +20,7 @@
 
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { connectWorld, type WorldClient } from "./world-client.ts";
+import { connectWorld, withNetworkRetry, type WorldClient } from "./world-client.ts";
 import { discover } from "./discovery.ts";
 import { readWorldSamples } from "./world-samples.ts";
 import { actingChecks, askRelease, attemptOf, releaseDecision } from "./release-question.ts";
@@ -192,6 +192,8 @@ async function newProduct(order: Order, world: WorldClient, config: PipelineConf
     return { value: r, usage: r.usage, outcome: "passed" as const, note: `${r.conversation.length} questions, ${r.mold.rules.length} rules` };
   });
   const mold = found.mold;
+  // P131: saved before anything else can fail, so a restart keeps discovery's work (P127).
+  saveProduct(config, { product_id: pid, run_id: order.run_id, client_name: order.client_name, mold, conversation: found.conversation, tools, repo: null, live_version: "", minor: 0 });
 
   // 2. The product's home on GitHub.
   const repo = await openHome(config, order, `Build ${order.client_name} app 1.0.0`, `Order ${order.order_id}, run ${order.run_id}.\n\n${order.request_text}`);
@@ -527,11 +529,22 @@ async function openHome(config: PipelineConfig, order: Order, title: string, bod
     config.log("no GITHUB_BOT_TOKEN: the product gets no repository (the release record will say so)");
     return null;
   }
-  const { repoName } = await import("./product-home.ts");
-  const bot = await config.home.bot();
-  const repo = await config.home.ensureRepo(repoName(order.client_name), `${order.client_name}: built by the delivery harness`);
-  const issue = await config.home.openIssue(repo.full_name, title, body);
-  return { bot, repo: { full_name: repo.full_name, html_url: repo.html_url }, issue: issue.number };
+  const home = config.home;
+  // P131: GitHub is tried again on a dropped connection, and if it still fails the order goes on
+  // without a repository (the release record says so). In the 19 Dec rehearsal one "fetch failed"
+  // here failed the whole order right after discovery.
+  try {
+    return await withNetworkRetry(async () => {
+      const { repoName } = await import("./product-home.ts");
+      const bot = await home.bot();
+      const repo = await home.ensureRepo(repoName(order.client_name), `${order.client_name}: built by the delivery harness`);
+      const issue = await home.openIssue(repo.full_name, title, body);
+      return { bot, repo: { full_name: repo.full_name, html_url: repo.html_url }, issue: issue.number };
+    }, [2_000, 5_000]);
+  } catch (error) {
+    config.log(`order ${order.order_id}: GitHub did not answer (${(error as Error).message.slice(0, 120)}); going on without the product's repository this time (P131)`);
+    return null;
+  }
 }
 
 async function waitForApprovals(order: Order, config: PipelineConfig, cases: CheckCase[], file: string, checks: string, warnings: Record<string, string[]>): Promise<void> {

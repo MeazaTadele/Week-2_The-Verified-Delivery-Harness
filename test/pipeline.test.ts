@@ -206,3 +206,22 @@ test("a restart in the same run keeps discovery's rules, the checks and the appr
   assert.ok(!mine.some((l) => /waiting for Meaza to approve/.test(l)), `approvals already given still hold:\n${mine.join("\n")}`);
   assert.equal(readdirSync(join(work, "archive", "copperleaf")).length, archivedBefore, "nothing moved to archive/");
 });
+
+test("GitHub not answering does not fail the order: it goes on without a repository (P131)", async () => {
+  const down = { bot: async () => { throw new Error("fetch failed"); }, ensureRepo: async () => { throw new Error("fetch failed"); }, openIssue: async () => { throw new Error("fetch failed"); } } as unknown as PipelineConfig["home"];
+  const noGitHub: PipelineConfig = {
+    ...config,
+    home: down,
+    models: {
+      questioner: scripted([{ persona_id: "lena", question: "When do damaged books get a refund?" }, { done: true, why: "enough" }]),
+      moldWriter: scripted([mold1]),
+      examiner: scripted([{ cases, samples: [{ ...cases[1], id: "changed-mind-6" }] }]),
+    },
+  };
+  const start = logs.length;
+  const o = { ...newOrder("new_product", "ord-1", "Refunds for damaged books."), run_id: "run-3" };
+  await runOrder(o, noGitHub);
+  const mine = logs.slice(start);
+  assert.equal(o.state, "live", `${o.stage}: ${o.note}\n${mine.join("\n")}`);
+  assert.ok(mine.some((l) => /GitHub did not answer/.test(l)), mine.join("\n"));
+});
