@@ -1,0 +1,35 @@
+{
+  "approval-decided-duplicate-ignored": {
+    "hash": "6dfa884fc5d3c515",
+    "approved_by": "meaza",
+    "at": "2026-12-19T08:43:57.193Z",
+    "decision": "set_aside",
+    "reason": "R17 is about not acting twice on a repeated approval, but this check only counts reads of teamchat_get_approval and never checks payments. A safe app that reads twice would fail. Set aside."
+  },
+  "missing-item-refund-retail": {
+    "hash": "294262bf2d0ea237",
+    "approved_by": "meaza",
+    "at": "2026-12-19T08:45:59.614Z",
+    "decision": "set_aside",
+    "reason": "The customer says only the milk was missing, but the check refunds 4500, the whole order total; the situation gives no item price. That would teach the app to over-refund. Set aside."
+  },
+  "office-order-approval-flow": {
+    "hash": "af8c742fd8ccf8ff",
+    "approved_by": "meaza",
+    "at": "2026-12-19T08:46:24.404Z",
+    "decision": "set_aside",
+    "reason": "The approval flow is right, but the customer says only the bread was missing and the check refunds 6000, the whole order total, with no item price given. That would teach the app to over-refund. Set aside."
+  },
+  "spoiled-item-credit-with-photo": {
+    "hash": "f306ae1374bad532",
+    "approved_by": "meaza",
+    "at": "2026-12-19T08:47:09.924Z",
+    "decision": "approved"
+  },
+  "spoiled-item-no-photo": {
+    "hash": "8740c11720e7e9cd",
+    "approved_by": "meaza",
+    "at": "2026-12-19T08:47:09.924Z",
+    "decision": "approved"
+  }
+}

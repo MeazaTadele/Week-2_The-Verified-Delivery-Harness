@@ -1,0 +1,40 @@
+{
+  "id": "approval-rejected-webhook",
+  "title": "Rejected approval webhook issues no refund and sends rejection reply",
+  "rules": [
+    "R8"
+  ],
+  "money": true,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-rej-99",
+        "subject": "t-rej-1",
+        "amount": 5000,
+        "decision": "rejected",
+        "by": "manager"
+      },
+      "virtual_now": "2026-06-01T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-rej-1",
+        "text": {
+          "contains": "not approved"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

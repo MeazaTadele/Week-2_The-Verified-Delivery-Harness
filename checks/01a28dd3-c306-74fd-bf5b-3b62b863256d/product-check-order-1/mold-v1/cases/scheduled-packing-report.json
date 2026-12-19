@@ -1,0 +1,27 @@
+{
+  "id": "scheduled-packing-report",
+  "title": "Schedule packing report job answers handled and posts nothing",
+  "rules": [
+    "R19"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "schedule.packing_report",
+      "payload": {
+        "job": "packing_report",
+        "week": "2026-W22"
+      },
+      "virtual_now": "2026-06-01T00:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_post",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

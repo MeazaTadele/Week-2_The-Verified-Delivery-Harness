@@ -1,0 +1,31 @@
+[
+  {
+    "id": "delivery-cutoff-tuesday-box-late-change",
+    "hash": "a669b4de5bb585a9",
+    "asked_at": "2026-12-19T15:09:23.112Z",
+    "errors": [
+      "step 1 (ticket.created): expected status deferred, got handled (Could not complete the request from the data; handed the case to a person (pending).)"
+    ],
+    "warnings": [],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-19T15:10:14.287Z",
+    "reason": "The app cannot find sub-50: the order names no subscription and the customer search answers {}, so no app can make the skip this check expects."
+  },
+  {
+    "id": "missing-item-refund-over-limit-approval",
+    "hash": "1506cca4ab672699",
+    "asked_at": "2026-12-19T15:10:15.409Z",
+    "errors": [
+      "step 1 (ticket.created): expected status deferred, got handled (Missing-item complaint; asked the customer which item (R3).)",
+      "step 1 (ticket.created): expected status deferred, got handled (Missing-item complaint; asked the customer which item (R3).)"
+    ],
+    "warnings": [
+      "its data uses fields the tool's description does not name: teamchat_get_approval.subject, teamchat_get_approval.amount, teamchat_get_approval.decision, teamchat_get_approval.by. Check that the real tool returns them."
+    ],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-19T15:12:09.830Z",
+    "reason": "Failed the same way on two builds after feedback: the check's ticket keeps the complaint outside ticket.text (which is empty), so the app sees no item or price and rightly asks the customer; no money moves."
+  }
+]

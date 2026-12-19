@@ -1,0 +1,101 @@
+{
+  "product_id": "product-larkspur-order-1",
+  "version": "1.0.0-try-1",
+  "started_at": "2026-12-19T13:08:34.123Z",
+  "ended_at": "2026-12-19T13:08:40.457Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "refund-settled-flow",
+      "rules": [
+        "R13"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {\"ticket_id\":\"t-123\",\"text\":{\"contains\":\"settled\"}} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "spoiled-item-no-photo",
+      "rules": [
+        "R7",
+        "R8"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (ticket.created): expected status handled, got deferred (R7/R8: Spoiled item, waiting on customer photo.)"
+      ]
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R24"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R25"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R23"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R9",
+    "R10",
+    "R11",
+    "R12",
+    "R14",
+    "R15",
+    "R16",
+    "R17",
+    "R18",
+    "R19",
+    "R20",
+    "R21",
+    "R22",
+    "R26",
+    "R27"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: refund-settled-flow, spoiled-item-no-photo"
+}

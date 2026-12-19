@@ -1,0 +1,16 @@
+{
+  "missing-item-refund": {
+    "hash": "69abc2cf5331f3a4",
+    "approved_by": "meaza",
+    "at": "2026-12-19T12:14:18.342Z",
+    "decision": "set_aside",
+    "reason": "The setup has no meals or meal prices, only the order total, so 5000 is the whole order, not the meal's price R5 asks for."
+  },
+  "office-order-approval-flow": {
+    "hash": "e0f9cdbd8d7d9ddc",
+    "approved_by": "meaza",
+    "at": "2026-12-19T12:14:30.404Z",
+    "decision": "set_aside",
+    "reason": "The refund of 2000 is the whole order total, not the meal's price (R5), and the setup has no payments_get for o-office-1."
+  }
+}

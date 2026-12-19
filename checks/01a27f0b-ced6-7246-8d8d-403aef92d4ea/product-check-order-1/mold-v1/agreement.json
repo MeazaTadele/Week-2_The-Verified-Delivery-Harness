@@ -1,0 +1,69 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-success",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "dedupe-ticket",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "text-instructions-ignored",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "no-store-credit-used",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "approval-rejected-webhook",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-settled-webhook",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "no-approval-gate-refunds-immediately",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "unreadable-order-blocks-refund",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "approval-limit-flow",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

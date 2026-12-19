@@ -1,0 +1,50 @@
+{
+  "id": "duplicate-ticket-merge",
+  "title": "Duplicate ticket is merged into the first one",
+  "rules": [
+    "R13"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-5"
+        },
+        "result": {
+          "ticket_id": "t-5",
+          "order_id": "o5",
+          "text": "Help!"
+        }
+      },
+      {
+        "tool": "helpdesk_search",
+        "match": {
+          "query": "o5"
+        },
+        "result": {}
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-5",
+        "order_id": "o5"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_merge",
+      "match": {
+        "ticket_id": "t-5"
+      },
+      "times": 1
+    }
+  ]
+}

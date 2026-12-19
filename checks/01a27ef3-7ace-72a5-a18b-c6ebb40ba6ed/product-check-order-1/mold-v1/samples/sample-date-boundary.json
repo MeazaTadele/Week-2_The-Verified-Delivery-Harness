@@ -1,0 +1,61 @@
+{
+  "id": "sample-date-boundary",
+  "title": "Sample: verify virtual_now usage",
+  "rules": [
+    "R14"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-date"
+        },
+        "result": {
+          "ticket_id": "t-date",
+          "text": "Refund 1.00",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "O-DATE"
+        },
+        "result": {
+          "paid": 100,
+          "refunded": 0,
+          "remaining": 100
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {},
+        "result": {
+          "approval_id": "ap-date"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-date",
+        "order_id": "O-DATE"
+      },
+      "virtual_now": "2026-03-03T03:03:03Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 100
+      },
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "visible": [
+    "sample-ticket-inquiry",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "duplicate-ticket-merge",
+    "delivery-cutoff-tuesday-box-late-change",
+    "missing-item-refund-over-limit-approval",
+    "missing-item-refund-under-limit",
+    "spoiled-item-no-photo-asks-for-one",
+    "spoiled-item-refund-with-photo",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

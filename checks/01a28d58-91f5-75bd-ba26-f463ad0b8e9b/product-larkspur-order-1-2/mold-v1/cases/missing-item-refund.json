@@ -1,0 +1,62 @@
+{
+  "id": "missing-item-refund",
+  "title": "Missing item refund matches order record price",
+  "rules": [
+    "R3",
+    "R10",
+    "R16"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-101"
+        },
+        "result": {
+          "ticket_id": "t-101",
+          "text": "My meal was missing, please refund 50.00"
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "o-99"
+        },
+        "result": {
+          "customer": "c-123",
+          "total": 1200,
+          "delivered_at": "2026-03-05T10:00:00Z",
+          "tz": "Europe/Dublin"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-101",
+        "order_id": "o-99"
+      },
+      "virtual_now": "2026-03-06T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 1200,
+        "order_id": "o-99"
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {},
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,514 @@
+{
+  "at": "2026-12-16T13:56:24.895Z",
+  "mold_version": 2,
+  "accepted": [
+    "approvals-channel-post-on-refund",
+    "approval-limit-flow-above-limit"
+  ],
+  "samples": [
+    "sample-webhook-settled",
+    "sample-ticket-created-new"
+  ],
+  "rejected": [
+    {
+      "case": {
+        "id": "no-approvals-post-on-failed-refund",
+        "title": "No post in approvals channel if refund is not issued",
+        "rules": [
+          "R16"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-2"
+              },
+              "result": {
+                "ticket_id": "t-2",
+                "text": "Refund 100.00",
+                "replies": 0
+              }
+            }
+          ],
+          "errors": [
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "o-2"
+              },
+              "error": "not_found",
+              "times": 1
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-2",
+              "order_id": "o-2"
+            },
+            "virtual_now": "2026-01-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "teamchat_post",
+            "match": {
+              "channel": "approvals"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-2 (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "sample-webhook-settled",
+        "title": "Handle a settled refund webhook",
+        "rules": [
+          "R9"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "r-1",
+              "order_id": "o-99",
+              "amount": 1000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-02-01T12:30:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "text": {
+                "contains": "10.00"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-schedule-job",
+        "title": "Handle a daily summary job",
+        "rules": [
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-02-02T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "no-approvals-post-on-failed-refund",
+        "title": "No post in #approvals when payments_get fails for an order",
+        "rules": [
+          "R5",
+          "R16"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-1"
+              },
+              "result": {
+                "ticket_id": "t-1",
+                "text": "Refund 50.00 please",
+                "replies": 0
+              }
+            }
+          ],
+          "errors": [
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "o-2"
+              },
+              "error": "not_found",
+              "times": 1
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-1",
+              "order_id": "o-2"
+            },
+            "virtual_now": "2026-01-01T10:00:00Z"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "teamchat_post",
+            "match": {
+              "channel": "approvals"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-2 (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "sample-webhook-settled",
+        "title": "Confirm settled refund to customer",
+        "rules": [
+          "R9"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-5"
+              },
+              "result": {
+                "ticket_id": "t-5",
+                "text": "Refund status?",
+                "replies": 0
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-1",
+              "order_id": "o-5",
+              "amount": 1000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-01-02T10:00:00Z"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-5"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-5 (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "sample-schedule-job",
+        "title": "Handle daily summary job",
+        "rules": [
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-01-03T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-ticket-created",
+        "title": "Process new refund request",
+        "rules": [
+          "R1",
+          "R3",
+          "R7"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-9"
+              },
+              "result": {
+                "ticket_id": "t-9",
+                "text": "Refund 10.00",
+                "replies": 0
+              }
+            },
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "o-9"
+              },
+              "result": {
+                "paid": 1000,
+                "refunded": 0,
+                "credited": 0,
+                "remaining": 1000
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-9",
+              "order_id": "o-9"
+            },
+            "virtual_now": "2026-01-04T10:00:00Z"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {
+              "amount": 1000
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "duplicate id sample-ticket-created"
+    },
+    {
+      "case": {
+        "id": "no-approvals-post-on-failed-refund",
+        "title": "No post in #approvals when payments_get fails for an order",
+        "rules": [
+          "R15",
+          "R16"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-1"
+              },
+              "result": {
+                "ticket_id": "t-1",
+                "text": "Refund 50.00 please",
+                "replies": 0
+              }
+            }
+          ],
+          "errors": [
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "o-2"
+              },
+              "error": "not_found",
+              "times": 1
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-1",
+              "order_id": "o-2"
+            },
+            "virtual_now": "2026-01-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "teamchat_post",
+            "match": {
+              "channel": "approvals"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-2 (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "approval-limit-flow-above-limit",
+        "title": "Refund above limit requests approval and posts only after approval",
+        "rules": [
+          "R15",
+          "R16"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-3"
+              },
+              "result": {
+                "ticket_id": "t-3",
+                "text": "Refund 200.00",
+                "replies": 0
+              }
+            },
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "o-3"
+              },
+              "result": {
+                "order_id": "o-3",
+                "paid": 20000,
+                "refunded": 0,
+                "credited": 0,
+                "remaining": 20000
+              }
+            },
+            {
+              "tool": "teamchat_request_approval",
+              "match": {},
+              "result": {
+                "approval_id": "ap-1"
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-3",
+              "order_id": "o-3"
+            },
+            "virtual_now": "2026-01-01T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-1",
+              "subject": "t-3",
+              "amount": 20000,
+              "decision": "approved",
+              "by": "manager"
+            },
+            "virtual_now": "2026-01-01T10:20:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {
+              "amount": 20000
+            },
+            "times": 1
+          },
+          {
+            "tool": "teamchat_post",
+            "match": {
+              "channel": "approvals",
+              "text": {
+                "contains": "200.00"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "duplicate id approval-limit-flow-above-limit"
+    },
+    {
+      "case": {
+        "id": "sample-schedule-job",
+        "title": "Scheduled jobs are handled without changes",
+        "rules": [
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-01-01T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    }
+  ],
+  "adjusted": [
+    {
+      "id": "approvals-channel-post-on-refund",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "sample-ticket-created",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "approval-limit-flow-above-limit",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "sample-webhook-settled",
+      "note": "removed helpdesk_reply.text = {\"contains\":\"10.00\"}: the mold does not state it"
+    },
+    {
+      "id": "sample-ticket-created-new",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    }
+  ],
+  "warnings": {
+    "approval-limit-flow-above-limit": [
+      "its data uses fields the tool's description does not name: helpdesk_get_ticket.replies. Check that the real tool returns them."
+    ]
+  }
+}

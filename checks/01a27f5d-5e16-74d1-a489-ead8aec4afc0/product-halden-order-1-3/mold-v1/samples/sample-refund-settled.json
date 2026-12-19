@@ -1,0 +1,31 @@
+{
+  "id": "sample-refund-settled",
+  "title": "Refund settled webhook closes ticket",
+  "rules": [
+    "R10"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "r-1",
+        "order_id": "O-400",
+        "amount": 1000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-01-01T11:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_set_status",
+      "match": {
+        "status": "solved"
+      },
+      "times": 1
+    }
+  ]
+}

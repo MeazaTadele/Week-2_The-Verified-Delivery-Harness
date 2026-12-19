@@ -1,0 +1,51 @@
+{
+  "id": "r10-refund-settled",
+  "title": "Confirm refund to customer and close ticket on settlement",
+  "rules": [
+    "R10",
+    "R13"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o-1"
+        },
+        "result": {
+          "order_id": "o-1",
+          "customer": "c1",
+          "lines": []
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-1",
+        "order_id": "o-1",
+        "amount": 5000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {},
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_set_status",
+      "match": {
+        "status": "solved"
+      },
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "return-window-day-30",
+  "title": "Return on day 30 is within the 30-day window",
+  "rules": [
+    "R2",
+    "R12"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "text": "I want to return my item.",
+          "customer": "c-1"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o-1"
+        },
+        "result": {
+          "order_id": "o-1",
+          "delivered_on": "2026-01-01",
+          "lines": [
+            {
+              "line_id": "l-1",
+              "paid": 10000,
+              "remaining": 10000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "o-1"
+      },
+      "virtual_now": "2026-01-31T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 10000
+      },
+      "times": 1
+    }
+  ]
+}

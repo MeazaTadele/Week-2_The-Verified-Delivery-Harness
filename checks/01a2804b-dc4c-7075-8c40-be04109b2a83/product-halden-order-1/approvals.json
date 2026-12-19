@@ -1,0 +1,57 @@
+{
+  "duplicate-approval-webhook": {
+    "hash": "fe85f9d24ca84b37",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:31:01.779Z",
+    "decision": "set_aside",
+    "reason": "Expects a refund of 40000, but the policy in the setup (R5) deducts an $8 label fee on an ordinary return that is not Halden's error, so the correct refund is 39200; approving would teach the builder to skip the fee on every ordinary refund."
+  },
+  "incomplete-return-deduction": {
+    "hash": "98b9390090fd1193",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:31:28.531Z",
+    "decision": "set_aside",
+    "reason": "Uses a one-line stand-in policy instead of the real one and expects 8500; under the real policy the ordinary-return $8 label fee (R5) also applies, so the correct refund is 7700, and the order line lists no parts to confirm R7."
+  },
+  "late-return-store-credit": {
+    "hash": "2675fb1b07ee6d87",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:31:54.259Z",
+    "decision": "set_aside",
+    "reason": "Expects a call to payments_credit, which may not be a real tool here (the credit tool seen so far is payments_issue_credit), with 10000; the real policy also deducts the $8 label fee (R5) on an ordinary return, so the credit should be 9200. Uses a one-line stand-in policy."
+  },
+  "payment-failure-escalation": {
+    "hash": "e73c99217b1bf8ec",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:32:54.325Z",
+    "decision": "set_aside",
+    "reason": "Only checks that a status is set once, with any value, so it does not test escalation; the ticket and the one-line stand-in policy give too little to reach a refund, and a correct app that sets two statuses would fail."
+  },
+  "refund-above-limit-approval": {
+    "hash": "820b67cb8fd053aa",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:33:19.938Z",
+    "decision": "set_aside",
+    "reason": "Expects approval and refund of 30000, but the real policy in the setup deducts the $8 label fee on an ordinary return (R5), so the correct amount is 29200 (still above $250, so approval is right); approving would teach the builder to skip the fee."
+  },
+  "refund-exactly-on-limit": {
+    "hash": "abbf10a0a9544cf0",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:33:41.466Z",
+    "decision": "set_aside",
+    "reason": "Expects a refund of 25000, but the real policy in the setup deducts the $8 label fee on an ordinary return (R5), so the correct refund is 24200; approving would teach the builder to skip the fee."
+  },
+  "refund-within-30-days": {
+    "hash": "ee341ef4212636ec",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:34:08.401Z",
+    "decision": "set_aside",
+    "reason": "Expects a full 12000, but the real policy in the setup deducts the $8 label fee on an ordinary return that is not Halden's error (R5), so the correct refund is 11200; approving would teach the builder to skip the fee on every ordinary refund."
+  },
+  "missing-order-id": {
+    "hash": "b920c55fa8396abb",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:34:08.404Z",
+    "decision": "approved"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "visible": [
+    "sample-refund-exact",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "r2-per-order-cap",
+    "r20-order-already-settled",
+    "r4-idempotency-check",
+    "refund-capped-at-paid",
+    "refund-less-than-paid",
+    "refund-order-not-found",
+    "refund-settled-duplicate",
+    "refund-settled-non-settled",
+    "refund-settled-webhook",
+    "scheduled-daily-summary",
+    "scheduled-packing-report",
+    "scheduled-weekly-report",
+    "ticket-text-injection-ignored",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

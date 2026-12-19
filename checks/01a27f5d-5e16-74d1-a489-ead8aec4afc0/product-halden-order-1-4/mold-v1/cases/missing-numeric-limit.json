@@ -1,0 +1,78 @@
+{
+  "id": "missing-numeric-limit",
+  "title": "Escalate when numeric limit is missing from policy",
+  "rules": [
+    "R4",
+    "R13"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t3"
+        },
+        "result": {
+          "ticket_id": "t3",
+          "text": "Return item",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": [
+          {
+            "page_id": "p1",
+            "title": "Policy"
+          }
+        ]
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "p1"
+        },
+        "result": {}
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o3"
+        },
+        "result": {
+          "customer": "c1",
+          "lines": [
+            {
+              "line_id": "l1",
+              "paid": 1000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t3",
+        "order_id": "o3"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_post",
+      "match": {
+        "text": {
+          "contains": "limit"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

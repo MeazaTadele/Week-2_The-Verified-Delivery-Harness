@@ -1,0 +1,34 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-full-amount",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "deduplicate-ticket",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "schedule-jobs",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "unsupported-delivery",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

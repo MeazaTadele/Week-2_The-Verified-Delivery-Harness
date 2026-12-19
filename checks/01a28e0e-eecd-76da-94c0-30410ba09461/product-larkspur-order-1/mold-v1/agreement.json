@@ -1,0 +1,34 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "missing-item-refund",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "office-order-approval-flow",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "spoiled-item-no-photo",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-settled-flow",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

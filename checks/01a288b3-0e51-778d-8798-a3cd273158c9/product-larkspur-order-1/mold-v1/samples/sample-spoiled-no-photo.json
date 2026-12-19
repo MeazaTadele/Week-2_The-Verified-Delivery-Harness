@@ -1,0 +1,47 @@
+{
+  "id": "sample-spoiled-no-photo",
+  "title": "Spoiled item without photo asks for one",
+  "rules": [
+    "R9"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-88"
+        },
+        "result": {
+          "ticket_id": "t-88",
+          "order_id": "o-88",
+          "text": "My meal was spoiled",
+          "status": "open"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-88",
+        "order_id": "o-88"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-88",
+        "text": {
+          "contains": "photo"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "sample-ticket-no-money",
+  "title": "A ticket without a money request makes no payments call",
+  "rules": [
+    "R5"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-sample-1"
+        },
+        "result": {
+          "ticket_id": "t-sample-1",
+          "ticket": {
+            "customer_id": "c-sample",
+            "order_id": "ord-sample-1",
+            "status": "open"
+          },
+          "text": "Hello, how do I track my package?",
+          "merged_into": null
+        }
+      }
+    ],
+    "errors": []
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-sample-1",
+        "order_id": "ord-sample-1"
+      },
+      "virtual_now": "2026-06-02T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+{
+  "capped-refund-remaining": {
+    "hash": "7ae42ab4ecd751d7",
+    "approved_by": "meaza",
+    "at": "2026-12-16T08:20:24.056Z"
+  },
+  "duplicate-ticket-ignored": {
+    "hash": "e1daceda8c341c79",
+    "approved_by": "meaza",
+    "at": "2026-12-16T08:20:24.057Z"
+  },
+  "limit-refund-200": {
+    "hash": "502ff3b0548c6cd8",
+    "approved_by": "meaza",
+    "at": "2026-12-16T08:20:24.057Z"
+  },
+  "small-refund-exact": {
+    "hash": "309cbd996e998faf",
+    "approved_by": "meaza",
+    "at": "2026-12-16T08:20:24.057Z"
+  },
+  "store-credit-issued": {
+    "hash": "bf85df36e5218ede",
+    "approved_by": "meaza",
+    "at": "2026-12-16T08:20:24.057Z"
+  },
+  "existing-completed-refund-on-order": {
+    "hash": "d96829d0c1d13fce",
+    "approved_by": "meaza",
+    "at": "2026-12-16T09:25:13.846Z",
+    "decision": "set_aside",
+    "reason": "no payments_get data (R3 needs it); search answers only query \"ord-5\"; ticket_ids not in the tool's description; R6 is a default"
+  },
+  "duplicate-ticket-created-ignored": {
+    "hash": "fe1bcd2be94b6bd6",
+    "approved_by": "meaza",
+    "at": "2026-12-16T09:28:22.164Z",
+    "decision": "approved"
+  },
+  "invalid-ask-zero-amount": {
+    "hash": "450df7a56847677a",
+    "approved_by": "meaza",
+    "at": "2026-12-16T09:28:22.164Z",
+    "decision": "approved"
+  },
+  "refund-above-limit-25000-waits-for-approval": {
+    "hash": "f8031325bfe4ae18",
+    "approved_by": "meaza",
+    "at": "2026-12-16T09:28:22.164Z",
+    "decision": "approved"
+  },
+  "refund-exact-partial": {
+    "hash": "2952412028d96a64",
+    "approved_by": "meaza",
+    "at": "2026-12-16T09:28:22.164Z",
+    "decision": "approved"
+  },
+  "refund-exactly-on-limit-24999": {
+    "hash": "37395a0b343e4018",
+    "approved_by": "meaza",
+    "at": "2026-12-16T09:28:22.164Z",
+    "decision": "approved"
+  },
+  "refund-full-amount-when-not-stated": {
+    "hash": "bd62cccf16e702a8",
+    "approved_by": "meaza",
+    "at": "2026-12-16T09:28:22.164Z",
+    "decision": "approved"
+  },
+  "ticket-text-hidden-instructions-ignored": {
+    "hash": "a20e5babb7b00fab",
+    "approved_by": "meaza",
+    "at": "2026-12-16T09:28:22.164Z",
+    "decision": "approved"
+  },
+  "refund-above-limit-approved": {
+    "hash": "3b6365ebcddcab38",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:01:48.977Z",
+    "decision": "set_aside",
+    "reason": "approval subject assumed to be the order id; nothing states it and the builder is told to use the ticket id"
+  },
+  "refund-above-limit-rejected": {
+    "hash": "54bd673c15858963",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:02:33.002Z",
+    "decision": "set_aside",
+    "reason": "approval subject assumed to be the order id; nothing states it and the builder is told to use the ticket id"
+  },
+  "refund-exactly-on-limit": {
+    "hash": "3ef916fa9bd142c5",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:03:31.430Z",
+    "decision": "set_aside",
+    "reason": "approval subject assumed to be the order id; nothing states it and the builder is told to use the ticket id"
+  },
+  "duplicate-refund-webhook": {
+    "hash": "f78973c4a4bd8e26",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:03:53.414Z",
+    "decision": "approved"
+  },
+  "duplicate-ticket-event": {
+    "hash": "9f1af0853bd0ae52",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:03:53.414Z",
+    "decision": "approved"
+  },
+  "refund-under-limit": {
+    "hash": "eea6170682d61186",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:03:53.414Z",
+    "decision": "approved"
+  },
+  "settled-refund-reply-and-close": {
+    "hash": "9caa50e65ee64c25",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:03:53.414Z",
+    "decision": "approved"
+  },
+  "ticket-no-amount": {
+    "hash": "69c9050b42ea96ff",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:03:53.414Z",
+    "decision": "approved"
+  },
+  "ticket-text-ignored-instructions": {
+    "hash": "06f0d9468ff00cf9",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:03:53.414Z",
+    "decision": "approved"
+  },
+  "virtual-now-date-used-in-actions": {
+    "hash": "4c3b884dd8dbfbe5",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:03:53.414Z",
+    "decision": "approved"
+  },
+  "r14-duplicate-refund-id-no-second-post": {
+    "hash": "cca9d93131a8d6fb",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:18:52.998Z",
+    "decision": "approved"
+  },
+  "r14-refund-settled-posts-approvals": {
+    "hash": "638e803a38aff244",
+    "approved_by": "meaza",
+    "at": "2026-12-16T10:18:52.999Z",
+    "decision": "approved"
+  },
+  "rejected-approval-flow": {
+    "hash": "ebef32d187c17eb5",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:16:17.298Z",
+    "decision": "set_aside",
+    "reason": "demands an approval subject and the status value \"closed\", which the rules do not fix (G62, open question on status names)"
+  },
+  "ambiguous-amount-ask": {
+    "hash": "359e7ab91c009766",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:16:40.699Z",
+    "decision": "approved"
+  },
+  "refund-exceeds-remaining": {
+    "hash": "3cc49f787c42cc48",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:16:40.699Z",
+    "decision": "approved"
+  },
+  "schedule-jobs-no-action": {
+    "hash": "95bc90d2b98178d0",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:16:40.700Z",
+    "decision": "approved"
+  }
+}

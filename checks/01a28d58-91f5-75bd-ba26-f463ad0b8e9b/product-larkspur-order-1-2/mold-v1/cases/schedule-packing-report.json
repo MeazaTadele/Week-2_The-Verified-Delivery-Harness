@@ -1,0 +1,27 @@
+{
+  "id": "schedule-packing-report",
+  "title": "Packing report job is handled with no side effects",
+  "rules": [
+    "R22"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "schedule.packing_report",
+      "payload": {
+        "job": "packing_report",
+        "week": "2026-W10"
+      },
+      "virtual_now": "2026-03-01T09:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "kitchen_file_packing_report",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

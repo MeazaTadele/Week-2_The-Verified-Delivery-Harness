@@ -1,0 +1,65 @@
+{
+  "id": "r1-ticket-created-refunds-asked-amount",
+  "title": "A ticket asking for money back triggers payments_refund for that exact amount",
+  "rules": [
+    "R1"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-100"
+        },
+        "result": {
+          "ticket_id": "t-100",
+          "ticket": {
+            "customer_id": "c-1",
+            "order_id": "ord-200",
+            "status": "open"
+          },
+          "text": "I would like 25.00 back please because the item was scratched.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-200"
+        },
+        "result": {
+          "paid": 5000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 5000
+        }
+      }
+    ],
+    "errors": []
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-100",
+        "order_id": "ord-200"
+      },
+      "virtual_now": "2026-06-01T12:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ord-200",
+        "amount": 2500,
+        "reason": {
+          "contains": "scratched"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

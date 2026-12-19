@@ -1,0 +1,99 @@
+{
+  "id": "cutoff-tuesday-box-after",
+  "title": "Tuesday box change after Sunday 18:00 cutoff applies to following week",
+  "rules": [
+    "R1",
+    "R2",
+    "R7"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-cutoff-2"
+        },
+        "result": {
+          "ticket_id": "t-cutoff-2",
+          "ticket": {
+            "text": "Please skip my Tuesday box."
+          },
+          "text": "Please skip my Tuesday box.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-tues-2"
+        },
+        "result": {
+          "order_id": "ord-tues-2",
+          "customer": "cust-11",
+          "total": 3000,
+          "delivered_at": "2026-03-10T10:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "16 Limerick Rd"
+        }
+      },
+      {
+        "tool": "orders_get_subscription",
+        "match": {
+          "subscription_id": "sub-tues-2"
+        },
+        "result": {
+          "subscription_id": "sub-tues-2",
+          "customer": "cust-11",
+          "status": "active",
+          "delivery_day": "Tuesday",
+          "allergens": [],
+          "meals": [
+            "Meal A"
+          ]
+        }
+      },
+      {
+        "tool": "orders_search",
+        "match": {
+          "customer": "cust-11"
+        },
+        "result": {
+          "subscription_id": "sub-tues-2"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-cutoff-2",
+        "order_id": "ord-tues-2"
+      },
+      "virtual_now": "2026-03-08T19:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "subscription_skip",
+      "match": {
+        "subscription_id": "sub-tues-2"
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-cutoff-2",
+        "text": {
+          "contains": "The Larkspur Pantry team"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

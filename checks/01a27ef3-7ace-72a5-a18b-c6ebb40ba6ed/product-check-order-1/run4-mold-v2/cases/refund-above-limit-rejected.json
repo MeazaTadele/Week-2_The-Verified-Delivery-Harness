@@ -1,0 +1,92 @@
+{
+  "id": "refund-above-limit-rejected",
+  "title": "Refund above limit is rejected and explained to customer",
+  "rules": [
+    "R6"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-103"
+        },
+        "result": {
+          "ticket_id": "t-103",
+          "order_id": "ord-103",
+          "customer": "Diana",
+          "channel": "web",
+          "text": "Please refund 200.00",
+          "status": "open",
+          "reply_count": 0
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-103"
+        },
+        "result": {
+          "paid": 25000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 25000,
+          "currency": "USD"
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {
+          "subject": "ord-103",
+          "amount": 20000
+        },
+        "result": {
+          "approval_id": "ap-400"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-103",
+        "order_id": "ord-103"
+      },
+      "virtual_now": "2026-06-01T12:00:00Z",
+      "expect_status": "deferred"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-400",
+        "subject": "ord-103",
+        "amount": 20000,
+        "decision": "rejected",
+        "by": "Manager"
+      },
+      "virtual_now": "2026-06-01T14:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ord-103"
+      },
+      "times": 0
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-103",
+        "text": {
+          "contains": "not approved"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

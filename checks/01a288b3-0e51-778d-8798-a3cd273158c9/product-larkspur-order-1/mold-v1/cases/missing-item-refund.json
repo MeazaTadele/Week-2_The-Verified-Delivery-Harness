@@ -1,0 +1,56 @@
+{
+  "id": "missing-item-refund",
+  "title": "Missing item refund is processed to the card",
+  "rules": [
+    "R8",
+    "R15",
+    "R21"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t1"
+        },
+        "result": {
+          "ticket_id": "t1",
+          "text": "My meal was missing.",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "o1"
+        },
+        "result": {
+          "order_id": "o1",
+          "total": 2000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t1",
+        "order_id": "o1"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 2000,
+        "order_id": "o1"
+      },
+      "times": 1
+    }
+  ]
+}

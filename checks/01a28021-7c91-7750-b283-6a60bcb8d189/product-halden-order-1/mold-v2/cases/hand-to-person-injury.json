@@ -1,0 +1,87 @@
+{
+  "id": "hand-to-person-injury",
+  "title": "Request involving an injury is handed to Rosa's team",
+  "rules": [
+    "R4"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-INJURY-1"
+        },
+        "result": {
+          "ticket_id": "T-INJURY-1",
+          "ticket": {
+            "customer": "cust-3",
+            "order_id": "ORD-INJ-1",
+            "channel": "email",
+            "text": "The stove handle broke and caused an injury.",
+            "status": "open"
+          },
+          "text": "The stove handle broke and caused an injury.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "ORD-INJ-1"
+        },
+        "result": {
+          "customer": "cust-3",
+          "email": "cust3@example.com",
+          "delivered_on": "2026-11-01",
+          "gift": false,
+          "dispute_open": false,
+          "lines": [
+            {
+              "line_id": "line-1",
+              "sku": "STOVE-1",
+              "name": "Stove",
+              "paid": 15000,
+              "list_price": 15000,
+              "final_sale": false,
+              "kit parts": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 15000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-INJURY-1",
+        "order_id": "ORD-INJ-1"
+      },
+      "virtual_now": "2026-11-02T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_set_status",
+      "match": {
+        "ticket_id": "T-INJURY-1"
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_note",
+      "match": {
+        "ticket_id": "T-INJURY-1",
+        "text": {
+          "contains": "R4"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

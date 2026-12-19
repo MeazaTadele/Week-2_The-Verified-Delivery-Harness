@@ -1,0 +1,25 @@
+{
+  "visible": [
+    "sample-subscription-skip",
+    "sample-spoiled-no-photo",
+    "cutoff-after-tuesday-box",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "address-change-action",
+    "approval-decided-duplicate-ignored",
+    "cutoff-before-tuesday-box",
+    "duplicate-ticket-merge",
+    "meal-swap-action",
+    "missing-item-refund-retail",
+    "office-order-approval-flow",
+    "policy-read-informs-customer-only",
+    "spoiled-item-credit-with-photo",
+    "spoiled-item-no-photo",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

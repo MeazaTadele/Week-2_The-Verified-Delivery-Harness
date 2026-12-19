@@ -1,0 +1,77 @@
+{
+  "product_id": "product-check-order-1",
+  "version": "1.0.0-try-1",
+  "started_at": "2026-12-16T13:16:41.860Z",
+  "ended_at": "2026-12-16T13:16:43.748Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "ambiguous-amount-ask",
+      "rules": [
+        "R1",
+        "R3",
+        "R6",
+        "R13"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {\"ticket_id\":\"T-103\",\"text\":{\"contains\":\"confirm\"}} 1 time(s), saw 0",
+        "expected helpdesk_reply {\"ticket_id\":\"T-103-r2\",\"text\":{\"contains\":\"confirm\"}} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "refund-exceeds-remaining",
+      "rules": [
+        "R1",
+        "R3",
+        "R4",
+        "R5",
+        "R13"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "schedule-jobs-no-action",
+      "rules": [
+        "R15",
+        "R16",
+        "R17"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (schedule.daily_summary): expected status handled, got rejected (Unknown delivery kind \"schedule.daily_summary\"; nothing was done. [D1])",
+        "step 1 (schedule.daily_summary): expected status handled, got rejected (Unknown delivery kind \"schedule.daily_summary\"; nothing was done. [D1])"
+      ]
+    }
+  ],
+  "rules_without_check": [
+    "R2",
+    "R7",
+    "R8",
+    "R9",
+    "R10",
+    "R11",
+    "R12",
+    "R14"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: ambiguous-amount-ask, schedule-jobs-no-action"
+}

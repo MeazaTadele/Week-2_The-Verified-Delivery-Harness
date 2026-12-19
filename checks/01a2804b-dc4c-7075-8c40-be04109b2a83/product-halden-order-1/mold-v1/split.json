@@ -1,0 +1,22 @@
+{
+  "visible": [
+    "sample-return-request",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "duplicate-approval-webhook",
+    "incomplete-return-deduction",
+    "late-return-store-credit",
+    "missing-order-id",
+    "payment-failure-escalation",
+    "refund-above-limit-approval",
+    "refund-exactly-on-limit",
+    "refund-settled-webhook",
+    "refund-within-30-days",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

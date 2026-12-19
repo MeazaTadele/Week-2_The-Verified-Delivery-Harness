@@ -1,0 +1,104 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-exact-amount",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-capped-at-paid-total",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-capped-by-prior-refunds",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "ticket-no-money-amount",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "ticket-created-deduplication",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "payments-refund-failure",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-settled-notifies-customer",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "ticket-never-adds-unasked-amount",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "data-comes-only-from-allowed-sources",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "payments-issue-credit-never-called",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "tickets-from-same-customer-handled-separately",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "unrecognised-order-id",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-settled-deduplication",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-settled-non-settled-status",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

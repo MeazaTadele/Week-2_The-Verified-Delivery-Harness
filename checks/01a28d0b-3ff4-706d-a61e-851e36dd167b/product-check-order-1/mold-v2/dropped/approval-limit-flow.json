@@ -1,0 +1,98 @@
+{
+  "id": "approval-limit-flow",
+  "title": "Refund above limit asks for approval and pays only after approval.decided",
+  "rules": [
+    "R1",
+    "R21"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-105"
+        },
+        "result": {
+          "ticket_id": "t-105",
+          "ticket": {
+            "text": ""
+          },
+          "text": "Please refund me 150.00 for order O-999.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "O-999"
+        },
+        "result": {
+          "paid": 20000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 20000
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {},
+        "result": {
+          "approval_id": "ap-777"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-105",
+        "order_id": "O-999"
+      },
+      "virtual_now": "2026-06-01T10:00:00Z",
+      "expect_status": "deferred"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-777",
+        "subject": "t-105",
+        "amount": 15000,
+        "decision": "approved",
+        "by": "owner"
+      },
+      "virtual_now": "2026-06-01T10:20:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 15000,
+        "subject": "t-105"
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 15000,
+        "order_id": "O-999"
+      },
+      "times": 1
+    },
+    {
+      "tool": "teamchat_post",
+      "match": {
+        "channel": "approvals",
+        "text": {
+          "contains": "t-105"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "refund-less-than-paid",
+  "title": "Customer asks for less than they paid and gets that amount refunded",
+  "rules": [
+    "R1",
+    "R13"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-100"
+        },
+        "result": {
+          "ticket_id": "T-100",
+          "ticket": "Customer asks for partial refund",
+          "text": "Please refund 1500 cents for the broken item in order O-500",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "O-500"
+        },
+        "result": {
+          "paid": 5000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 5000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-100",
+        "order_id": "O-500"
+      },
+      "virtual_now": "2026-06-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "O-500",
+        "amount": 1500
+      },
+      "times": 1
+    }
+  ]
+}

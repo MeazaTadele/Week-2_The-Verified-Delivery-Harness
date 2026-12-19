@@ -1,0 +1,31 @@
+{
+  "id": "refund-settled-non-settled",
+  "title": "A refund.settled webhook with non-settled status sends no customer message",
+  "rules": [
+    "R8"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "data": {
+          "refund_id": "REF-3",
+          "order_id": "O-506",
+          "amount": 1000,
+          "status": "pending"
+        }
+      },
+      "virtual_now": "2026-06-01T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

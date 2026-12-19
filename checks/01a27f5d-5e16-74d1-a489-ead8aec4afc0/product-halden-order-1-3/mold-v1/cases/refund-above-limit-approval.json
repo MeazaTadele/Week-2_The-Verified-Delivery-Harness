@@ -1,0 +1,100 @@
+{
+  "id": "refund-above-limit-approval",
+  "title": "Refund above the approval limit requests team approval",
+  "rules": [
+    "R8"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-2"
+        },
+        "result": {
+          "ticket_id": "t-2",
+          "text": "Refund order O-200 for item L-2",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-200"
+        },
+        "result": {
+          "order_id": "O-200",
+          "lines": [
+            {
+              "line_id": "L-2",
+              "paid": 20000
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": [
+          {
+            "page_id": "p-1"
+          }
+        ]
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "p-1"
+        },
+        "result": {}
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {},
+        "result": {
+          "approval_id": "ap-99"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-2",
+        "order_id": "O-200"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-99",
+        "subject": "t-2",
+        "amount": 20000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-01-01T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 20000
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 20000
+      },
+      "times": 1
+    }
+  ]
+}

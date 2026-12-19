@@ -1,0 +1,9 @@
+{
+  "r12-ignore-duplicate-ticket-created": {
+    "hash": "5dbda26a7d3d6c4e",
+    "approved_by": "meaza",
+    "at": "2026-12-16T15:15:21.188Z",
+    "decision": "set_aside",
+    "reason": "sends the ticket once with no note, so it does not test duplicates (R12); no payments_get_order answer is set up, yet it demands \"handled\""
+  }
+}

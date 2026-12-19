@@ -1,0 +1,69 @@
+{
+  "id": "duplicate-ticket-event",
+  "title": "Duplicate ticket delivery creates no second refund",
+  "rules": [
+    "R4"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-107"
+        },
+        "result": {
+          "ticket_id": "t-107",
+          "order_id": "ord-107",
+          "customer": "Hank",
+          "channel": "web",
+          "text": "Refund 25.00",
+          "status": "open",
+          "reply_count": 0
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-107"
+        },
+        "result": {
+          "paid": 2500,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 2500,
+          "currency": "USD"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-107",
+        "order_id": "ord-107"
+      },
+      "virtual_now": "2026-06-01T12:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-107",
+        "order_id": "ord-107"
+      },
+      "virtual_now": "2026-06-01T12:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ord-107"
+      },
+      "times": 1
+    }
+  ]
+}

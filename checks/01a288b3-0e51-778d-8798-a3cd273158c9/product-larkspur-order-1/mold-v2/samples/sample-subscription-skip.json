@@ -1,0 +1,81 @@
+{
+  "id": "sample-subscription-skip",
+  "title": "Sample: skip a subscription box",
+  "rules": [
+    "R7"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "samp-t-01"
+        },
+        "result": {
+          "ticket_id": "samp-t-01",
+          "ticket": {
+            "ticket_id": "samp-t-01",
+            "customer": "cust-sample",
+            "channel": "email",
+            "status": "open"
+          },
+          "text": "Please skip my box for next week.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-sample-01"
+        },
+        "result": {
+          "order_id": "ord-sample-01",
+          "customer": "cust-sample",
+          "total": 3000,
+          "delivered_at": "2026-06-11T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "1 Sample St"
+        }
+      },
+      {
+        "tool": "orders_get_subscription",
+        "match": {
+          "subscription_id": "sub-sample-1"
+        },
+        "result": {
+          "subscription_id": "sub-sample-1",
+          "customer": "cust-sample",
+          "status": "active",
+          "delivery_day": "Thursday",
+          "allergens": [],
+          "meals": [
+            "Meal X"
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "samp-t-01",
+        "order_id": "ord-sample-01"
+      },
+      "virtual_now": "2026-06-08T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "subscription_skip",
+      "match": {
+        "subscription_id": "sub-sample-1"
+      },
+      "times": 1
+    }
+  ]
+}

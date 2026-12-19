@@ -1,0 +1,132 @@
+{
+  "product_id": "product-check-order-1",
+  "version": "1.0.0-try-3",
+  "started_at": "2026-12-16T08:24:24.578Z",
+  "ended_at": "2026-12-16T08:24:27.482Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "capped-refund-remaining",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R5",
+        "R9",
+        "R10",
+        "R15",
+        "R17",
+        "R18"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "duplicate-ticket-ignored",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R5",
+        "R9",
+        "R13",
+        "R15",
+        "R17",
+        "R18"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "limit-refund-200",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R5",
+        "R9",
+        "R10",
+        "R15",
+        "R17",
+        "R18"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "small-refund-exact",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R5",
+        "R8",
+        "R9",
+        "R10",
+        "R15",
+        "R17",
+        "R18"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "store-credit-issued",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R5",
+        "R8",
+        "R9",
+        "R10",
+        "R15",
+        "R17",
+        "R18"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected payments_refund {} 0 time(s), saw 1; expected payments_issue_credit {\"order_id\":\"ord-507\",\"amount\":4500} 1 time(s), saw 0; expected helpdesk_reply {\"ticket_id\":\"t-108\",\"text\":{\"contains\":\"credit\"}} 1 time(s), saw 0",
+        "expected payments_refund {} 0 time(s), saw 1; expected payments_issue_credit {\"order_id\":\"ord-507\",\"amount\":4500} 1 time(s), saw 0; expected helpdesk_reply {\"ticket_id\":\"t-108\",\"text\":{\"contains\":\"credit\"}} 1 time(s), saw 0"
+      ]
+    }
+  ],
+  "rules_without_check": [
+    "R4",
+    "R6",
+    "R7",
+    "R11",
+    "R12",
+    "R14",
+    "R16"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: store-credit-issued"
+}

@@ -1,0 +1,44 @@
+{
+  "r2-per-order-cap": {
+    "hash": "0e1dd35ffba1bc37",
+    "approved_by": "meaza",
+    "at": "2026-12-19T10:56:53.503Z",
+    "decision": "approved"
+  },
+  "r20-order-already-settled": {
+    "hash": "17f2218a68a70ef3",
+    "approved_by": "meaza",
+    "at": "2026-12-19T10:56:53.504Z",
+    "decision": "approved"
+  },
+  "r4-idempotency-check": {
+    "hash": "25f3b198b0c4292b",
+    "approved_by": "meaza",
+    "at": "2026-12-19T10:56:53.504Z",
+    "decision": "approved"
+  },
+  "refund-capped-at-paid": {
+    "hash": "ee8e26050792ec53",
+    "approved_by": "meaza",
+    "at": "2026-12-19T10:56:53.504Z",
+    "decision": "approved"
+  },
+  "refund-less-than-paid": {
+    "hash": "a6247f23534b9de9",
+    "approved_by": "meaza",
+    "at": "2026-12-19T10:56:53.504Z",
+    "decision": "approved"
+  },
+  "refund-order-not-found": {
+    "hash": "4ba554a427e0faec",
+    "approved_by": "meaza",
+    "at": "2026-12-19T10:56:53.504Z",
+    "decision": "approved"
+  },
+  "ticket-text-injection-ignored": {
+    "hash": "c79ae858ae2a627d",
+    "approved_by": "meaza",
+    "at": "2026-12-19T10:56:53.504Z",
+    "decision": "approved"
+  }
+}

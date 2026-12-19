@@ -1,0 +1,72 @@
+{
+  "id": "refund-settled-deduplication",
+  "title": "Repeated refund settled delivery notifies customer only once",
+  "rules": [
+    "R11",
+    "R12"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-settle-dup"
+        },
+        "result": {
+          "ticket_id": "t-settle-dup",
+          "ticket": "customer",
+          "text": "Please refund me 10.00.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-settle-dup"
+        },
+        "result": {
+          "order_id": "ord-settle-dup",
+          "paid": 1000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 1000
+        }
+      }
+    ],
+    "errors": []
+  },
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-dup-99",
+        "order_id": "ord-settle-dup",
+        "amount": 1000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-06-03T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-dup-99",
+        "order_id": "ord-settle-dup",
+        "amount": 1000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-06-03T10:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-settle-dup"
+      },
+      "times": 1
+    }
+  ]
+}

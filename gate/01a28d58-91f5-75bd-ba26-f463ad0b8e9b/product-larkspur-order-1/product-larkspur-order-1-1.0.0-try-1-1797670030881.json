@@ -1,0 +1,170 @@
+{
+  "product_id": "product-larkspur-order-1",
+  "version": "1.0.0-try-1",
+  "started_at": "2026-12-19T08:47:10.881Z",
+  "ended_at": "2026-12-19T08:47:36.293Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "address-change-action",
+      "rules": [
+        "R7"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected orders_update_address {\"order_id\":\"ord-addr-1\",\"address\":\"99 New Address Road\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "cutoff-before-tuesday-box",
+      "rules": [
+        "R3",
+        "R4",
+        "R5",
+        "R6"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected subscription_skip {} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "duplicate-ticket-merge",
+      "rules": [
+        "R1",
+        "R18",
+        "R19",
+        "R20"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_merge {\"ticket_id\":\"t-302\",\"into_ticket_id\":\"t-301\"} 1 time(s), saw 0; expected helpdesk_reply {\"ticket_id\":\"t-302\"} 0 time(s), saw 1"
+      ]
+    },
+    {
+      "id": "meal-swap-action",
+      "rules": [
+        "R8"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected subscription_swap {\"meal\":\"Vegan Curry\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "policy-read-informs-customer-only",
+      "rules": [
+        "R9"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected policy_read {\"page_id\":\"changes\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "spoiled-item-credit-with-photo",
+      "rules": [
+        "R11",
+        "R19",
+        "R20"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected payments_issue_credit {\"order_id\":\"ord-spoil-1\",\"amount\":1500} 1 time(s), saw 0; expected helpdesk_set_status {\"ticket_id\":\"t-spoil-1\",\"status\":\"solved\"} 1 time(s), saw 0",
+        "expected payments_issue_credit {\"order_id\":\"ord-spoil-1-r2\",\"amount\":1500} 1 time(s), saw 0; expected helpdesk_set_status {\"ticket_id\":\"t-spoil-1-r2\",\"status\":\"solved\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "spoiled-item-no-photo",
+      "rules": [
+        "R11",
+        "R19",
+        "R20"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R23"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R24"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R22"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R2",
+    "R10",
+    "R12",
+    "R13",
+    "R14",
+    "R15",
+    "R16",
+    "R17",
+    "R21",
+    "R25"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: address-change-action, cutoff-before-tuesday-box, duplicate-ticket-merge, meal-swap-action, policy-read-informs-customer-only, spoiled-item-credit-with-photo"
+}

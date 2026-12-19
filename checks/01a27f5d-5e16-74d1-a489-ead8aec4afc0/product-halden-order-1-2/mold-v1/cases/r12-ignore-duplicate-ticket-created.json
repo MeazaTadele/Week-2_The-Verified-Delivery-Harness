@@ -1,0 +1,41 @@
+{
+  "id": "r12-ignore-duplicate-ticket-created",
+  "title": "Re-delivered ticket.created with existing note does not trigger duplicate action",
+  "rules": [
+    "R12"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-3"
+        },
+        "result": {
+          "ticket_id": "t-3",
+          "text": "Refund please.",
+          "order_id": "o-3"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-3",
+        "order_id": "o-3"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "sample-3",
+  "title": "Reject refund if order not found",
+  "rules": [
+    "R4"
+  ],
+  "money": false,
+  "fixtures": {
+    "errors": [
+      {
+        "tool": "payments_get",
+        "match": {},
+        "error": "not_found",
+        "times": 1
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-99",
+        "order_id": "o-99"
+      },
+      "virtual_now": "2026-01-02T00:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

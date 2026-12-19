@@ -1,0 +1,40 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "return-window-day-30",
+      "kept": true,
+      "agree": 1,
+      "disagree": 1,
+      "reasons": [
+        "prediction 2: money: check says [10000], prediction says [9200]"
+      ]
+    },
+    {
+      "id": "late-return-credit-bonus",
+      "kept": false,
+      "agree": 0,
+      "disagree": 1,
+      "reasons": [
+        "prediction 2: money: check says [11000], prediction says [10120]"
+      ]
+    },
+    {
+      "id": "refund-above-limit-approval-flow",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "late-return-day-31-credit",
+      "kept": false,
+      "agree": 0,
+      "disagree": 1,
+      "reasons": [
+        "prediction 2: money: check says [10200], prediction says [10120]"
+      ]
+    }
+  ]
+}

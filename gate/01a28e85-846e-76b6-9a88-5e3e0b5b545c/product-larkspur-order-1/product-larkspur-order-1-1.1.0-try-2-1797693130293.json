@@ -1,0 +1,70 @@
+{
+  "product_id": "product-larkspur-order-1",
+  "version": "1.1.0-try-2",
+  "started_at": "2026-12-19T15:12:10.293Z",
+  "ended_at": "2026-12-19T15:12:12.465Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "spoiled-item-no-photo-asks-for-one",
+      "rules": [
+        "R4"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R8"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R9"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R10"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R1",
+    "R2",
+    "R3",
+    "R5",
+    "R6",
+    "R7"
+  ],
+  "waiting_for_approval": [],
+  "passed": true,
+  "verdict": "release",
+  "reason": "all 4 checks passed every attempt"
+}

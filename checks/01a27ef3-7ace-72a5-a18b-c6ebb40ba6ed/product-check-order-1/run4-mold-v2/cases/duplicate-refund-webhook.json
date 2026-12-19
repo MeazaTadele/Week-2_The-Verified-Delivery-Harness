@@ -1,0 +1,83 @@
+{
+  "id": "duplicate-refund-webhook",
+  "title": "Duplicate refund settled webhook produces no additional reply",
+  "rules": [
+    "R7",
+    "R8"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-106"
+        },
+        "result": {
+          "ticket_id": "t-106",
+          "order_id": "ord-106",
+          "customer": "Grace",
+          "channel": "web",
+          "text": "Refund 30.00",
+          "status": "open",
+          "reply_count": 0
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-106"
+        },
+        "result": {
+          "paid": 3000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 3000,
+          "currency": "USD"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-106",
+        "order_id": "ord-106"
+      },
+      "virtual_now": "2026-06-01T12:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-600",
+        "order_id": "ord-106",
+        "amount": 3000,
+        "status": "success"
+      },
+      "virtual_now": "2026-06-01T12:30:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-600",
+        "order_id": "ord-106",
+        "amount": 3000,
+        "status": "success"
+      },
+      "virtual_now": "2026-06-01T13:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-106"
+      },
+      "times": 1
+    }
+  ]
+}

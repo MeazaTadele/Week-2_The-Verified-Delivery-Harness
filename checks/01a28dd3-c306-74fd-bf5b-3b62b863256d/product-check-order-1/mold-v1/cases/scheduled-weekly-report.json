@@ -1,0 +1,26 @@
+{
+  "id": "scheduled-weekly-report",
+  "title": "Schedule weekly report job answers handled and posts nothing",
+  "rules": [
+    "R18"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "schedule.weekly_report",
+      "payload": {
+        "job": "weekly_report"
+      },
+      "virtual_now": "2026-06-01T00:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_post",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

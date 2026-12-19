@@ -1,0 +1,25 @@
+{
+  "visible": [
+    "sample-clarification-needed",
+    "sample-approval-flow",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "clarify-missing-amount",
+    "idempotency-check",
+    "refund-success",
+    "rule-r11-refund-settled-dedup",
+    "rule-r15-virtual-now-timestamp",
+    "rule-r2-no-unauthorized-actions",
+    "rule-r5-no-issue-credit",
+    "rule-r9-approval-decided-dedup",
+    "rule-r16-post-to-approvals",
+    "rule-r16-post-to-approvals-check",
+    "rule-r16-post-to-approvals-new",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

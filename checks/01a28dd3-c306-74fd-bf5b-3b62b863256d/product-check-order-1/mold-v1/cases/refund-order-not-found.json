@@ -1,0 +1,53 @@
+{
+  "id": "refund-order-not-found",
+  "title": "App pays nothing when payments_get returns no order",
+  "rules": [
+    "R3"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-1"
+        },
+        "result": {
+          "ticket_id": "T-1",
+          "order_id": "O-999",
+          "text": "10.00"
+        }
+      }
+    ],
+    "errors": [
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "O-999"
+        },
+        "error": "not_found",
+        "times": 1
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-1",
+        "order_id": "O-999"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "O-999"
+      },
+      "times": 0
+    }
+  ]
+}

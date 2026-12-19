@@ -1,0 +1,16 @@
+{
+  "visible": [
+    "sample-approval-rejected",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "duplicate-refund-settled-webhook",
+    "refund-above-limit-approval-flow",
+    "ticket-text-is-not-instruction",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

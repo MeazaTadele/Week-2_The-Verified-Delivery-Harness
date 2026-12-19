@@ -1,0 +1,60 @@
+{
+  "id": "sample-holiday-window",
+  "title": "Holiday window extends to 45 days",
+  "rules": [
+    "R2"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-3"
+        },
+        "result": {
+          "ticket_id": "t-3",
+          "text": "Holiday return.",
+          "customer": "c-3"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o-3"
+        },
+        "result": {
+          "order_id": "o-3",
+          "delivered_on": "2025-12-01",
+          "lines": [
+            {
+              "line_id": "l-3",
+              "paid": 5000,
+              "remaining": 5000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-3",
+        "order_id": "o-3"
+      },
+      "virtual_now": "2026-01-10T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 5000
+      },
+      "times": 1
+    }
+  ]
+}

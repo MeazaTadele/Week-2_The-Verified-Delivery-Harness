@@ -1,0 +1,21 @@
+{
+  "visible": [
+    "sample-1",
+    "sample-2",
+    "sample-3"
+  ],
+  "hidden": [
+    "duplicate-refund-webhook",
+    "duplicate-ticket-event",
+    "refund-above-limit-approved",
+    "refund-above-limit-rejected",
+    "refund-exactly-on-limit",
+    "refund-under-limit",
+    "settled-refund-reply-and-close",
+    "ticket-no-amount",
+    "ticket-text-ignored-instructions",
+    "virtual-now-date-used-in-actions",
+    "r14-duplicate-refund-id-no-second-post",
+    "r14-refund-settled-posts-approvals"
+  ]
+}

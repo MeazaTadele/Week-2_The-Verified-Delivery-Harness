@@ -1,0 +1,434 @@
+{
+  "at": "2026-12-19T12:03:06.177Z",
+  "mold_version": 1,
+  "accepted": [
+    "missing-item-refund",
+    "office-order-approval-flow",
+    "spoiled-item-no-photo",
+    "refund-settled-flow"
+  ],
+  "samples": [
+    "sample-skip-subscription"
+  ],
+  "rejected": [
+    {
+      "case": {
+        "id": "office-order-approval-flow",
+        "title": "Office orders require approval before any action is taken",
+        "rules": [
+          "R9",
+          "R10"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-202"
+              },
+              "result": {
+                "ticket_id": "t-202",
+                "order_id": "o-office-99",
+                "text": "Please skip my subscription.",
+                "status": "open"
+              }
+            },
+            {
+              "tool": "orders_get",
+              "match": {
+                "order_id": "o-office-99"
+              },
+              "result": {
+                "order_id": "o-office-99",
+                "customer": "office-123",
+                "total": 0,
+                "delivered_at": "2026-03-05T10:00:00Z",
+                "tz": "Europe/Dublin"
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-202",
+              "order_id": "o-office-99"
+            },
+            "virtual_now": "2026-03-04T10:00:00Z",
+            "expect_status": "deferred"
+          },
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-999",
+              "subject": "t-202",
+              "amount": 0,
+              "decision": "approved",
+              "by": "Tomás"
+            },
+            "virtual_now": "2026-03-04T11:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "teamchat_request_approval",
+            "match": {
+              "channel": "office-orders",
+              "subject": "t-202"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers approval_id ap-999 (teamchat_get_approval), which the delivery names (the app must read it before it acts)"
+    },
+    {
+      "case": {
+        "id": "sample-spoiled-item-photo",
+        "title": "Customer reports spoiled item with photo",
+        "rules": [
+          "R6"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-400"
+              },
+              "result": {
+                "ticket_id": "t-400",
+                "order_id": "o-2",
+                "text": "My milk was spoiled, here is a photo.",
+                "status": "open"
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-400",
+              "order_id": "o-2"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_issue_credit",
+            "match": {
+              "order_id": "o-2"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-2 (orders_get or payments_get), which the delivery names (the app must read it before it acts)"
+    },
+    {
+      "case": {
+        "id": "sample-packing-report",
+        "title": "System generates weekly packing report",
+        "rules": [
+          "R23"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W10"
+            },
+            "virtual_now": "2026-03-09T09:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "kitchen_file_packing_report",
+            "match": {
+              "week": "2026-W10"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "packing-report-filing",
+        "title": "Packing report is filed on Monday",
+        "rules": [
+          "R23"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W10"
+            },
+            "virtual_now": "2026-03-09T09:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "kitchen_file_packing_report",
+            "match": {
+              "week": "2026-W10"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-refund-settled",
+        "title": "Refund settled webhook records status",
+        "rules": [
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "r-1",
+              "order_id": "o-1",
+              "amount": 500,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-03T12:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-daily-summary",
+        "title": "Daily summary is acknowledged",
+        "rules": [
+          "R24"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-03-03T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "packing-report-filing",
+        "title": "The desk files the weekly packing report on Monday morning.",
+        "rules": [
+          "R23"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W10"
+            },
+            "virtual_now": "2026-03-09T09:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "kitchen_file_packing_report",
+            "match": {
+              "week": "2026-W10"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "schedule-daily-summary",
+        "title": "Daily summary is acknowledged without action.",
+        "rules": [
+          "R24"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-03-01T09:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-refund-settled",
+        "title": "Sample refund settlement webhook.",
+        "rules": [
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "r-001",
+              "order_id": "o-123",
+              "amount": 1000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-01T12:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-001"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-daily-summary",
+        "title": "Sample daily summary schedule.",
+        "rules": [
+          "R24"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-03-01T09:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-packing-report",
+        "title": "Sample packing report schedule.",
+        "rules": [
+          "R23"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W10"
+            },
+            "virtual_now": "2026-03-09T09:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "kitchen_file_packing_report",
+            "match": {
+              "week": "2026-W10"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    }
+  ],
+  "adjusted": [
+    {
+      "id": "office-order-approval-flow",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "spoiled-item-no-photo",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "spoiled-item-no-photo",
+      "note": "removed helpdesk_set_status.status = \"pending\": the mold does not state it"
+    },
+    {
+      "id": "sample-spoiled-item-photo",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "refund-settled-flow",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    }
+  ],
+  "warnings": {}
+}

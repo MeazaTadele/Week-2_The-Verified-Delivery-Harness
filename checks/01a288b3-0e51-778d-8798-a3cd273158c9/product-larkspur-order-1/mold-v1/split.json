@@ -1,0 +1,19 @@
+{
+  "visible": [
+    "sample-missing-item",
+    "sample-spoiled-no-photo",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "box-change-after-cutoff",
+    "duplicate-ticket-merge",
+    "missing-item-refund",
+    "spoiled-item-no-photo",
+    "webhook-deduplication",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

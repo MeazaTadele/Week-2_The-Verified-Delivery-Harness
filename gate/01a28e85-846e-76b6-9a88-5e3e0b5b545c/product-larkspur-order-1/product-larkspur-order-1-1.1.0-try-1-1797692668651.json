@@ -1,0 +1,98 @@
+{
+  "product_id": "product-larkspur-order-1",
+  "version": "1.1.0-try-1",
+  "started_at": "2026-12-19T15:04:28.651Z",
+  "ended_at": "2026-12-19T15:04:38.450Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "delivery-cutoff-tuesday-box-late-change",
+      "rules": [
+        "R1",
+        "R2"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (ticket.created): expected status deferred, got handled (Could not complete the request from the data; handed the case to a person (pending).)"
+      ]
+    },
+    {
+      "id": "missing-item-refund-over-limit-approval",
+      "rules": [
+        "R3"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (ticket.created): expected status deferred, got handled (Missing-item complaint; asked the customer which item (R3).)",
+        "step 1 (ticket.created): expected status deferred, got handled (Missing-item complaint; asked the customer which item (R3).)"
+      ]
+    },
+    {
+      "id": "spoiled-item-no-photo-asks-for-one",
+      "rules": [
+        "R4"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R8"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R9"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R10"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R5",
+    "R6",
+    "R7"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: delivery-cutoff-tuesday-box-late-change, missing-item-refund-over-limit-approval"
+}

@@ -1,0 +1,55 @@
+{
+  "duplicate-ticket-merge": {
+    "hash": "7c268bb465624fb4",
+    "approved_by": "meaza",
+    "at": "2026-12-19T13:48:04.082Z",
+    "decision": "set_aside",
+    "reason": "The search for ord-1003 answers {} and t-dup-2 names no earlier ticket, so the app cannot find t-dup-1 to merge into."
+  },
+  "refund-settled-webhook": {
+    "hash": "b908673564724bb7",
+    "approved_by": "meaza",
+    "at": "2026-12-19T13:48:06.244Z",
+    "decision": "approved"
+  },
+  "spoiled-item-without-photo": {
+    "hash": "684effe6910a63d7",
+    "approved_by": "meaza",
+    "at": "2026-12-19T13:48:06.244Z",
+    "decision": "approved"
+  },
+  "missing-item-refund-under-limit": {
+    "hash": "2879a21c38b8d8b5",
+    "approved_by": "meaza",
+    "at": "2026-12-19T15:03:47.906Z",
+    "decision": "set_aside",
+    "reason": "The ticket names no price and the order has no item list; the app can only guess that the missing meal costs the whole order total (15.00), so a correct app could fail this check."
+  },
+  "spoiled-item-refund-with-photo": {
+    "hash": "5260e8ff43d5d9d9",
+    "approved_by": "meaza",
+    "at": "2026-12-19T15:04:26.979Z",
+    "decision": "set_aside",
+    "reason": "The photo is there, but the ticket names no price and the order has no item list; the app can only guess that the salad costs the whole order total (14.00), so a correct app could fail this check."
+  },
+  "missing-item-refund-over-limit-approval": {
+    "hash": "1506cca4ab672699",
+    "approved_by": "meaza",
+    "at": "2026-12-19T15:12:09.827Z",
+    "decision": "set_aside",
+    "reason": "Failed the same way on two builds after feedback: the check's ticket keeps the complaint outside ticket.text (which is empty), so the app sees no item or price and rightly asks the customer; no money moves."
+  },
+  "spoiled-item-no-photo-asks-for-one": {
+    "hash": "e3fdfcb3e5171cc1",
+    "approved_by": "meaza",
+    "at": "2026-12-19T15:04:26.981Z",
+    "decision": "approved"
+  },
+  "delivery-cutoff-tuesday-box-late-change": {
+    "hash": "a669b4de5bb585a9",
+    "approved_by": "meaza",
+    "at": "2026-12-19T15:10:14.282Z",
+    "decision": "set_aside",
+    "reason": "The app cannot find sub-50: the order names no subscription and the customer search answers {}, so no app can make the skip this check expects."
+  }
+}

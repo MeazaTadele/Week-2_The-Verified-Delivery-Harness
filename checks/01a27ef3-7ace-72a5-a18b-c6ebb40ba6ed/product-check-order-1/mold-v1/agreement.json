@@ -1,0 +1,61 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "successful-refund-flow",
+      "kept": false,
+      "agree": 0,
+      "disagree": 1,
+      "reasons": [
+        "prediction 1: delivery 2: check says handled, prediction says deferred"
+      ]
+    },
+    {
+      "id": "rejected-approval-flow",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "ambiguous-amount-ask",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-exceeds-remaining",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "duplicate-ticket-deduplication",
+      "kept": false,
+      "agree": 0,
+      "disagree": 1,
+      "reasons": [
+        "prediction 1: delivery 2: check says deferred, prediction says handled"
+      ]
+    },
+    {
+      "id": "duplicate-approval-webhook",
+      "kept": false,
+      "agree": 0,
+      "disagree": 1,
+      "reasons": [
+        "prediction 1: delivery 2: check says handled, prediction says deferred"
+      ]
+    },
+    {
+      "id": "schedule-jobs-no-action",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

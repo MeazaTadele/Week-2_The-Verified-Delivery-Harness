@@ -1,0 +1,68 @@
+{
+  "id": "address-change-action",
+  "title": "Address change updates order address correctly",
+  "rules": [
+    "R7"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-addr-1"
+        },
+        "result": {
+          "ticket_id": "t-addr-1",
+          "ticket": {
+            "ticket_id": "t-addr-1",
+            "customer": "retail-cust-5",
+            "order_id": "ord-addr-1",
+            "channel": "email",
+            "status": "open"
+          },
+          "text": "Please change my delivery address to 99 New Address Road.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-addr-1"
+        },
+        "result": {
+          "order_id": "ord-addr-1",
+          "customer": "retail-cust-5",
+          "total": 2000,
+          "delivered_at": "2026-03-05T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "123 Old St"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-addr-1",
+        "order_id": "ord-addr-1"
+      },
+      "virtual_now": "2026-03-02T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "orders_update_address",
+      "match": {
+        "order_id": "ord-addr-1",
+        "address": "99 New Address Road"
+      },
+      "times": 1
+    }
+  ]
+}

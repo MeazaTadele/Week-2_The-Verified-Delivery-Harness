@@ -1,0 +1,24 @@
+{
+  "id": "unsupported-delivery",
+  "title": "Unsupported delivery kind is ignored",
+  "rules": [
+    "R13"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "unknown.event",
+      "payload": {},
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

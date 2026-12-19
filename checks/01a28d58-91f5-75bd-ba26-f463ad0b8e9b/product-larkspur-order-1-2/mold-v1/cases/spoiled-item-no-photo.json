@@ -1,0 +1,61 @@
+{
+  "id": "spoiled-item-no-photo",
+  "title": "Spoiled item claim without photo asks for one",
+  "rules": [
+    "R11",
+    "R16"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-2"
+        },
+        "result": {
+          "ticket_id": "t-2",
+          "text": "My meal is spoiled",
+          "order_id": "o-33"
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "o-33"
+        },
+        "result": {
+          "customer": "c-1",
+          "total": 2000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-2",
+        "order_id": "o-33"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "text": {
+          "contains": "photo"
+        }
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_issue_credit",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

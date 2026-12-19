@@ -1,0 +1,43 @@
+{
+  "id": "sample-ticket-created",
+  "title": "Ticket created triggers helpdesk read",
+  "rules": [
+    "R1"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "text": "skip",
+          "order_id": "ord-1"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "ord-1"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_get_ticket",
+      "match": {
+        "ticket_id": "t-1"
+      },
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "id": "cutoff-tuesday-box-before",
+  "title": "Tuesday box skip requested before Sunday 18:00 is allowed",
+  "rules": [
+    "R4"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-tue-01"
+        },
+        "result": {
+          "ticket_id": "t-tue-01",
+          "ticket": {
+            "ticket_id": "t-tue-01",
+            "customer": "cust-1",
+            "channel": "email",
+            "status": "open"
+          },
+          "text": "Please skip my Tuesday box.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-tue-01"
+        },
+        "result": {
+          "order_id": "ord-tue-01",
+          "customer": "cust-1",
+          "total": 2500,
+          "delivered_at": "2026-06-09T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "123 Main St"
+        }
+      },
+      {
+        "tool": "orders_get_subscription",
+        "match": {
+          "subscription_id": "sub-1"
+        },
+        "result": {
+          "subscription_id": "sub-1",
+          "customer": "cust-1",
+          "status": "active",
+          "delivery_day": "Tuesday",
+          "allergens": [],
+          "meals": [
+            "Meal A"
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-tue-01",
+        "order_id": "ord-tue-01"
+      },
+      "virtual_now": "2026-06-07T17:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "subscription_skip",
+      "match": {
+        "subscription_id": "sub-1"
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-tue-01",
+        "text": {
+          "contains": "The Larkspur Pantry team"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

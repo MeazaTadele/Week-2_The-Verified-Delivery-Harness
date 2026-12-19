@@ -1,0 +1,98 @@
+{
+  "id": "missing-item-refund-retail",
+  "title": "Missing item complaint on a retail order triggers a direct refund",
+  "rules": [
+    "R1",
+    "R10",
+    "R13",
+    "R19",
+    "R20"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-101"
+        },
+        "result": {
+          "ticket_id": "t-101",
+          "ticket": {
+            "customer": "CUST-1",
+            "order_id": "O-1001"
+          },
+          "text": "The organic milk was missing from my box.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "O-1001"
+        },
+        "result": {
+          "order_id": "O-1001",
+          "customer": "CUST-1",
+          "total": 4500,
+          "delivered_at": "2026-03-10T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "12 Dublin Road"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "O-1001"
+        },
+        "result": {
+          "paid": 4500,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 4500
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-101",
+        "order_id": "O-1001"
+      },
+      "virtual_now": "2026-03-11T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "O-1001",
+        "amount": 4500
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-101",
+        "text": {
+          "contains": "The Larkspur Pantry team"
+        }
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_set_status",
+      "match": {
+        "ticket_id": "t-101",
+        "status": "solved"
+      },
+      "times": 1
+    }
+  ]
+}

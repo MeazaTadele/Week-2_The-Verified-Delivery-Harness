@@ -1,0 +1,58 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-within-limit",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: money: check says [4500], prediction says []",
+        "prediction 2: money: check says [4500], prediction says []"
+      ]
+    },
+    {
+      "id": "refund-above-limit-approval-flow",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "missing-information-request",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "directive-ignored",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "missing-numeric-limit",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "customer-choice-required",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "team-chat-privacy",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

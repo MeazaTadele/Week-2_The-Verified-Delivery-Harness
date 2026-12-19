@@ -1,0 +1,51 @@
+{
+  "id": "deduplicate-ticket",
+  "title": "Do not process the same ticket twice",
+  "rules": [
+    "R2"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "order_id": "o-1",
+          "text": "Refund 10.00",
+          "merged_into": null
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "o-1"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z"
+    },
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "o-1"
+      },
+      "virtual_now": "2026-01-01T10:05:00Z"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "o-1"
+      },
+      "times": 1
+    }
+  ]
+}

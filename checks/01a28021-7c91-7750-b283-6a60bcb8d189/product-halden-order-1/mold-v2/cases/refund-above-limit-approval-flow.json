@@ -1,0 +1,88 @@
+{
+  "id": "refund-above-limit-approval-flow",
+  "title": "Refund above $150 limit triggers approval request and waits for decision",
+  "rules": [
+    "R8",
+    "D1"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-101"
+        },
+        "result": {
+          "ticket_id": "t-101",
+          "text": "I want to return my item from order O-999.",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-999"
+        },
+        "result": {
+          "order_id": "O-999",
+          "delivered_on": "2026-01-01",
+          "lines": [
+            {
+              "line_id": "L-1",
+              "paid": 20000,
+              "remaining": 20000,
+              "final_sale": false
+            }
+          ]
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {},
+        "result": {
+          "approval_id": "ap-555"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-101",
+        "order_id": "O-999"
+      },
+      "virtual_now": "2026-01-05T10:00:00Z",
+      "expect_status": "deferred"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-555",
+        "subject": "t-101",
+        "amount": 19200,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-01-05T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 19200
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 19200
+      },
+      "times": 1
+    }
+  ]
+}

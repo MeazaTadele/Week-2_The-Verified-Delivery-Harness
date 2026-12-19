@@ -1,0 +1,17 @@
+{
+  "visible": [
+    "sample-3",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "deduplicate-ticket",
+    "refund-full-amount",
+    "schedule-jobs",
+    "unsupported-delivery",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

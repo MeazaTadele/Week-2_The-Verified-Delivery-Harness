@@ -1,0 +1,27 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-above-limit-approval-flow",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "duplicate-refund-settled-webhook",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "ticket-text-is-not-instruction",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

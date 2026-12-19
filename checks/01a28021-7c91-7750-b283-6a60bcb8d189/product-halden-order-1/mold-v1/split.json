@@ -1,0 +1,17 @@
+{
+  "visible": [
+    "sample-missing-order",
+    "hand-to-person-injury",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "approval-decision-approved",
+    "final-sale-non-defective",
+    "missing-order-id",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

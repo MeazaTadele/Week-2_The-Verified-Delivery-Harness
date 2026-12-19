@@ -1,0 +1,81 @@
+{
+  "id": "r5-enforce-policy-disposition",
+  "title": "App only issues the specific disposition allowed by the policy",
+  "rules": [
+    "R5"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-2"
+        },
+        "result": {
+          "ticket_id": "t-2",
+          "text": "I want a refund.",
+          "order_id": "o-2"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o-2"
+        },
+        "result": {
+          "customer": "c-2",
+          "lines": [
+            {
+              "line_id": "l-2",
+              "paid": 1000,
+              "remaining": 1000
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": [
+          {
+            "page_id": "p-2",
+            "title": "Returns"
+          }
+        ]
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "p-2"
+        },
+        "result": {}
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-2",
+        "order_id": "o-2"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_credit",
+      "match": {
+        "amount": 1000
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

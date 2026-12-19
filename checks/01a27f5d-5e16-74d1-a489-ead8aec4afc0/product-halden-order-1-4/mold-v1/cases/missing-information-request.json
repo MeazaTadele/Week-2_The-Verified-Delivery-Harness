@@ -1,0 +1,111 @@
+{
+  "id": "missing-information-request",
+  "title": "Missing return reason prompts a customer reply and waiting status",
+  "rules": [
+    "R1",
+    "R3",
+    "R5",
+    "R11"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-103"
+        },
+        "result": {
+          "ticket_id": "T-103",
+          "customer": "C-502",
+          "order_id": "O-1003",
+          "channel": "email",
+          "text": "I want to return my order O-1003.",
+          "merged_into": ""
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": {
+          "pages": [
+            {
+              "page_id": "returns-policy",
+              "title": "Returns Policy",
+              "last_updated": "2026-01-01"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "returns-policy"
+        },
+        "result": {}
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-1003"
+        },
+        "result": {
+          "customer": "C-502",
+          "email": "customer3@example.com",
+          "delivered_on": "2026-01-02",
+          "gift": false,
+          "dispute_open": false,
+          "lines": [
+            {
+              "line_id": "L-1",
+              "sku": "SHI-01",
+              "name": "Shirt",
+              "paid": 3000,
+              "list_price": 3000,
+              "final_sale": false,
+              "kit_parts": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 3000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-103",
+        "order_id": "O-1003"
+      },
+      "virtual_now": "2026-01-05T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "T-103",
+        "text": {
+          "contains": "reason"
+        }
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_set_status",
+      "match": {
+        "ticket_id": "T-103"
+      },
+      "times": 1
+    }
+  ]
+}

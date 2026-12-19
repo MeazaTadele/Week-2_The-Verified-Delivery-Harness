@@ -1,0 +1,37 @@
+{
+  "id": "webhook-deduplication",
+  "title": "Webhooks are de-duplicated",
+  "rules": [
+    "R16",
+    "R17"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap1",
+        "decision": "approved"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap1",
+        "decision": "approved"
+      },
+      "virtual_now": "2026-01-01T10:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_post",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

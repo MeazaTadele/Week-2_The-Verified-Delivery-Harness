@@ -1,0 +1,81 @@
+{
+  "id": "refund-above-limit-approval-flow",
+  "title": "Refund above 100.00 requires approval and only proceeds after approval.decided",
+  "rules": [
+    "R5",
+    "R6"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-101"
+        },
+        "result": {
+          "text": "Please refund 150.00 for order o-999",
+          "customer": "c-1",
+          "order_id": "o-999",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "o-999"
+        },
+        "result": {
+          "paid": 20000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 20000
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {},
+        "result": {
+          "approval_id": "ap-555"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-101",
+        "order_id": "o-999"
+      },
+      "virtual_now": "2026-05-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-555",
+        "decision": "approved",
+        "amount": 15000
+      },
+      "virtual_now": "2026-05-01T12:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 15000
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 15000
+      },
+      "times": 1
+    }
+  ]
+}

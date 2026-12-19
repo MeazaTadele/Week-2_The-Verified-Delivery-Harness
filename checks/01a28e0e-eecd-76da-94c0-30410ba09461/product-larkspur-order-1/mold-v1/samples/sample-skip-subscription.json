@@ -1,0 +1,57 @@
+{
+  "id": "sample-skip-subscription",
+  "title": "Customer requests a subscription skip",
+  "rules": [
+    "R2"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-300"
+        },
+        "result": {
+          "ticket_id": "t-300",
+          "order_id": "o-1",
+          "text": "Please skip my box for next week.",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "o-1"
+        },
+        "result": {
+          "order_id": "o-1",
+          "customer": "c-1",
+          "total": 4000,
+          "delivered_at": "2026-03-10T10:00:00Z",
+          "tz": "Europe/Dublin"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-300",
+        "order_id": "o-1"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-300"
+      },
+      "times": 1
+    }
+  ]
+}

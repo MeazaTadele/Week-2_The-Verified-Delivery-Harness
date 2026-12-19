@@ -1,0 +1,43 @@
+[
+  {
+    "id": "refund-settled-deduplication",
+    "hash": "d1a53a998a2029d7",
+    "asked_at": "2026-12-19T07:21:02.353Z",
+    "errors": [
+      "expected helpdesk_reply {\"ticket_id\":\"t-settle-dup\"} 1 time(s), saw 0"
+    ],
+    "warnings": [],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-19T07:23:00.140Z",
+    "reason": "refund.settled carries only the order_id, no ticket.created came first and the setup gives no way to find the ticket from the order, so a correct app cannot know to reply on t-settle-dup."
+  },
+  {
+    "id": "unrecognised-order-id",
+    "hash": "71eefd988fa190ce",
+    "asked_at": "2026-12-19T07:23:00.957Z",
+    "errors": [
+      "step 1 (ticket.created): expected status handled, got undefined ()",
+      "step 1 (ticket.created): expected status handled, got undefined ()"
+    ],
+    "warnings": [],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-19T07:25:12.181Z",
+    "reason": "R6 is right, but the app crashes on a not_found answer for an unknown order. It failed twice in this practice run; set aside to save builds and credit. Recorded as a gap to fix before Larkspur run 2."
+  },
+  {
+    "id": "r21-refund-settled-posts-to-approvals",
+    "hash": "1627e767e24deb5c",
+    "asked_at": "2026-12-19T07:40:19.120Z",
+    "errors": [
+      "expected teamchat_post {\"channel\":\"approvals\",\"text\":{\"contains\":\"t-2001\"}} 1 time(s), saw 0",
+      "expected teamchat_post {\"channel\":\"approvals\",\"text\":{\"contains\":\"t-2001-r2\"}} 1 time(s), saw 0"
+    ],
+    "warnings": [],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-19T07:42:20.160Z",
+    "reason": "The app made no matching post to approvals in two builds; unclear whether it never posts or writes \"#approvals\". Practice run: set aside so 1.1.0 with the R1 change goes live; the debrief will show which."
+  }
+]

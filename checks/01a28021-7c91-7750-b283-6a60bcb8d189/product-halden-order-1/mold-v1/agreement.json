@@ -1,0 +1,84 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-within-window",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred",
+        "prediction 2: delivery 1: check says handled, prediction says deferred"
+      ]
+    },
+    {
+      "id": "approval-decision-approved",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "missing-order-id",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "final-sale-non-defective",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "hand-to-person-injury",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "incomplete-return-deduction",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred",
+        "prediction 2: delivery 1: check says handled, prediction says deferred"
+      ]
+    },
+    {
+      "id": "label-shipping-error",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred; money: check says [null,1000], prediction says [13000]",
+        "prediction 2: delivery 1: check says handled, prediction says deferred; money: check says [null,1000], prediction says [13000]"
+      ]
+    },
+    {
+      "id": "approval-rejected",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred",
+        "prediction 2: delivery 1: check says handled, prediction says deferred"
+      ]
+    },
+    {
+      "id": "refund-window-boundary",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred",
+        "prediction 2: delivery 1: check says handled, prediction says deferred"
+      ]
+    }
+  ]
+}

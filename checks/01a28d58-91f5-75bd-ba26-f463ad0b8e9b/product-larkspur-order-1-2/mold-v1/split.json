@@ -1,0 +1,22 @@
+{
+  "visible": [
+    "sample-daily-summary",
+    "sample-ticket-created",
+    "sample-approval-rejected",
+    "schedule-packing-report",
+    "schedule-weekly-report",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "missing-item-refund",
+    "packing-cutoff-logic",
+    "refund-settled-deduplication",
+    "scheduled-jobs-no-action",
+    "spoiled-item-no-photo",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

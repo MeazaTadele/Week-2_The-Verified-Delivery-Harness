@@ -1,0 +1,59 @@
+{
+  "id": "refund-exact-amount",
+  "title": "Ticket asking for an exact amount issues a refund and replies to customer",
+  "rules": [
+    "R1",
+    "R11"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-101"
+        },
+        "result": {
+          "ticket_id": "t-101",
+          "ticket": "Ticket 101",
+          "text": "Please refund me 25.00 for order o-9001",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "o-9001"
+        },
+        "result": {
+          "paid": 5000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 5000
+        }
+      }
+    ],
+    "errors": []
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-101",
+        "order_id": "o-9001"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 2500,
+        "order_id": "o-9001"
+      },
+      "times": 1
+    }
+  ]
+}

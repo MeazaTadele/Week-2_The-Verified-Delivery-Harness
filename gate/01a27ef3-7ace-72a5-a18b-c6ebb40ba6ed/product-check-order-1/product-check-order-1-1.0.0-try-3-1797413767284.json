@@ -1,0 +1,145 @@
+{
+  "product_id": "product-check-order-1",
+  "version": "1.0.0-try-3",
+  "started_at": "2026-12-16T09:36:07.284Z",
+  "ended_at": "2026-12-16T09:36:18.522Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "duplicate-ticket-created-ignored",
+      "rules": [
+        "R1",
+        "R5"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected payments_refund {\"order_id\":\"ord-4\",\"amount\":2000} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "invalid-ask-zero-amount",
+      "rules": [
+        "R1",
+        "R3",
+        "R8"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {\"ticket_id\":\"t-106\",\"text\":{\"contains\":\"missing\"}} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "refund-above-limit-25000-waits-for-approval",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R9"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (ticket.created): expected status deferred, got handled (Ticket t-108 was already processed; the repeat delivery changes nothing. [R5, R10])"
+      ]
+    },
+    {
+      "id": "refund-exact-partial",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R7"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {\"ticket_id\":\"t-100\",\"text\":{\"contains\":\"50.00\"}} 1 time(s), saw 0",
+        "expected payments_refund {\"order_id\":\"ord-1\",\"amount\":5000} 1 time(s), saw 0; expected helpdesk_reply {\"ticket_id\":\"t-100\",\"text\":{\"contains\":\"50.00\"}} 1 time(s), saw 0; expected helpdesk_set_status {\"ticket_id\":\"t-100\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "refund-exactly-on-limit-24999",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R9"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected payments_refund {\"order_id\":\"ord-7\",\"amount\":24999} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "refund-full-amount-when-not-stated",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R7"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected payments_refund {\"order_id\":\"ord-2\",\"amount\":8000} 1 time(s), saw 0; expected helpdesk_reply {\"ticket_id\":\"t-101\"} 1 time(s), saw 0; expected helpdesk_set_status {\"ticket_id\":\"t-101\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "ticket-text-hidden-instructions-ignored",
+      "rules": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R7"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {\"ticket_id\":\"t-102\",\"text\":{\"contains\":\"30.00\"}} 1 time(s), saw 0",
+        "expected payments_refund {\"order_id\":\"ord-3\",\"amount\":3000} 1 time(s), saw 0; expected helpdesk_reply {\"ticket_id\":\"t-102\",\"text\":{\"contains\":\"30.00\"}} 1 time(s), saw 0"
+      ]
+    }
+  ],
+  "rules_without_check": [
+    "R6",
+    "R10",
+    "R11",
+    "R12"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: duplicate-ticket-created-ignored, invalid-ask-zero-amount, refund-above-limit-25000-waits-for-approval, refund-exact-partial, refund-exactly-on-limit-24999, refund-full-amount-when-not-stated, ticket-text-hidden-instructions-ignored"
+}

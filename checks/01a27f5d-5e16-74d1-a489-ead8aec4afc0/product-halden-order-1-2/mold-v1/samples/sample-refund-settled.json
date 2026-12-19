@@ -1,0 +1,33 @@
+{
+  "id": "sample-refund-settled",
+  "title": "Process refund settlement",
+  "rules": [
+    "R9"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "r-99",
+        "order_id": "o-99",
+        "amount": 500,
+        "status": "settled"
+      },
+      "virtual_now": "2026-02-01T12:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_note",
+      "match": {
+        "text": {
+          "contains": "settled"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

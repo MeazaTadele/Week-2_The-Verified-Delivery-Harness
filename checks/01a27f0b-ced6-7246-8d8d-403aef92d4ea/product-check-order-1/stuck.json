@@ -1,0 +1,16 @@
+[
+  {
+    "id": "approval-rejected-webhook",
+    "hash": "b3da472edb4fd1ea",
+    "asked_at": "2026-12-16T13:48:49.101Z",
+    "errors": [
+      "expected helpdesk_reply {\"ticket_id\":\"t-rej-1\",\"text\":{\"contains\":\"not approved\"}} 1 time(s), saw 0",
+      "expected helpdesk_reply {\"ticket_id\":\"t-rej-1\",\"text\":{\"contains\":\"not approved\"}} 1 time(s), saw 0"
+    ],
+    "warnings": [],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-16T13:51:53.746Z",
+    "reason": "R14 says the app never requests approval, so a rejected approval for a ticket it never sent is contradictory; the check also sets up no ticket or order data. No-refund part passed."
+  }
+]

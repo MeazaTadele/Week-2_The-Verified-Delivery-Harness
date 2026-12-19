@@ -1,0 +1,8 @@
+{
+  "r14-refund-settled-posts-approvals": [
+    "its data uses fields the tool's description does not name: payments_get.currency. Check that the real tool returns them."
+  ],
+  "r14-duplicate-refund-id-no-second-post": [
+    "its data uses fields the tool's description does not name: payments_get.currency. Check that the real tool returns them."
+  ]
+}

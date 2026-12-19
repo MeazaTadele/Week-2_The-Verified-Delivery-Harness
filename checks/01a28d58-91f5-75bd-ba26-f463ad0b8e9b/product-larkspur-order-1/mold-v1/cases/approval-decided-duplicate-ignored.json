@@ -1,0 +1,51 @@
+{
+  "id": "approval-decided-duplicate-ignored",
+  "title": "Duplicate approval decisions are ignored",
+  "rules": [
+    "R17"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "teamchat_get_approval",
+        "match": {
+          "approval_id": "ap-1"
+        },
+        "result": {
+          "approval_id": "ap-1",
+          "status": "approved"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-1",
+        "decision": "approved"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-1",
+        "decision": "rejected"
+      },
+      "virtual_now": "2026-03-01T10:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_get_approval",
+      "match": {
+        "approval_id": "ap-1"
+      },
+      "times": 1
+    }
+  ]
+}

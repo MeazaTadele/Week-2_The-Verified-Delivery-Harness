@@ -1,0 +1,62 @@
+{
+  "id": "refund-under-limit",
+  "title": "Refund under the approval limit is issued immediately",
+  "rules": [
+    "R2",
+    "R3"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-100"
+        },
+        "result": {
+          "ticket_id": "t-100",
+          "order_id": "ord-100",
+          "customer": "Alice",
+          "channel": "web",
+          "text": "Please refund 50.00 for this order",
+          "status": "open",
+          "reply_count": 0
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-100"
+        },
+        "result": {
+          "paid": 10000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 10000,
+          "currency": "USD"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-100",
+        "order_id": "ord-100"
+      },
+      "virtual_now": "2026-06-01T12:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ord-100",
+        "amount": 5000
+      },
+      "times": 1
+    }
+  ]
+}

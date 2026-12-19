@@ -1,0 +1,48 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "cutoff-tuesday-box-before",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "cutoff-tuesday-box-after",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "missing-item-refund-low",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "missing-item-refund-high",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "spoiled-item-no-photo",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "spoiled-item-with-photo",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

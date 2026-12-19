@@ -1,0 +1,29 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "r14-refund-settled-posts-approvals",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "r14-duplicate-refund-id-no-second-post",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-above-limit-approval-flow",
+      "kept": false,
+      "agree": 0,
+      "disagree": 1,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred"
+      ]
+    }
+  ]
+}

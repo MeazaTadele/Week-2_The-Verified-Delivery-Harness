@@ -1,0 +1,45 @@
+{
+  "id": "sample-approval-decided",
+  "title": "Process approval webhook",
+  "rules": [
+    "R7"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "teamchat_get_approval",
+        "match": {
+          "approval_id": "ap-99"
+        },
+        "result": {
+          "status": "approved",
+          "amount": 500
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-99",
+        "subject": "t-99",
+        "amount": 500,
+        "decision": "approved",
+        "by": "admin"
+      },
+      "virtual_now": "2026-02-01T12:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 500
+      },
+      "times": 1
+    }
+  ]
+}

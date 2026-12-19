@@ -1,0 +1,48 @@
+{
+  "id": "r9-approval-rejected",
+  "title": "Handle rejected approval by notifying team and leaving ticket open",
+  "rules": [
+    "R9",
+    "R11"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "teamchat_get_approval",
+        "match": {
+          "approval_id": "ap-1"
+        },
+        "result": {
+          "approval_id": "ap-1",
+          "status": "rejected"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-1",
+        "subject": "t-1",
+        "amount": 5000,
+        "decision": "rejected",
+        "by": "team"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_post",
+      "match": {
+        "text": {
+          "contains": "rejected"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "id": "duplicate-approval-webhook",
+  "title": "Duplicate approval.decided webhook executes refund only once",
+  "rules": [
+    "R8",
+    "R10"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-107"
+        },
+        "result": {
+          "ticket_id": "T-107",
+          "ticket": {},
+          "text": "Please refund 15.00.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "O-5007"
+        },
+        "result": {
+          "paid": 5000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 5000
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {
+          "subject": "T-107",
+          "amount": 1500
+        },
+        "result": {
+          "approval_id": "ap-107"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-107",
+        "order_id": "O-5007"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "deferred"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-107",
+        "subject": "T-107",
+        "amount": 1500,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-03-01T10:30:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-107",
+        "subject": "T-107",
+        "amount": 1500,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-03-01T10:35:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "O-5007",
+        "amount": 1500
+      },
+      "times": 1
+    }
+  ]
+}

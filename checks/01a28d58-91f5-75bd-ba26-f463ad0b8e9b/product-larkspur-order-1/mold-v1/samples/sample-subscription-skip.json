@@ -1,0 +1,102 @@
+{
+  "id": "sample-subscription-skip",
+  "title": "Customer requests subscription skip before cutoff",
+  "rules": [
+    "R1",
+    "R4",
+    "R5",
+    "R6",
+    "R19",
+    "R20"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "samp-100"
+        },
+        "result": {
+          "ticket_id": "samp-100",
+          "ticket": {
+            "customer": "CUST-S1",
+            "order_id": "O-S100"
+          },
+          "text": "Please skip my Tuesday box for next week.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "O-S100"
+        },
+        "result": {
+          "order_id": "O-S100",
+          "customer": "CUST-S1",
+          "total": 4000,
+          "delivered_at": "2026-03-17T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "10 Sample Lane"
+        }
+      },
+      {
+        "tool": "orders_get_subscription",
+        "match": {
+          "subscription_id": "sub-100"
+        },
+        "result": {
+          "subscription_id": "sub-100",
+          "customer": "CUST-S1",
+          "status": "active",
+          "delivery_day": "Tuesday",
+          "allergens": [],
+          "meals": [
+            "Box Meal A"
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "samp-100",
+        "order_id": "O-S100"
+      },
+      "virtual_now": "2026-03-14T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "subscription_skip",
+      "match": {
+        "subscription_id": "sub-100"
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "samp-100",
+        "text": {
+          "contains": "The Larkspur Pantry team"
+        }
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_set_status",
+      "match": {
+        "ticket_id": "samp-100",
+        "status": "solved"
+      },
+      "times": 1
+    }
+  ]
+}

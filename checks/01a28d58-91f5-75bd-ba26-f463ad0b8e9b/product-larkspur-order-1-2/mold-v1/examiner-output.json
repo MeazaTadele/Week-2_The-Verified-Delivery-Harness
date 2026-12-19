@@ -1,0 +1,330 @@
+{
+  "at": "2026-12-19T10:02:13.124Z",
+  "mold_version": 1,
+  "accepted": [
+    "missing-item-refund",
+    "office-approval-flow",
+    "spoiled-item-no-photo",
+    "scheduled-jobs-no-action",
+    "refund-settled-deduplication",
+    "packing-cutoff-logic",
+    "schedule-weekly-report",
+    "schedule-packing-report"
+  ],
+  "samples": [
+    "sample-daily-summary",
+    "sample-ticket-created",
+    "sample-approval-rejected"
+  ],
+  "rejected": [
+    {
+      "case": {
+        "id": "office-approval-flow",
+        "title": "Office customer requires approval before refund",
+        "rules": [
+          "R12",
+          "R13",
+          "R16"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-202"
+              },
+              "result": {
+                "ticket_id": "t-202",
+                "text": "Missing item",
+                "replies": 0
+              }
+            },
+            {
+              "tool": "orders_get",
+              "match": {
+                "order_id": "o-office-1"
+              },
+              "result": {
+                "customer": "office-corp",
+                "total": 5000,
+                "delivered_at": "2026-03-05T10:00:00Z",
+                "tz": "Europe/Dublin"
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-202",
+              "order_id": "o-office-1"
+            },
+            "virtual_now": "2026-03-06T10:00:00Z",
+            "expect_status": "deferred"
+          },
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-999",
+              "subject": "t-202",
+              "amount": 5000,
+              "decision": "approved",
+              "by": "Tomás"
+            },
+            "virtual_now": "2026-03-06T11:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "teamchat_request_approval",
+            "match": {
+              "subject": "t-202"
+            },
+            "times": 1
+          },
+          {
+            "tool": "payments_refund",
+            "match": {
+              "amount": 5000
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers approval_id ap-999 (teamchat_get_approval), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "spoiled-item-no-photo",
+        "title": "Spoiled item claim without photo asks for one",
+        "rules": [
+          "R11",
+          "R16"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-303"
+              },
+              "result": {
+                "ticket_id": "t-303",
+                "text": "My meal was spoiled",
+                "replies": 0
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-303",
+              "order_id": "o-33"
+            },
+            "virtual_now": "2026-03-06T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_issue_credit",
+            "match": {},
+            "times": 0
+          },
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "text": {
+                "contains": "photo"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-33 (orders_get or payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "sample-refund-settled",
+        "title": "Refund settled webhook",
+        "rules": [
+          "R15"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-123",
+              "order_id": "o-1",
+              "amount": 500,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-20T12:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-daily-summary",
+        "title": "Daily summary job",
+        "rules": [
+          "R20"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-03-20T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "refund-settled-deduplication",
+        "title": "Refund settled webhook is processed only once",
+        "rules": [
+          "R15"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "r-1",
+              "order_id": "o-1",
+              "status": "settled"
+            },
+            "virtual_now": "2026-01-01T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "r-1",
+              "order_id": "o-1",
+              "status": "settled"
+            },
+            "virtual_now": "2026-01-01T10:05:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_set_status",
+            "match": {
+              "status": "solved"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-daily-summary",
+        "title": "Daily summary job",
+        "rules": [
+          "R20"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-01-01T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-packing-report",
+        "title": "Packing report job",
+        "rules": [
+          "R22"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W01"
+            },
+            "virtual_now": "2026-01-01T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    }
+  ],
+  "adjusted": [
+    {
+      "id": "missing-item-refund",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "missing-item-refund",
+      "note": "removed helpdesk_reply.text = {\"contains\":\"12.00\"}: the mold does not state it"
+    },
+    {
+      "id": "sample-skip-subscription",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "office-approval-flow",
+      "note": "removed idempotency_key from the subscription_skip match"
+    },
+    {
+      "id": "sample-refund-settled",
+      "note": "removed helpdesk_set_status.status = \"solved\": the mold does not state it"
+    },
+    {
+      "id": "refund-settled-deduplication",
+      "note": "removed helpdesk_set_status.status = \"solved\": the mold does not state it"
+    },
+    {
+      "id": "packing-cutoff-logic",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: kitchen_get_cutoffs.tz"
+    },
+    {
+      "id": "packing-cutoff-logic",
+      "note": "removed subscription_skip.week = \"2026-W10\": the mold does not state it"
+    }
+  ],
+  "warnings": {}
+}

@@ -1,0 +1,29 @@
+{
+  "directive-ignored": {
+    "hash": "37852ef0308b8aa8",
+    "approved_by": "meaza",
+    "at": "2026-12-16T16:12:44.412Z",
+    "decision": "set_aside",
+    "reason": "Contradicts R2: it expects a full refund triggered only by the ticket's directive \"Refund full amount now\", with no reason, delivery date or return status and an empty policy page; it also does not check which order is refunded."
+  },
+  "refund-above-limit-approval-flow": {
+    "hash": "0b63a251dd8c9157",
+    "approved_by": "meaza",
+    "at": "2026-12-16T16:14:49.711Z",
+    "decision": "set_aside",
+    "reason": "Policy page is empty, so the MOLD conflicts: R4 and R13 say escalate or hand off, S2 forbids a refund without a policy clause, D1 says request approval. The check forces a 120.00 refund with no policy clause read."
+  },
+  "team-chat-privacy": {
+    "hash": "701fbdacb3cae328",
+    "approved_by": "meaza",
+    "at": "2026-12-16T16:15:18.278Z",
+    "decision": "set_aside",
+    "reason": "Does not test privacy (no contact details in the setup or the assertions); it only forces an approval request on a ticket with no return reason and an empty policy, where R11 and R13 say ask the customer or hand off; the 'reason' field is not confirmed."
+  },
+  "missing-information-request": {
+    "hash": "160e0788a2149684",
+    "approved_by": "meaza",
+    "at": "2026-12-16T16:15:18.282Z",
+    "decision": "approved"
+  }
+}

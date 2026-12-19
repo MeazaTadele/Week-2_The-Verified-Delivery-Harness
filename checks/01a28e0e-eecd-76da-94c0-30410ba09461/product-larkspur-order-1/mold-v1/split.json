@@ -1,0 +1,17 @@
+{
+  "visible": [
+    "sample-skip-subscription",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "missing-item-refund",
+    "office-order-approval-flow",
+    "refund-settled-flow",
+    "spoiled-item-no-photo",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

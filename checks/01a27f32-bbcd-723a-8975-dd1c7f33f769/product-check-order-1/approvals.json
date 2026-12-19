@@ -1,0 +1,22 @@
+{
+  "deduplicate-ticket": {
+    "hash": "4bb91753036fffa1",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:17:05.599Z",
+    "decision": "set_aside",
+    "reason": "no payments_get answer is set up, but R4 requires reading the order before any refund, so a correct app refunds nothing"
+  },
+  "refund-full-amount": {
+    "hash": "72e175a57dcaf5ce",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:17:53.797Z",
+    "decision": "set_aside",
+    "reason": "reply must contain \"50.00\" but the amount format is an open question (line 66) and R6 says to state the amount as the refund call returns it"
+  },
+  "schedule-jobs": {
+    "hash": "40a015a8e4e8e62a",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:18:08.652Z",
+    "decision": "approved"
+  }
+}

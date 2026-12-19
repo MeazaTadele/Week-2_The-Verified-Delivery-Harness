@@ -1,0 +1,77 @@
+{
+  "id": "customer-choice-required",
+  "title": "Ask customer when policy permits multiple outcomes",
+  "rules": [
+    "R12"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t4"
+        },
+        "result": {
+          "ticket_id": "t4",
+          "text": "Return item",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": [
+          {
+            "page_id": "p1",
+            "title": "Policy"
+          }
+        ]
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "p1"
+        },
+        "result": {}
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o4"
+        },
+        "result": {
+          "customer": "c1",
+          "lines": [
+            {
+              "line_id": "l1",
+              "paid": 1000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t4",
+        "order_id": "o4"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "text": {
+          "contains": "refund"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

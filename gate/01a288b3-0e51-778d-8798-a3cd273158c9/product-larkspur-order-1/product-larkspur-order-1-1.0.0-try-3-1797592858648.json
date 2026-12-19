@@ -1,0 +1,120 @@
+{
+  "product_id": "product-larkspur-order-1",
+  "version": "1.0.0-try-3",
+  "started_at": "2026-12-18T11:20:58.648Z",
+  "ended_at": "2026-12-18T11:21:02.014Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "box-change-after-cutoff",
+      "rules": [
+        "R4",
+        "R5"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected subscription_skip {} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "duplicate-ticket-merge",
+      "rules": [
+        "R13"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_merge {\"ticket_id\":\"t-5\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "spoiled-item-no-photo",
+      "rules": [
+        "R9"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "webhook-deduplication",
+      "rules": [
+        "R16",
+        "R17"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (approval.decided): expected status handled, got undefined ()"
+      ]
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R19"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R20"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R18"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R1",
+    "R2",
+    "R3",
+    "R6",
+    "R7",
+    "R8",
+    "R10",
+    "R11",
+    "R12",
+    "R14",
+    "R15",
+    "R21"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: box-change-after-cutoff, duplicate-ticket-merge, webhook-deduplication"
+}

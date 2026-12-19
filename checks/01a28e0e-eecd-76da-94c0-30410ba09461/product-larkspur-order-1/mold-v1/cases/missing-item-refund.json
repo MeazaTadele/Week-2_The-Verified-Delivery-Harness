@@ -1,0 +1,82 @@
+{
+  "id": "missing-item-refund",
+  "title": "A missing item is refunded to the original card at the meal's price",
+  "rules": [
+    "R2",
+    "R5"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-101"
+        },
+        "result": {
+          "ticket_id": "t-101",
+          "order_id": "o-500",
+          "text": "My lasagna was missing from my box.",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "o-500"
+        },
+        "result": {
+          "order_id": "o-500",
+          "customer": "c-1",
+          "total": 5000,
+          "delivered_at": "2026-03-03T10:00:00Z",
+          "tz": "Europe/Dublin"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "o-500"
+        },
+        "result": {
+          "order_id": "o-500",
+          "paid": 5000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 5000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-101",
+        "order_id": "o-500"
+      },
+      "virtual_now": "2026-03-04T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "o-500",
+        "amount": 5000
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-101",
+        "text": {
+          "contains": "The Larkspur Pantry team"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

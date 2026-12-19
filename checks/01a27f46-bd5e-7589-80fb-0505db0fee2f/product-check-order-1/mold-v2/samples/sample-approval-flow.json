@@ -1,0 +1,44 @@
+{
+  "id": "sample-approval-flow",
+  "title": "Approval flow for high value",
+  "rules": [
+    "R9",
+    "R10"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "teamchat_get_approval",
+        "match": {
+          "approval_id": "ap-999"
+        },
+        "result": {
+          "approval_id": "ap-999",
+          "status": "approved"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-999",
+        "subject": "t-303",
+        "amount": 90000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-05-04T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

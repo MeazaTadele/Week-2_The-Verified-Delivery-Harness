@@ -1,0 +1,95 @@
+{
+  "id": "sample-store-credit",
+  "title": "Store credit resolution sample",
+  "rules": [
+    "R6"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-900"
+        },
+        "result": {
+          "ticket_id": "T-900",
+          "customer": "C-900",
+          "order_id": "O-9000",
+          "channel": "email",
+          "text": "I want store credit for my hat. Order O-9000, reason is style.",
+          "merged_into": ""
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": {
+          "pages": [
+            {
+              "page_id": "returns-policy",
+              "title": "Returns Policy",
+              "last_updated": "2026-01-01"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "returns-policy"
+        },
+        "result": {}
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-9000"
+        },
+        "result": {
+          "customer": "C-900",
+          "email": "sample@example.com",
+          "delivered_on": "2026-01-01",
+          "gift": false,
+          "dispute_open": false,
+          "lines": [
+            {
+              "line_id": "L-1",
+              "sku": "HAT-01",
+              "name": "Hat",
+              "paid": 2000,
+              "list_price": 2000,
+              "final_sale": false,
+              "kit_parts": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 2000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-900",
+        "order_id": "O-9000"
+      },
+      "virtual_now": "2026-01-03T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_credit",
+      "match": {
+        "order_id": "O-9000",
+        "line_id": "L-1",
+        "amount": 2000
+      },
+      "times": 1
+    }
+  ]
+}

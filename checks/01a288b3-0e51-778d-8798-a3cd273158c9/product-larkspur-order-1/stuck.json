@@ -1,0 +1,41 @@
+[
+  {
+    "id": "box-change-after-cutoff",
+    "hash": "8fbca67996e438c6",
+    "asked_at": "2026-12-18T11:21:02.036Z",
+    "errors": [
+      "expected subscription_skip {} 1 time(s), saw 0"
+    ],
+    "warnings": [],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-18T11:25:01.766Z",
+    "reason": "A skip is a change, and R21 requires reading the order, subscription and payment record first; the setup has no payment record, so an app that follows R21 cannot pass. The cut-off data shape also looks invented."
+  },
+  {
+    "id": "duplicate-ticket-merge",
+    "hash": "eff1dbeec8501b32",
+    "asked_at": "2026-12-18T11:25:03.353Z",
+    "errors": [
+      "expected helpdesk_merge {\"ticket_id\":\"t-5\"} 1 time(s), saw 0"
+    ],
+    "warnings": [],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-18T11:27:08.098Z",
+    "reason": "Expects a merge into an earlier ticket, but the setup's helpdesk_search finds no earlier ticket ({}), so there is nothing to merge into; a correct app treats t-5 as new."
+  },
+  {
+    "id": "webhook-deduplication",
+    "hash": "fbd2139f8ed816b6",
+    "asked_at": "2026-12-18T11:27:08.124Z",
+    "errors": [
+      "step 1 (approval.decided): expected status handled, got undefined ()"
+    ],
+    "warnings": [],
+    "decision": "set_aside",
+    "by": "meaza",
+    "at": "2026-12-18T11:28:30.980Z",
+    "reason": "Sends an approval the app never requested, without the subject and amount the contract gives every approval.decided, and with an empty setup; live duplicates are already deduplicated on approval_id by the server (R16)."
+  }
+]

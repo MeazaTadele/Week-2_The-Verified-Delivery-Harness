@@ -1,0 +1,27 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "rule-r16-post-to-approvals",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "rule-r16-post-to-approvals-check",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "rule-r16-post-to-approvals-new",
+      "kept": true,
+      "agree": 1,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": "refund-within-window",
+  "title": "A standard return within 30 days gets a full refund",
+  "rules": [
+    "R2"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "text": "I want to return my item from order O-100",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-100"
+        },
+        "result": {
+          "order_id": "O-100",
+          "customer": "c-1",
+          "delivered_on": "2026-01-01",
+          "lines": [
+            {
+              "line_id": "L-1",
+              "paid": 5000,
+              "refunded": 0,
+              "remaining": 5000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "O-100"
+      },
+      "virtual_now": "2026-01-31T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 5000,
+        "subject": "t-1"
+      },
+      "times": 1
+    }
+  ]
+}

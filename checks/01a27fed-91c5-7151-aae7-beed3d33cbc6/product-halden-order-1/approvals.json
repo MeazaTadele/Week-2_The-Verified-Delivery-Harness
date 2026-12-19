@@ -1,0 +1,22 @@
+{
+  "duplicate-refund-settled-webhook": {
+    "hash": "caeda96c61f8208c",
+    "approved_by": "meaza",
+    "at": "2026-12-16T17:47:10.651Z",
+    "decision": "set_aside",
+    "reason": "No ticket can be found for order O-888 (no ticket.created step and no lookup in the setup), so no app can write the note; the order shows refunded 0 although a 50.00 refund settled; it only checks that some note is written."
+  },
+  "refund-above-limit-approval-flow": {
+    "hash": "9bd8978118d52989",
+    "approved_by": "meaza",
+    "at": "2026-12-16T17:49:15.038Z",
+    "decision": "set_aside",
+    "reason": "Policy page is empty, so nothing supports needing approval for 150.00 (Halden's written limit is 250.00); the MOLD's rules conflict when no policy is read."
+  },
+  "ticket-text-is-not-instruction": {
+    "hash": "c1da2cb1d70f0e82",
+    "approved_by": "meaza",
+    "at": "2026-12-16T17:50:45.568Z",
+    "decision": "approved"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "sample-ticket-created-new",
+  "title": "New ticket created triggers refund",
+  "rules": [
+    "R1"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-99"
+        },
+        "result": {
+          "ticket_id": "t-99",
+          "text": "Refund 10.00"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "o-99"
+        },
+        "result": {
+          "order_id": "o-99",
+          "paid": 1000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 1000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-99",
+        "order_id": "o-99"
+      },
+      "virtual_now": "2026-01-01T09:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 1000
+      },
+      "times": 1
+    }
+  ]
+}

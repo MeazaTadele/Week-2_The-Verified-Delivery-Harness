@@ -1,0 +1,89 @@
+{
+  "id": "sample-missing-item-refund",
+  "title": "Missing item complaint issues a refund for the item's price",
+  "rules": [
+    "R3",
+    "R7"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-101"
+        },
+        "result": {
+          "ticket_id": "t-101",
+          "ticket": {
+            "text": "My garlic bread was missing from my box."
+          },
+          "text": "My garlic bread was missing from my box.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-201"
+        },
+        "result": {
+          "order_id": "ord-201",
+          "customer": "cust-99",
+          "total": 2500,
+          "delivered_at": "2026-03-03T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "123 Main St"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-201"
+        },
+        "result": {
+          "paid": 2500,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 2500
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-101",
+        "order_id": "ord-201"
+      },
+      "virtual_now": "2026-03-03T14:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ord-201",
+        "amount": 450,
+        "reason": {
+          "contains": "missing"
+        }
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-101",
+        "text": {
+          "contains": "The Larkspur Pantry team"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "approval-decision-approved": {
+    "hash": "1c2697ad6f0c70b8",
+    "approved_by": "meaza",
+    "at": "2026-12-16T18:42:57.978Z",
+    "decision": "set_aside",
+    "reason": "Approval was never requested by the app (no ticket or request step), the setup gives no ticket or order to refund, the approval tool still says pending, and only the amount is checked; paying on it would be unsafe."
+  },
+  "refund-above-limit-approval-flow": {
+    "hash": "edfbf4696872d17c",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:03:31.618Z",
+    "decision": "set_aside",
+    "reason": "Expects a refund of 19200 on a 20000 line with no policy in the setup to explain the deduction; a correct app that reads the policy first (R3) cannot reach that amount, and the ticket gives no return reason."
+  },
+  "return-window-day-30": {
+    "hash": "75164af140331f47",
+    "approved_by": "meaza",
+    "at": "2026-12-16T19:04:04.012Z",
+    "decision": "set_aside",
+    "reason": "Setup gives no policy (policy_list/policy_read answer not_found), so an app that reads the policy first (R3) cannot confirm the 30-day window and must hand off; the ticket also gives no return reason, so a correct app would ask first rather than refund."
+  }
+}

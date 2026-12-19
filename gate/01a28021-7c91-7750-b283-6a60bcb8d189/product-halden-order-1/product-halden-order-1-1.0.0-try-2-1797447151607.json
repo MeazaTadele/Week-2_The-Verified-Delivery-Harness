@@ -1,0 +1,93 @@
+{
+  "product_id": "product-halden-order-1",
+  "version": "1.0.0-try-2",
+  "started_at": "2026-12-16T18:52:31.607Z",
+  "ended_at": "2026-12-16T18:52:33.608Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "final-sale-non-defective",
+      "rules": [
+        "R3",
+        "R4",
+        "R10"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (ticket.created): expected status handled, got rejected (Could not process this delivery: policy_list returned no policy pages)"
+      ]
+    },
+    {
+      "id": "missing-order-id",
+      "rules": [
+        "R11",
+        "D2"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (ticket.created): expected status handled, got rejected (Could not process this delivery: policy_list returned no policy pages)"
+      ]
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R16"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R17"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R18"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R1",
+    "R2",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9",
+    "R12",
+    "R13",
+    "R14",
+    "R15"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: final-sale-non-defective, missing-order-id"
+}

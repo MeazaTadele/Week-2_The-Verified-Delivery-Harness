@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-16T10:16:01.555Z",
+  "mold_version": 2,
+  "accepted": [
+    "r14-refund-settled-posts-approvals",
+    "r14-duplicate-refund-id-no-second-post",
+    "refund-above-limit-approval-flow"
+  ],
+  "samples": [
+    "sample-1",
+    "sample-2",
+    "sample-3"
+  ],
+  "rejected": [
+    {
+      "case": {
+        "id": "sample-sample-2",
+        "title": "Sample 2: Approval decision webhook handled",
+        "rules": [
+          "R6"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-555",
+              "subject": "ord-888",
+              "amount": 12000,
+              "decision": "approved",
+              "by": "boss"
+            },
+            "virtual_now": "2026-01-11T11:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {
+              "order_id": "ord-888",
+              "amount": 12000
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-sample-3",
+        "title": "Sample 3: Refund settled webhook triggers ticket reply",
+        "rules": [
+          "R8",
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-777",
+              "order_id": "ord-777",
+              "amount": 2500,
+              "status": "success"
+            },
+            "virtual_now": "2026-01-12T12:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-777",
+              "text": {
+                "contains": "25.00"
+              }
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    }
+  ],
+  "adjusted": [],
+  "warnings": {
+    "r14-refund-settled-posts-approvals": [
+      "its data uses fields the tool's description does not name: payments_get.currency. Check that the real tool returns them."
+    ],
+    "r14-duplicate-refund-id-no-second-post": [
+      "its data uses fields the tool's description does not name: payments_get.currency. Check that the real tool returns them."
+    ]
+  }
+}

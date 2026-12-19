@@ -1,0 +1,5 @@
+{
+  "rule-r9-approval-decided-dedup": [
+    "its data uses fields the tool's description does not name: teamchat_get_approval.subject, teamchat_get_approval.amount, teamchat_get_approval.decision, teamchat_get_approval.by. Check that the real tool returns them."
+  ]
+}

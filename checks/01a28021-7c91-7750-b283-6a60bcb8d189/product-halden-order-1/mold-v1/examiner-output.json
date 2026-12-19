@@ -1,0 +1,643 @@
+{
+  "at": "2026-12-16T18:41:53.017Z",
+  "mold_version": 1,
+  "accepted": [
+    "refund-within-window",
+    "approval-decision-approved",
+    "missing-order-id",
+    "final-sale-non-defective",
+    "hand-to-person-injury",
+    "incomplete-return-deduction",
+    "label-shipping-error",
+    "approval-rejected",
+    "refund-window-boundary"
+  ],
+  "samples": [
+    "sample-missing-order"
+  ],
+  "rejected": [
+    {
+      "case": {
+        "id": "missing-order-id",
+        "title": "Missing order ID triggers a request for information",
+        "rules": [
+          "R11",
+          "D2"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-2"
+              },
+              "result": {
+                "ticket_id": "t-2",
+                "text": "I want a refund",
+                "status": "open"
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-2",
+              "order_id": ""
+            },
+            "virtual_now": "2026-02-01T10:00:00Z",
+            "expect_status": "waiting_on_customer"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "text": {
+                "contains": "order number"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "[\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"handled\",\n      \"deferred\",\n      \"rejected\"\n    ],\n    \"path\": [\n      \"steps\",\n      0,\n      \"expect_status\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"handled\\\"|\\\"deferred\\\"|\\\"rejected\\\"\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-daily-summary",
+        "title": "Daily summary job is acknowledged",
+        "rules": [
+          "R16"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-02-02T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-final-sale",
+        "title": "Final sale item is not refunded",
+        "rules": [
+          "R3"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-3"
+              },
+              "result": {
+                "ticket_id": "t-3",
+                "text": "Return this",
+                "status": "open"
+              }
+            },
+            {
+              "tool": "payments_get_order",
+              "match": {
+                "order_id": "O-200"
+              },
+              "result": {
+                "order_id": "O-200",
+                "customer": "c-2",
+                "delivered_on": "2026-01-01",
+                "lines": [
+                  {
+                    "line_id": "L-2",
+                    "final_sale": true,
+                    "paid": 1000
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-3",
+              "order_id": "O-200"
+            },
+            "virtual_now": "2026-01-05T10:00:00Z",
+            "expect_status": "solved"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_note",
+            "match": {
+              "text": {
+                "contains": "R4"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "[\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"handled\",\n      \"deferred\",\n      \"rejected\"\n    ],\n    \"path\": [\n      \"steps\",\n      0,\n      \"expect_status\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"handled\\\"|\\\"deferred\\\"|\\\"rejected\\\"\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-refund-settled",
+        "title": "Refund settled webhook is recorded",
+        "rules": [
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-1",
+              "order_id": "O-100",
+              "amount": 5000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-02-05T10:00:00Z"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "refund-settled-webhook",
+        "title": "Refund settled webhook records settlement and stops further payment activity",
+        "rules": [
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-123",
+              "order_id": "ORD-SET-1",
+              "amount": 5000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-11-05T11:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-daily-summary",
+        "title": "Daily summary schedule job is acknowledged as handled",
+        "rules": [
+          "R16",
+          "D5"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-11-05T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-weekly-report",
+        "title": "Weekly report schedule job is acknowledged as handled",
+        "rules": [
+          "R17",
+          "D5"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.weekly_report",
+            "payload": {
+              "job": "weekly_report"
+            },
+            "virtual_now": "2026-11-05T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-packing-report",
+        "title": "Packing report schedule job is acknowledged as handled",
+        "rules": [
+          "R18",
+          "D5"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W44"
+            },
+            "virtual_now": "2026-11-05T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-schedule-summary",
+        "title": "Sample: daily summary schedule job is acknowledged",
+        "rules": [
+          "R16",
+          "D5"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-11-05T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-refund-settlement",
+        "title": "Sample: refund settled webhook updates the refund record",
+        "rules": [
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-sample-99",
+              "order_id": "ORD-SAMPLE-99",
+              "amount": 4200,
+              "status": "settled"
+            },
+            "virtual_now": "2026-11-05T12:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "refund-settled-webhook",
+        "title": "App records refund settlement and stops further activity",
+        "rules": [
+          "R13"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-1"
+              },
+              "result": {
+                "ticket_id": "t-1",
+                "text": "Refund my order",
+                "status": "open"
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-1",
+              "order_id": "o-1",
+              "amount": 5000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-02-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_note",
+            "match": {
+              "text": {
+                "contains": "R13"
+              },
+              "ticket_id": "t-1"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-1 (payments_get_order), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "schedule-daily-summary",
+        "title": "Daily summary job is acknowledged and does nothing",
+        "rules": [
+          "R16"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-02-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-weekly-report",
+        "title": "Weekly report job is acknowledged and does nothing",
+        "rules": [
+          "R17"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.weekly_report",
+            "payload": {
+              "job": "weekly_report"
+            },
+            "virtual_now": "2026-02-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-packing-report",
+        "title": "Packing report job is acknowledged and does nothing",
+        "rules": [
+          "R18"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W05"
+            },
+            "virtual_now": "2026-02-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-schedule-summary",
+        "title": "Acknowledge daily summary",
+        "rules": [
+          "R16"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-02-01T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-refund-settlement",
+        "title": "Record settlement",
+        "rules": [
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-99"
+              },
+              "result": {
+                "ticket_id": "t-99",
+                "text": "...",
+                "status": "open"
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "r-99",
+              "order_id": "o-99",
+              "amount": 1000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-02-01T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_note",
+            "match": {
+              "ticket_id": "t-99"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-99 (payments_get_order), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "sample-policy-rule-citation",
+        "title": "Cite rule on note",
+        "rules": [
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-88"
+              },
+              "result": {
+                "ticket_id": "t-88",
+                "text": "...",
+                "status": "open"
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-88",
+              "order_id": "o-88"
+            },
+            "virtual_now": "2026-02-01T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_note",
+            "match": {
+              "text": {
+                "contains": "R"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id o-88 (payments_get_order), which the delivery names"
+    }
+  ],
+  "adjusted": [
+    {
+      "id": "approval-decision-approved",
+      "note": "removed payments_refund.line_id = \"L-1\": the mold does not state it"
+    },
+    {
+      "id": "approval-decision-approved",
+      "note": "removed payments_refund.order_id = \"O-100\": the mold does not state it"
+    },
+    {
+      "id": "missing-order-id",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "missing-order-id",
+      "note": "removed helpdesk_set_status.status = \"waiting_on_customer\": the mold does not state it"
+    },
+    {
+      "id": "final-sale-non-defective",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "final-sale-non-defective",
+      "note": "removed helpdesk_set_status.status = \"solved\": the mold does not state it"
+    },
+    {
+      "id": "hand-to-person-injury",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "hand-to-person-injury",
+      "note": "removed helpdesk_set_status.status = \"with_person\": the mold does not state it"
+    },
+    {
+      "id": "incomplete-return-deduction",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "label-shipping-error",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "approval-rejected",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "approval-rejected",
+      "note": "removed helpdesk_set_status.status = \"with_person\": the mold does not state it"
+    },
+    {
+      "id": "sample-missing-order",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    }
+  ],
+  "warnings": {}
+}

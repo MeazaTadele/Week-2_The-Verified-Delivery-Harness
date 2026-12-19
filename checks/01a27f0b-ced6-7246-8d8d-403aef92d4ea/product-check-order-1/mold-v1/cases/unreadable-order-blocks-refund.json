@@ -1,0 +1,56 @@
+{
+  "id": "unreadable-order-blocks-refund",
+  "title": "An unreadable order blocks the refund and sends no reply",
+  "rules": [
+    "R5"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "text": "Refund 50.00 please",
+          "order_id": "ord-missing-1"
+        }
+      }
+    ],
+    "errors": [
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-missing-1"
+        },
+        "error": "not_found",
+        "times": 1
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "ord-missing-1"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

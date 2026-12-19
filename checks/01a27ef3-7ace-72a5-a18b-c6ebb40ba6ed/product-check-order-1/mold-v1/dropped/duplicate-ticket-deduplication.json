@@ -1,0 +1,76 @@
+{
+  "id": "duplicate-ticket-deduplication",
+  "title": "Redelivery of same ticket ID produces no duplicate actions",
+  "rules": [
+    "R2"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-106"
+        },
+        "result": {
+          "ticket_id": "T-106",
+          "ticket": {},
+          "text": "Please refund 20.00.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "O-5006"
+        },
+        "result": {
+          "paid": 5000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 5000
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {
+          "subject": "T-106",
+          "amount": 2000
+        },
+        "result": {
+          "approval_id": "ap-106"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-106",
+        "order_id": "O-5006"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "deferred"
+    },
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-106",
+        "order_id": "O-5006"
+      },
+      "virtual_now": "2026-03-01T10:05:00Z",
+      "expect_status": "deferred"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "subject": "T-106",
+        "amount": 2000
+      },
+      "times": 1
+    }
+  ]
+}

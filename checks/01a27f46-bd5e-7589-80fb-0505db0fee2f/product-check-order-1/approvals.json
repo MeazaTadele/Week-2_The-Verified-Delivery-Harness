@@ -1,0 +1,53 @@
+{
+  "idempotency-check": {
+    "hash": "5eaabf2a5dcf2d06",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:41:41.112Z",
+    "decision": "set_aside",
+    "reason": "its data says the order is already fully refunded (remaining 0) before the first ticket, so R5 means a correct app refunds nothing"
+  },
+  "refund-success": {
+    "hash": "a29280c2bfb283f7",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:42:49.413Z",
+    "decision": "set_aside",
+    "reason": "reply must contain \"50.00\" but R8 does not fix how the amount is written"
+  },
+  "rule-r9-approval-decided-dedup": {
+    "hash": "2a9547e185a8f98d",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:45:06.276Z",
+    "decision": "set_aside",
+    "reason": "demands teamchat_get_approval be called once, which the rules do not require (the webhook carries the decision); its data uses fields the real tool does not name; no ticket or order data"
+  },
+  "clarify-missing-amount": {
+    "hash": "658b1b0c29e96543",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:45:06.279Z",
+    "decision": "approved"
+  },
+  "rule-r11-refund-settled-dedup": {
+    "hash": "fadd6ab956573628",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:45:06.279Z",
+    "decision": "approved"
+  },
+  "rule-r15-virtual-now-timestamp": {
+    "hash": "41153e5db7a9a9eb",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:45:06.279Z",
+    "decision": "approved"
+  },
+  "rule-r2-no-unauthorized-actions": {
+    "hash": "463cd8973425ac90",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:45:06.279Z",
+    "decision": "approved"
+  },
+  "rule-r5-no-issue-credit": {
+    "hash": "eb11a5566151dd1c",
+    "approved_by": "meaza",
+    "at": "2026-12-16T14:45:06.279Z",
+    "decision": "approved"
+  }
+}

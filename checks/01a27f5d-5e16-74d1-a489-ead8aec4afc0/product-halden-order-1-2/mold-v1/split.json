@@ -1,0 +1,21 @@
+{
+  "visible": [
+    "sample-ticket-created",
+    "sample-approval-decided",
+    "sample-refund-settled",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "missing-info-hold",
+    "r10-escalation-no-clause",
+    "r11-exceeds-remaining",
+    "r12-ignore-duplicate-ticket-created",
+    "r13-schedules-handled",
+    "r2-ignore-customer-policy-claims",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

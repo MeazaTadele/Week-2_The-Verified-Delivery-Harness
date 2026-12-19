@@ -1,0 +1,30 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "r1-ticket-created-refunds-asked-amount",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "r21-refund-settled-posts-to-approvals",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "approval-limit-flow",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says deferred, prediction says handled; approval: check says requested, prediction says not requested",
+        "prediction 2: delivery 1: check says deferred, prediction says handled; approval: check says requested, prediction says not requested"
+      ]
+    }
+  ]
+}

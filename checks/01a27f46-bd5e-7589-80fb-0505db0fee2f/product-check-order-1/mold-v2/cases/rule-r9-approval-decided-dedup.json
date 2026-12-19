@@ -1,0 +1,60 @@
+{
+  "id": "rule-r9-approval-decided-dedup",
+  "title": "Approval decided webhook is deduplicated on approval_id",
+  "rules": [
+    "R9"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "teamchat_get_approval",
+        "match": {
+          "approval_id": "ap-1"
+        },
+        "result": {
+          "approval_id": "ap-1",
+          "subject": "t-1",
+          "amount": 5000,
+          "decision": "approved",
+          "by": "manager"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-1",
+        "subject": "t-1",
+        "amount": 5000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-02-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-1",
+        "subject": "t-1",
+        "amount": 5000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-02-01T10:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_get_approval",
+      "match": {
+        "approval_id": "ap-1"
+      },
+      "times": 1
+    }
+  ]
+}

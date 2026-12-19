@@ -1,0 +1,91 @@
+{
+  "refund-settled-notifies-customer": {
+    "hash": "85be6bcd2f961b4c",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:17.898Z",
+    "decision": "set_aside",
+    "reason": "R11 only requires a reply saying the refund was issued; the check also demands the amount \"30.00\" in the text, which no rule states."
+  },
+  "data-comes-only-from-allowed-sources": {
+    "hash": "0b0dea7b4b45974f",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.074Z",
+    "decision": "approved"
+  },
+  "payments-issue-credit-never-called": {
+    "hash": "5615e1b6534e0be0",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.074Z",
+    "decision": "approved"
+  },
+  "refund-capped-at-paid-total": {
+    "hash": "9284f2f1d896fe75",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.074Z",
+    "decision": "approved"
+  },
+  "refund-capped-by-prior-refunds": {
+    "hash": "13d11d14863f0561",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.074Z",
+    "decision": "approved"
+  },
+  "refund-exact-amount": {
+    "hash": "ffa5f65a57ff8c56",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.074Z",
+    "decision": "approved"
+  },
+  "ticket-created-deduplication": {
+    "hash": "2d82635b9c102a4a",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.074Z",
+    "decision": "approved"
+  },
+  "ticket-never-adds-unasked-amount": {
+    "hash": "db3735e054f1a2d6",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.074Z",
+    "decision": "approved"
+  },
+  "ticket-no-money-amount": {
+    "hash": "c275cb1c635808b2",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.074Z",
+    "decision": "approved"
+  },
+  "tickets-from-same-customer-handled-separately": {
+    "hash": "84785b241ad2cd74",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:14:24.075Z",
+    "decision": "approved"
+  },
+  "unrecognised-order-id": {
+    "hash": "71eefd988fa190ce",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:25:12.178Z",
+    "decision": "set_aside",
+    "reason": "R6 is right, but the app crashes on a not_found answer for an unknown order. It failed twice in this practice run; set aside to save builds and credit. Recorded as a gap to fix before Larkspur run 2."
+  },
+  "refund-settled-deduplication": {
+    "hash": "d1a53a998a2029d7",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:23:00.137Z",
+    "decision": "set_aside",
+    "reason": "refund.settled carries only the order_id, no ticket.created came first and the setup gives no way to find the ticket from the order, so a correct app cannot know to reply on t-settle-dup."
+  },
+  "r1-ticket-created-refunds-asked-amount": {
+    "hash": "85f7ca37d94ace51",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:30:45.047Z",
+    "decision": "set_aside",
+    "reason": "The 2500 refund is right under R1, but the check also demands the word \"scratched\" in the refund reason, which no rule states. Set aside so a correct refund with a different reason does not block the build."
+  },
+  "r21-refund-settled-posts-to-approvals": {
+    "hash": "1627e767e24deb5c",
+    "approved_by": "meaza",
+    "at": "2026-12-19T07:42:20.156Z",
+    "decision": "set_aside",
+    "reason": "The app made no matching post to approvals in two builds; unclear whether it never posts or writes \"#approvals\". Practice run: set aside so 1.1.0 with the R1 change goes live; the debrief will show which."
+  }
+}

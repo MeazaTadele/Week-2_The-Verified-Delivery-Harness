@@ -1,0 +1,52 @@
+{
+  "id": "r4-idempotency-check",
+  "title": "A delivery with a previously processed request_id is ignored",
+  "rules": [
+    "R4"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "text": "5.00",
+          "order_id": "o-1"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "o-1"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "o-1"
+      },
+      "virtual_now": "2026-01-01T10:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "o-1"
+      },
+      "times": 1
+    }
+  ]
+}

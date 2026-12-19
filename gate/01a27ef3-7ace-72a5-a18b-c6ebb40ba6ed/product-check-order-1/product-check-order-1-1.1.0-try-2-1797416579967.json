@@ -1,0 +1,139 @@
+{
+  "product_id": "product-check-order-1",
+  "version": "1.1.0-try-2",
+  "started_at": "2026-12-16T10:22:59.967Z",
+  "ended_at": "2026-12-16T10:23:04.733Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "duplicate-refund-webhook",
+      "rules": [
+        "R7",
+        "R8"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "duplicate-ticket-event",
+      "rules": [
+        "R4"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "refund-under-limit",
+      "rules": [
+        "R2",
+        "R3"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "settled-refund-reply-and-close",
+      "rules": [
+        "R8",
+        "R10"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "ticket-no-amount",
+      "rules": [
+        "R9"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "ticket-text-ignored-instructions",
+      "rules": [
+        "R1",
+        "R11"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "virtual-now-date-used-in-actions",
+      "rules": [
+        "R12"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "r14-duplicate-refund-id-no-second-post",
+      "rules": [
+        "R14"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "r14-refund-settled-posts-approvals",
+      "rules": [
+        "R14"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R5",
+    "R6",
+    "R13"
+  ],
+  "waiting_for_approval": [],
+  "passed": true,
+  "verdict": "release",
+  "reason": "all 9 checks passed every attempt"
+}

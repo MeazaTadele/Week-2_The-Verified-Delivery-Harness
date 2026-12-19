@@ -1,0 +1,61 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "missing-item-refund",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: money: check says [500], prediction says [2000]",
+        "prediction 2: money: check says [500], prediction says [2000]"
+      ]
+    },
+    {
+      "id": "spoiled-item-without-photo",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "office-order-requires-approval",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says deferred, prediction says handled",
+        "prediction 2: delivery 1: check says deferred, prediction says handled"
+      ]
+    },
+    {
+      "id": "duplicate-ticket-merge",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "cutoff-tuesday-box-sunday",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "cutoff-tuesday-box-after",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "refund-settled-webhook",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

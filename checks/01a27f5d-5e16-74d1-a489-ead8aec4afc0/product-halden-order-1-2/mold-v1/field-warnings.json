@@ -1,0 +1,5 @@
+{
+  "r8-idempotency-webhook": [
+    "its data uses fields the tool's description does not name: teamchat_get_approval.amount. Check that the real tool returns them."
+  ]
+}

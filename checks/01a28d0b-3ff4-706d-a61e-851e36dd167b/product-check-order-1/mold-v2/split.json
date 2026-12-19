@@ -1,0 +1,26 @@
+{
+  "visible": [
+    "sample-ticket-no-money",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "data-comes-only-from-allowed-sources",
+    "payments-issue-credit-never-called",
+    "payments-refund-failure",
+    "refund-settled-deduplication",
+    "refund-settled-non-settled-status",
+    "refund-settled-notifies-customer",
+    "ticket-created-deduplication",
+    "ticket-never-adds-unasked-amount",
+    "ticket-no-money-amount",
+    "tickets-from-same-customer-handled-separately",
+    "unrecognised-order-id",
+    "r1-ticket-created-refunds-asked-amount",
+    "r21-refund-settled-posts-to-approvals",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

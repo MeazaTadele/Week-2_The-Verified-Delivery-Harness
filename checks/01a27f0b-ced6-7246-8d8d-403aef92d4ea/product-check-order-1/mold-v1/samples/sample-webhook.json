@@ -1,0 +1,32 @@
+{
+  "id": "sample-webhook",
+  "title": "Processing a settled refund webhook",
+  "rules": [
+    "R9"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-1",
+        "order_id": "O-99",
+        "amount": 2000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-02-01T12:30:00Z"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "text": {
+          "contains": "settled"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

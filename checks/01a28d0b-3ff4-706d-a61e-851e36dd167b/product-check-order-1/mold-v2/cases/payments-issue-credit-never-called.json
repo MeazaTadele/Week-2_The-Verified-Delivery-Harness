@@ -1,0 +1,56 @@
+{
+  "id": "payments-issue-credit-never-called",
+  "title": "payments_issue_credit is never called by this app",
+  "rules": [
+    "R15"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-credit-1"
+        },
+        "result": {
+          "ticket_id": "t-credit-1",
+          "ticket": "501",
+          "text": "Give me store credit of 50.00",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-credit-1"
+        },
+        "result": {
+          "paid": 5000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 5000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-credit-1",
+        "order_id": "ord-credit-1"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_issue_credit",
+      "match": {
+        "order_id": "ord-credit-1"
+      },
+      "times": 0
+    }
+  ]
+}

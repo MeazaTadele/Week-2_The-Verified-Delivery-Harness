@@ -1,0 +1,61 @@
+{
+  "id": "refund-window-boundary",
+  "title": "Return on day 30 is within window, day 31 is outside",
+  "rules": [
+    "R1",
+    "R2"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-30"
+        },
+        "result": {
+          "ticket_id": "t-30",
+          "text": "Return order",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o-30"
+        },
+        "result": {
+          "order_id": "o-30",
+          "delivered_on": "2026-01-01",
+          "lines": [
+            {
+              "line_id": "l1",
+              "paid": 1000,
+              "remaining": 1000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-30",
+        "order_id": "o-30"
+      },
+      "virtual_now": "2026-01-31T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 1000
+      },
+      "times": 1
+    }
+  ]
+}

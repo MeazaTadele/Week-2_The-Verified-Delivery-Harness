@@ -1,0 +1,41 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "missing-item-refund-under-limit",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "missing-item-refund-over-limit-approval",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "spoiled-item-refund-with-photo",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "spoiled-item-no-photo-asks-for-one",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "delivery-cutoff-tuesday-box-late-change",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

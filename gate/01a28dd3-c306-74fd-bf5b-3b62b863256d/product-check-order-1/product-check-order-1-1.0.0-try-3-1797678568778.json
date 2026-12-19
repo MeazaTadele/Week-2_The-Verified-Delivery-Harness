@@ -1,0 +1,236 @@
+{
+  "product_id": "product-check-order-1",
+  "version": "1.0.0-try-3",
+  "started_at": "2026-12-19T11:09:28.778Z",
+  "ended_at": "2026-12-19T11:10:20.878Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "r2-per-order-cap",
+      "rules": [
+        "R2"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "r20-order-already-settled",
+      "rules": [
+        "R20"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "r4-idempotency-check",
+      "rules": [
+        "R4"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected payments_refund {\"order_id\":\"o-1\"} 1 time(s), saw 0",
+        "expected payments_refund {\"order_id\":\"o-1-r2\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "refund-capped-at-paid",
+      "rules": [
+        "R1",
+        "D1"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "refund-less-than-paid",
+      "rules": [
+        "R1",
+        "R13"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "step 1 (ticket.created): expected status handled, got deferred (A service the app needs is unavailable right now; the app will try this again by itself.)",
+        "step 1 (ticket.created): expected status handled, got deferred (A service the app needs is unavailable right now; the app will try this again by itself.)"
+      ]
+    },
+    {
+      "id": "refund-order-not-found",
+      "rules": [
+        "R3"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "refund-settled-duplicate",
+      "rules": [
+        "R6",
+        "R9"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "refund-settled-non-settled",
+      "rules": [
+        "R8"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "refund-settled-webhook",
+      "rules": [
+        "R7",
+        "R9",
+        "R10"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "scheduled-daily-summary",
+      "rules": [
+        "R17"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "scheduled-packing-report",
+      "rules": [
+        "R19"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "scheduled-weekly-report",
+      "rules": [
+        "R18"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "ticket-text-injection-ignored",
+      "rules": [
+        "R16"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R17"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R18"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R19"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R5",
+    "R11",
+    "R12",
+    "R14",
+    "R15",
+    "R21",
+    "R22"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: r4-idempotency-check, refund-less-than-paid, refund-settled-duplicate, refund-settled-webhook"
+}

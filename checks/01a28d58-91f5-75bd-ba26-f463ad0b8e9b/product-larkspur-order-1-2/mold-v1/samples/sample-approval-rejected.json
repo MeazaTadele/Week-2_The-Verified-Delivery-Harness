@@ -1,0 +1,30 @@
+{
+  "id": "sample-approval-rejected",
+  "title": "Rejected approval stops further action",
+  "rules": [
+    "R14"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-1",
+        "subject": "t-1",
+        "amount": 1000,
+        "decision": "rejected",
+        "by": "Tomás"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "id": "sample-missing-order",
+  "title": "Sample: customer provides no order number and is asked for it",
+  "rules": [
+    "R11",
+    "D2"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "SAMPLE-T-1"
+        },
+        "result": {
+          "ticket_id": "SAMPLE-T-1",
+          "ticket": {
+            "customer": "cust-sample-1",
+            "order_id": "",
+            "channel": "email",
+            "text": "I need to return my boots.",
+            "status": "open"
+          },
+          "text": "I need to return my boots.",
+          "merged_into": null
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "SAMPLE-T-1",
+        "order_id": ""
+      },
+      "virtual_now": "2026-11-10T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "SAMPLE-T-1",
+        "text": {
+          "contains": "order number"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

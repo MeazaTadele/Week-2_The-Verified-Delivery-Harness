@@ -1,0 +1,103 @@
+{
+  "id": "refund-above-limit",
+  "title": "Refund above the approval limit requires team approval",
+  "rules": [
+    "R8"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-2"
+        },
+        "result": {
+          "ticket_id": "t-2",
+          "text": "Refund my order O-200",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-200"
+        },
+        "result": {
+          "customer": "c-2",
+          "lines": [
+            {
+              "line_id": "L-2",
+              "paid": 6000,
+              "remaining": 6000
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": [
+          {
+            "page_id": "p-1",
+            "title": "Returns"
+          }
+        ]
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "p-1"
+        },
+        "result": {}
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {},
+        "result": {
+          "approval_id": "ap-99"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-2",
+        "order_id": "O-200"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-99",
+        "subject": "t-2",
+        "amount": 6000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-01-01T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 6000
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 6000,
+        "order_id": "O-200"
+      },
+      "times": 1
+    }
+  ]
+}

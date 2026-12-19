@@ -1,0 +1,58 @@
+{
+  "id": "refund-settled-deduplication",
+  "title": "Refund settled webhook is recorded once and ignored on repeat",
+  "rules": [
+    "R15"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-123"
+        },
+        "result": {
+          "customer": "cust-001",
+          "total": 5000,
+          "delivered_at": "2026-03-01T10:00:00Z",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "123 St"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-99",
+        "order_id": "ord-123",
+        "amount": 1000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-03-01T12:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-99",
+        "order_id": "ord-123",
+        "amount": 1000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-03-01T12:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_set_status",
+      "match": {},
+      "times": 1
+    }
+  ]
+}

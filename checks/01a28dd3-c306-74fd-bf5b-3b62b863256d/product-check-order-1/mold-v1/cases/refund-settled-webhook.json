@@ -1,0 +1,48 @@
+{
+  "id": "refund-settled-webhook",
+  "title": "A settled refund webhook sends exactly one customer reply on the ticket",
+  "rules": [
+    "R7",
+    "R9",
+    "R10"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_search",
+        "match": {
+          "query": "O-504"
+        },
+        "result": {}
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "data": {
+          "refund_id": "REF-1",
+          "order_id": "O-504",
+          "amount": 2500,
+          "status": "settled"
+        }
+      },
+      "virtual_now": "2026-06-01T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {},
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_set_status",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

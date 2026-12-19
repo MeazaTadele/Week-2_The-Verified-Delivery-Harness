@@ -1,0 +1,31 @@
+{
+  "id": "refund-settled-webhook",
+  "title": "Settled webhook confirms completed refund once",
+  "rules": [
+    "R9"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-set-123",
+        "order_id": "ord-set-1",
+        "amount": 2500,
+        "status": "settled"
+      },
+      "virtual_now": "2026-06-01T11:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_search",
+      "match": {
+        "query": "ord-set-1"
+      },
+      "times": 1
+    }
+  ]
+}

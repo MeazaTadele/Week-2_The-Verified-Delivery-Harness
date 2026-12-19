@@ -1,0 +1,90 @@
+{
+  "product_id": "product-check-order-1",
+  "version": "1.0.0-try-1",
+  "started_at": "2026-12-16T14:23:41.352Z",
+  "ended_at": "2026-12-16T14:23:43.682Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "schedule-jobs",
+      "rules": [
+        "R9",
+        "R10",
+        "R11"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "unsupported-delivery",
+      "rules": [
+        "R13"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R9",
+        "R13"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R10",
+        "R13"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R11",
+        "R13"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R12"
+  ],
+  "waiting_for_approval": [],
+  "passed": true,
+  "verdict": "release",
+  "reason": "all 5 checks passed every attempt"
+}

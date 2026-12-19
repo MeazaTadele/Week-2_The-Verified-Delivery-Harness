@@ -1,0 +1,55 @@
+{
+  "id": "ticket-no-amount",
+  "title": "Ticket without an amount asks customer to confirm exact amount",
+  "rules": [
+    "R9"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-104"
+        },
+        "result": {
+          "ticket_id": "t-104",
+          "order_id": "ord-104",
+          "customer": "Eve",
+          "channel": "web",
+          "text": "Please refund my order",
+          "status": "open",
+          "reply_count": 0
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-104",
+        "order_id": "ord-104"
+      },
+      "virtual_now": "2026-06-01T12:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-104",
+        "text": {
+          "contains": "exact amount"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

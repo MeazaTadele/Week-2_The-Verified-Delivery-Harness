@@ -1,0 +1,73 @@
+{
+  "id": "sample-spoiled-item-no-photo",
+  "title": "Spoiled item complaint without a photo asks for a photo and moves no money",
+  "rules": [
+    "R4",
+    "R7"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-102"
+        },
+        "result": {
+          "ticket_id": "t-102",
+          "ticket": {
+            "text": "The chicken was spoiled."
+          },
+          "text": "The chicken was spoiled.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-202"
+        },
+        "result": {
+          "order_id": "ord-202",
+          "customer": "cust-88",
+          "total": 3000,
+          "delivered_at": "2026-03-03T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "456 Side St"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-102",
+        "order_id": "ord-202"
+      },
+      "virtual_now": "2026-03-03T14:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_issue_credit",
+      "match": {
+        "order_id": "ord-202"
+      },
+      "times": 0
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-102",
+        "text": {
+          "contains": "photo"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

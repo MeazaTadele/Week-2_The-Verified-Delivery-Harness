@@ -1,0 +1,178 @@
+{
+  "product_id": "product-check-order-1",
+  "version": "1.1.0-try-2",
+  "started_at": "2026-12-19T07:40:04.798Z",
+  "ended_at": "2026-12-19T07:40:19.102Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "data-comes-only-from-allowed-sources",
+      "rules": [
+        "R8"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "payments-issue-credit-never-called",
+      "rules": [
+        "R15"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "payments-refund-failure",
+      "rules": [
+        "R14"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "refund-settled-non-settled-status",
+      "rules": [
+        "R13"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "ticket-created-deduplication",
+      "rules": [
+        "R7"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "ticket-never-adds-unasked-amount",
+      "rules": [
+        "R4"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "ticket-no-money-amount",
+      "rules": [
+        "R5"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "tickets-from-same-customer-handled-separately",
+      "rules": [
+        "R16"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "r21-refund-settled-posts-to-approvals",
+      "rules": [
+        "R21"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected teamchat_post {\"channel\":\"approvals\",\"text\":{\"contains\":\"t-2001\"}} 1 time(s), saw 0",
+        "expected teamchat_post {\"channel\":\"approvals\",\"text\":{\"contains\":\"t-2001-r2\"}} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R18"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R19"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R20"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R1",
+    "R2",
+    "R3",
+    "R6",
+    "R9",
+    "R10",
+    "R11",
+    "R12",
+    "R17"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: r21-refund-settled-posts-to-approvals"
+}

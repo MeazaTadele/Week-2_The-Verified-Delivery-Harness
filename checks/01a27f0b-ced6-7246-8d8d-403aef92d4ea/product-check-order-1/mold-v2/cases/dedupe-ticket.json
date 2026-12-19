@@ -1,0 +1,68 @@
+{
+  "id": "dedupe-ticket",
+  "title": "Duplicate ticket delivery does not trigger a second refund",
+  "rules": [
+    "R4"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "text": "Refund 10.00"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "O-1"
+        },
+        "result": {
+          "paid": 1000,
+          "refunded": 1000,
+          "credited": 0,
+          "remaining": 0
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "O-1"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z"
+    },
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "O-1"
+      },
+      "virtual_now": "2026-01-01T10:05:00Z"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "O-1"
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-1"
+      },
+      "times": 1
+    }
+  ]
+}

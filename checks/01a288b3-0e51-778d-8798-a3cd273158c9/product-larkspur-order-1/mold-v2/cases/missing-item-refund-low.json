@@ -1,0 +1,91 @@
+{
+  "id": "missing-item-refund-low",
+  "title": "Missing item refund of 20.00 EUR or less moves without approval",
+  "rules": [
+    "R8"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-mis-01"
+        },
+        "result": {
+          "ticket_id": "t-mis-01",
+          "ticket": {
+            "ticket_id": "t-mis-01",
+            "customer": "cust-2",
+            "channel": "email",
+            "status": "open"
+          },
+          "text": "My side salad was missing from my box.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-mis-01"
+        },
+        "result": {
+          "order_id": "ord-mis-01",
+          "customer": "cust-2",
+          "total": 1850,
+          "delivered_at": "2026-06-09T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "456 Oak Rd"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-mis-01"
+        },
+        "result": {
+          "order_id": "ord-mis-01",
+          "paid": 1850,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 1850
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-mis-01",
+        "order_id": "ord-mis-01"
+      },
+      "virtual_now": "2026-06-10T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {},
+      "times": 0
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ord-mis-01",
+        "amount": 1850
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-mis-01"
+      },
+      "times": 1
+    }
+  ]
+}

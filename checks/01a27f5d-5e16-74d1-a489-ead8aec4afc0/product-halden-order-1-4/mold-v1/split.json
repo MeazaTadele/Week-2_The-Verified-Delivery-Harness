@@ -1,0 +1,20 @@
+{
+  "visible": [
+    "sample-store-credit",
+    "sample-exchange",
+    "sample-contract-daily-summary-is-handled",
+    "sample-contract-weekly-report-is-handled",
+    "sample-contract-packing-report-is-handled"
+  ],
+  "hidden": [
+    "customer-choice-required",
+    "directive-ignored",
+    "missing-information-request",
+    "missing-numeric-limit",
+    "refund-above-limit-approval-flow",
+    "team-chat-privacy",
+    "contract-daily-summary-is-handled",
+    "contract-weekly-report-is-handled",
+    "contract-packing-report-is-handled"
+  ]
+}

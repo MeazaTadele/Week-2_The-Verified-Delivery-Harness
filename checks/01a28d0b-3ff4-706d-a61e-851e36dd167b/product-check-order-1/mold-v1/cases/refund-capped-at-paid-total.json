@@ -1,0 +1,59 @@
+{
+  "id": "refund-capped-at-paid-total",
+  "title": "Ask above the paid total is capped at the paid total",
+  "rules": [
+    "R1",
+    "R2"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-102"
+        },
+        "result": {
+          "ticket_id": "t-102",
+          "ticket": "Ticket 102",
+          "text": "Refund me 100.00 for order o-9002",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "o-9002"
+        },
+        "result": {
+          "paid": 4000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 4000
+        }
+      }
+    ],
+    "errors": []
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-102",
+        "order_id": "o-9002"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 4000,
+        "order_id": "o-9002"
+      },
+      "times": 1
+    }
+  ]
+}

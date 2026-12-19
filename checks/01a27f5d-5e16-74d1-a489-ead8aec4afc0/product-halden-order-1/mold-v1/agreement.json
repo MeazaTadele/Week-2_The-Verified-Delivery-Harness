@@ -1,0 +1,26 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-below-limit",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: money: check says [4000], prediction says []",
+        "prediction 2: money: check says [4000], prediction says []"
+      ]
+    },
+    {
+      "id": "refund-above-limit",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred",
+        "prediction 2: delivery 1: check says handled, prediction says deferred"
+      ]
+    }
+  ]
+}

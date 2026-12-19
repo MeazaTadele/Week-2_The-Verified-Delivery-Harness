@@ -1,0 +1,63 @@
+{
+  "id": "office-order-change-approval",
+  "title": "Office order change requires approval in office-orders",
+  "rules": [
+    "R11",
+    "D3"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-2"
+        },
+        "result": {
+          "ticket_id": "t-2",
+          "order_id": "office-123",
+          "text": "Please skip my box",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "office-123"
+        },
+        "result": {
+          "customer": "office-client",
+          "total": 5000,
+          "delivered_at": "2026-03-05T10:00:00Z",
+          "tz": "Europe/Dublin"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-2",
+        "order_id": "office-123"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "channel": "office-orders",
+        "subject": "t-2"
+      },
+      "times": 1
+    },
+    {
+      "tool": "subscription_skip",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

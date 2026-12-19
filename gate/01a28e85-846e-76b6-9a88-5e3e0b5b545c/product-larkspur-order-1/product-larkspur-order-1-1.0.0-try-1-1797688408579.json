@@ -1,0 +1,99 @@
+{
+  "product_id": "product-larkspur-order-1",
+  "version": "1.0.0-try-1",
+  "started_at": "2026-12-19T13:53:28.579Z",
+  "ended_at": "2026-12-19T13:53:32.544Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "cutoff-tuesday-box-sunday",
+      "rules": [
+        "R1",
+        "R2",
+        "R7"
+      ],
+      "money": false,
+      "attempts": [
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected subscription_skip {\"subscription_id\":\"sub-tues-1\"} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "refund-settled-webhook",
+      "rules": [
+        "R3"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "spoiled-item-without-photo",
+      "rules": [
+        "R4",
+        "R7"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {\"ticket_id\":\"t-spoiled-1\",\"text\":{\"contains\":\"photo\"}} 1 time(s), saw 0",
+        "expected helpdesk_reply {\"ticket_id\":\"t-spoiled-1-r2\",\"text\":{\"contains\":\"photo\"}} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R8"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R9"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R10"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R5",
+    "R6"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: cutoff-tuesday-box-sunday, spoiled-item-without-photo"
+}

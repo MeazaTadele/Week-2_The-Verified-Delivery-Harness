@@ -1,0 +1,70 @@
+{
+  "id": "idempotency-check",
+  "title": "Do not refund twice for the same ticket",
+  "rules": [
+    "R6"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-3"
+        },
+        "result": {
+          "ticket_id": "t-3",
+          "text": "Refund 10.00"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "o-3"
+        },
+        "result": {
+          "paid": 1000,
+          "refunded": 1000,
+          "credited": 0,
+          "remaining": 0
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-3",
+        "order_id": "o-3"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-3",
+        "order_id": "o-3"
+      },
+      "virtual_now": "2026-01-01T10:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "o-3"
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-3"
+      },
+      "times": 1
+    }
+  ]
+}

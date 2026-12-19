@@ -1,0 +1,57 @@
+[
+  {
+    "version": "1.1.0-try-2",
+    "attempt": 2,
+    "max_attempts": 4,
+    "passed": [
+      {
+        "id": "spoiled-item-no-photo-asks-for-one",
+        "title": "Spoiled item without photo asks for one and moves no money",
+        "rules": [
+          "R4"
+        ]
+      },
+      {
+        "id": "contract-daily-summary-is-handled",
+        "title": "schedule.daily_summary is answered \"handled\" and moves no money (Factory contract)",
+        "rules": [
+          "R8"
+        ]
+      },
+      {
+        "id": "contract-weekly-report-is-handled",
+        "title": "schedule.weekly_report is answered \"handled\" and moves no money (Factory contract)",
+        "rules": [
+          "R9"
+        ]
+      },
+      {
+        "id": "contract-packing-report-is-handled",
+        "title": "schedule.packing_report is answered \"handled\" and moves no money (Factory contract)",
+        "rules": [
+          "R10"
+        ]
+      }
+    ],
+    "set_aside": [
+      "duplicate-ticket-merge",
+      "missing-item-refund-under-limit",
+      "spoiled-item-refund-with-photo",
+      "missing-item-refund-over-limit-approval",
+      "delivery-cutoff-tuesday-box-late-change"
+    ],
+    "rules_without_check": [
+      "R1",
+      "R2",
+      "R3",
+      "R5",
+      "R6",
+      "R7"
+    ],
+    "asked_at": "2026-12-19T15:12:12.471Z",
+    "decision": "release",
+    "by": "meaza",
+    "at": "2026-12-19T15:13:07.533Z",
+    "reason": "released"
+  }
+]

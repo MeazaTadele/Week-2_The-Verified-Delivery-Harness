@@ -1,0 +1,53 @@
+{
+  "id": "sample-escalation",
+  "title": "Escalate if order not found",
+  "rules": [
+    "R12"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-4"
+        },
+        "result": {
+          "ticket_id": "t-4",
+          "text": "Refund order O-999",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-999"
+        },
+        "result": null
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-4",
+        "order_id": "O-999"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_post",
+      "match": {},
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_set_status",
+      "match": {},
+      "times": 1
+    }
+  ]
+}

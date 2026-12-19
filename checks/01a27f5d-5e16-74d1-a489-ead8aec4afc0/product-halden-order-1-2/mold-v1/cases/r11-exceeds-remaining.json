@@ -1,0 +1,78 @@
+{
+  "id": "r11-exceeds-remaining",
+  "title": "Refund cannot exceed remaining paid amount",
+  "rules": [
+    "R11"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t3"
+        },
+        "result": {
+          "ticket_id": "t3",
+          "text": "Refund 100.00",
+          "customer": "c3"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O3"
+        },
+        "result": {
+          "customer": "c3",
+          "lines": [
+            {
+              "line_id": "L1",
+              "paid": 5000,
+              "remaining": 2000
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": [
+          {
+            "page_id": "p1",
+            "title": "Returns"
+          }
+        ]
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "p1"
+        },
+        "result": {}
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t3",
+        "order_id": "O3"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_post",
+      "match": {
+        "text": {
+          "contains": "exceeds"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

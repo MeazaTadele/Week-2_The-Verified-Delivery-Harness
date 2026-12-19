@@ -1,0 +1,112 @@
+{
+  "id": "missing-item-refund-high",
+  "title": "Missing item refund above 20.00 EUR requires Aoife approval in accounts",
+  "rules": [
+    "R8"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-mis-02"
+        },
+        "result": {
+          "ticket_id": "t-mis-02",
+          "ticket": {
+            "ticket_id": "t-mis-02",
+            "customer": "cust-3",
+            "channel": "email",
+            "status": "open"
+          },
+          "text": "My large family roast main was missing.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-mis-02"
+        },
+        "result": {
+          "order_id": "ord-mis-02",
+          "customer": "cust-3",
+          "total": 3500,
+          "delivered_at": "2026-06-09T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "789 Pine Rd"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-mis-02"
+        },
+        "result": {
+          "order_id": "ord-mis-02",
+          "paid": 3500,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 3500
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {
+          "channel": "accounts",
+          "amount": 3500,
+          "subject": "t-mis-02"
+        },
+        "result": {
+          "approval_id": "ap-mis-02",
+          "status": "pending"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-mis-02",
+        "order_id": "ord-mis-02"
+      },
+      "virtual_now": "2026-06-10T10:00:00Z",
+      "expect_status": "deferred"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-mis-02",
+        "subject": "t-mis-02",
+        "amount": 3500,
+        "decision": "approved",
+        "by": "Aoife"
+      },
+      "virtual_now": "2026-06-10T11:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "channel": "accounts",
+        "amount": 3500,
+        "subject": "t-mis-02"
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ord-mis-02",
+        "amount": 3500
+      },
+      "times": 1
+    }
+  ]
+}

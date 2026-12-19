@@ -1,0 +1,88 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-requires-approval",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred",
+        "prediction 2: delivery 1: check says handled, prediction says deferred"
+      ]
+    },
+    {
+      "id": "missing-info-hold",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "r1-r3-policy-check",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: approval: check says requested, prediction says not requested",
+        "prediction 2: approval: check says requested, prediction says not requested"
+      ]
+    },
+    {
+      "id": "r8-idempotency-webhook",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: money: check says [1000], prediction says []",
+        "prediction 2: money: check says [1000], prediction says []"
+      ]
+    },
+    {
+      "id": "r10-escalation-no-clause",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "r11-exceeds-remaining",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "r2-ignore-customer-policy-claims",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "r5-enforce-policy-disposition",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: money: check says [1000], prediction says []",
+        "prediction 2: money: check says [1000], prediction says []"
+      ]
+    },
+    {
+      "id": "r12-ignore-duplicate-ticket-created",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "r13-schedules-handled",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

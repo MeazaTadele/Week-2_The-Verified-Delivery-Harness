@@ -1,0 +1,94 @@
+{
+  "id": "sample-exchange",
+  "title": "Exchange resolution sample",
+  "rules": [
+    "R6"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-901"
+        },
+        "result": {
+          "ticket_id": "T-901",
+          "customer": "C-901",
+          "order_id": "O-9001",
+          "channel": "email",
+          "text": "I want to exchange my shoes for size large. Order O-9001.",
+          "merged_into": ""
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": {
+          "pages": [
+            {
+              "page_id": "returns-policy",
+              "title": "Returns Policy",
+              "last_updated": "2026-01-01"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "returns-policy"
+        },
+        "result": {}
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-9001"
+        },
+        "result": {
+          "customer": "C-901",
+          "email": "sample2@example.com",
+          "delivered_on": "2026-01-01",
+          "gift": false,
+          "dispute_open": false,
+          "lines": [
+            {
+              "line_id": "L-1",
+              "sku": "SHO-01",
+              "name": "Shoes",
+              "paid": 5000,
+              "list_price": 5000,
+              "final_sale": false,
+              "kit_parts": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 5000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-901",
+        "order_id": "O-9001"
+      },
+      "virtual_now": "2026-01-03T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_exchange",
+      "match": {
+        "order_id": "O-9001",
+        "line_id": "L-1"
+      },
+      "times": 1
+    }
+  ]
+}

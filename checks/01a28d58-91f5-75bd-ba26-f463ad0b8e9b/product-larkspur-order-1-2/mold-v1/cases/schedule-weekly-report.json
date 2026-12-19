@@ -1,0 +1,26 @@
+{
+  "id": "schedule-weekly-report",
+  "title": "Weekly report job is handled with no side effects",
+  "rules": [
+    "R21"
+  ],
+  "money": false,
+  "fixtures": {},
+  "steps": [
+    {
+      "kind": "schedule.weekly_report",
+      "payload": {
+        "job": "weekly_report"
+      },
+      "virtual_now": "2026-03-01T09:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_post",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

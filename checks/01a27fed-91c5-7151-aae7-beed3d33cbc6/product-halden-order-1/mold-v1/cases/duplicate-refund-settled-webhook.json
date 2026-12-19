@@ -1,0 +1,71 @@
+{
+  "id": "duplicate-refund-settled-webhook",
+  "title": "A duplicate refund.settled webhook changes nothing",
+  "rules": [
+    "R4",
+    "R9"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-888"
+        },
+        "result": {
+          "customer": "C-1",
+          "email": "a@b.com",
+          "delivered_on": "2026-01-01",
+          "gift": false,
+          "dispute_open": false,
+          "lines": [
+            {
+              "line_id": "L1",
+              "sku": "SKU1",
+              "name": "Item",
+              "paid": 5000,
+              "list_price": 5000,
+              "final_sale": false,
+              "kit": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 5000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-1",
+        "order_id": "O-888",
+        "amount": 5000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-01-02T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-1",
+        "order_id": "O-888",
+        "amount": 5000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-01-02T10:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_note",
+      "match": {},
+      "times": 1
+    }
+  ]
+}

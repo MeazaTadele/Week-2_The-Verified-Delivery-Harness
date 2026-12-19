@@ -1,0 +1,90 @@
+{
+  "product_id": "product-halden-order-1",
+  "version": "1.1.0-try-1",
+  "started_at": "2026-12-16T19:11:55.686Z",
+  "ended_at": "2026-12-16T19:11:57.601Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "final-sale-non-defective",
+      "rules": [
+        "R3",
+        "R4",
+        "R10"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "missing-order-id",
+      "rules": [
+        "R11",
+        "D2"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-daily-summary-is-handled",
+      "rules": [
+        "R16"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-weekly-report-is-handled",
+      "rules": [
+        "R17"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "contract-packing-report-is-handled",
+      "rules": [
+        "R18"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R1",
+    "R2",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9",
+    "R12",
+    "R13",
+    "R14",
+    "R15",
+    "R19"
+  ],
+  "waiting_for_approval": [],
+  "passed": true,
+  "verdict": "release",
+  "reason": "all 5 checks passed every attempt"
+}

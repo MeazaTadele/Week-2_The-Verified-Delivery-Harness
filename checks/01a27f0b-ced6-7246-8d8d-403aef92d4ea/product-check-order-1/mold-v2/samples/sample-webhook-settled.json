@@ -1,0 +1,45 @@
+{
+  "id": "sample-webhook-settled",
+  "title": "Webhook settled confirms refund once",
+  "rules": [
+    "R9"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "o-5"
+        },
+        "result": {
+          "order_id": "o-5",
+          "paid": 1000,
+          "refunded": 1000,
+          "credited": 0,
+          "remaining": 0
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-1",
+        "order_id": "o-5",
+        "amount": 1000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-01-01T12:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {},
+      "times": 1
+    }
+  ]
+}

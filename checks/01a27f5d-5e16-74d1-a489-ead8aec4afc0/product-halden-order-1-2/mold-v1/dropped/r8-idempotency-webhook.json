@@ -1,0 +1,57 @@
+{
+  "id": "r8-idempotency-webhook",
+  "title": "Webhook events are processed exactly once",
+  "rules": [
+    "R8"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "teamchat_get_approval",
+        "match": {
+          "approval_id": "ap1"
+        },
+        "result": {
+          "status": "approved",
+          "amount": 1000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap1",
+        "subject": "t1",
+        "amount": 1000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap1",
+        "subject": "t1",
+        "amount": 1000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-01-01T10:05:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 1000
+      },
+      "times": 1
+    }
+  ]
+}

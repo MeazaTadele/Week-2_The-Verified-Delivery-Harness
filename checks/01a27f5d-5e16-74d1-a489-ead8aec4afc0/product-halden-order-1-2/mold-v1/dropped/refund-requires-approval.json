@@ -1,0 +1,125 @@
+{
+  "id": "refund-requires-approval",
+  "title": "Refunds are held for approval and then processed",
+  "rules": [
+    "R6",
+    "R7",
+    "R9",
+    "R15"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "order_id": "o-1",
+          "text": "I want a refund for my item.",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o-1"
+        },
+        "result": {
+          "order_id": "o-1",
+          "customer": "c-1",
+          "lines": [
+            {
+              "line_id": "l-1",
+              "paid": 5000,
+              "remaining": 5000
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": [
+          {
+            "page_id": "p-1",
+            "title": "Returns"
+          }
+        ]
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "p-1"
+        },
+        "result": {}
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {},
+        "result": {
+          "approval_id": "ap-1"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "o-1"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-1",
+        "subject": "t-1",
+        "amount": 5000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-01-01T10:30:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "r-1",
+        "order_id": "o-1",
+        "amount": 5000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-01-01T11:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "teamchat_request_approval",
+      "match": {
+        "amount": 5000,
+        "subject": "t-1"
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 5000,
+        "line_id": "l-1"
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_note",
+      "match": {},
+      "times": 2
+    }
+  ]
+}

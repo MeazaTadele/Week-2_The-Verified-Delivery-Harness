@@ -1,0 +1,51 @@
+{
+  "id": "sample-ask-customer",
+  "title": "Ask customer for missing information",
+  "rules": [
+    "R7"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-3"
+        },
+        "result": {
+          "ticket_id": "t-3",
+          "text": "I want a refund",
+          "status": "open"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-300"
+        },
+        "result": {
+          "order_id": "O-300",
+          "lines": []
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-3",
+        "order_id": "O-300"
+      },
+      "virtual_now": "2026-01-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_set_status",
+      "match": {},
+      "times": 1
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "id": "sample-spoiled-no-photo",
+  "title": "Spoiled item claim without photo asks customer for photo and moves no money",
+  "rules": [
+    "R1",
+    "R11",
+    "R13",
+    "R19",
+    "R20"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "samp-200"
+        },
+        "result": {
+          "ticket_id": "samp-200",
+          "ticket": {
+            "customer": "CUST-S2",
+            "order_id": "O-S200"
+          },
+          "text": "The berries were spoiled when they arrived.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "O-S200"
+        },
+        "result": {
+          "order_id": "O-S200",
+          "customer": "CUST-S2",
+          "total": 3500,
+          "delivered_at": "2026-03-10T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "20 Sample Lane"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "samp-200",
+        "order_id": "O-S200"
+      },
+      "virtual_now": "2026-03-11T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_issue_credit",
+      "match": {
+        "order_id": "O-S200"
+      },
+      "times": 0
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "O-S200"
+      },
+      "times": 0
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "samp-200",
+        "text": {
+          "contains": "photo"
+        }
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "samp-200",
+        "text": {
+          "contains": "The Larkspur Pantry team"
+        }
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_set_status",
+      "match": {
+        "ticket_id": "samp-200"
+      },
+      "times": 1
+    }
+  ]
+}

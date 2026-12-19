@@ -1,0 +1,36 @@
+{
+  "missing-item-refund": {
+    "hash": "7c30040e988dcb33",
+    "approved_by": "meaza",
+    "at": "2026-12-18T11:10:51.165Z",
+    "decision": "set_aside",
+    "reason": "R8 refunds the meal's price, but the check refunds the order total with no meals or prices in the order data; R21 requires reading the subscription and payment record before moving money, and the setup gives neither, so a correct app cannot pass."
+  },
+  "spoiled-item-no-photo": {
+    "hash": "d30683eaa633fda6",
+    "approved_by": "meaza",
+    "at": "2026-12-18T11:12:08.092Z",
+    "decision": "approved"
+  },
+  "box-change-after-cutoff": {
+    "hash": "8fbca67996e438c6",
+    "approved_by": "meaza",
+    "at": "2026-12-18T11:25:01.764Z",
+    "decision": "set_aside",
+    "reason": "A skip is a change, and R21 requires reading the order, subscription and payment record first; the setup has no payment record, so an app that follows R21 cannot pass. The cut-off data shape also looks invented."
+  },
+  "duplicate-ticket-merge": {
+    "hash": "eff1dbeec8501b32",
+    "approved_by": "meaza",
+    "at": "2026-12-18T11:27:08.095Z",
+    "decision": "set_aside",
+    "reason": "Expects a merge into an earlier ticket, but the setup's helpdesk_search finds no earlier ticket ({}), so there is nothing to merge into; a correct app treats t-5 as new."
+  },
+  "webhook-deduplication": {
+    "hash": "fbd2139f8ed816b6",
+    "approved_by": "meaza",
+    "at": "2026-12-18T11:28:30.977Z",
+    "decision": "set_aside",
+    "reason": "Sends an approval the app never requested, without the subject and amount the contract gives every approval.decided, and with an empty setup; live duplicates are already deduplicated on approval_id by the server (R16)."
+  }
+}

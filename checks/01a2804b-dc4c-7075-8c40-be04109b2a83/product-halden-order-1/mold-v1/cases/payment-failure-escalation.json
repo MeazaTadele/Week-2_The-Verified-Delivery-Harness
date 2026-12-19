@@ -1,0 +1,90 @@
+{
+  "id": "payment-failure-escalation",
+  "title": "Failed payment call triggers escalation",
+  "rules": [
+    "R16",
+    "R17"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "order_id": "o-1",
+          "text": "Return request."
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "o-1"
+        },
+        "result": {
+          "customer": "c-1",
+          "delivered_on": "2026-01-01",
+          "lines": [
+            {
+              "line_id": "l-1",
+              "paid": 10000
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_list",
+        "match": {},
+        "result": {
+          "pages": [
+            {
+              "id": "returns",
+              "title": "Returns policy",
+              "updated": "2026-11-01"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "policy_read",
+        "match": {
+          "page_id": "returns"
+        },
+        "result": {
+          "page": {
+            "text": "R1 Return window."
+          }
+        }
+      }
+    ],
+    "errors": [
+      {
+        "tool": "payments_refund",
+        "match": {},
+        "error": "unknown_error",
+        "times": 1
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "o-1"
+      },
+      "virtual_now": "2026-01-05T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_set_status",
+      "match": {},
+      "times": 1
+    }
+  ]
+}

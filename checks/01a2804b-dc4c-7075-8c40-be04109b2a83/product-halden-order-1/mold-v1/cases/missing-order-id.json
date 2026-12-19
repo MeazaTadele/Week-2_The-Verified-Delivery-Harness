@@ -1,0 +1,62 @@
+{
+  "id": "missing-order-id",
+  "title": "Missing order id prompts customer reply and moves no money",
+  "rules": [
+    "R1",
+    "R3",
+    "R11"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-104"
+        },
+        "result": {
+          "ticket_id": "t-104",
+          "customer": "cust-6",
+          "order_id": "",
+          "channel": "email",
+          "text": "I want to return my jacket but I lost the order number.",
+          "status": "open",
+          "merged_into": null
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-104",
+        "order_id": ""
+      },
+      "virtual_now": "2026-06-10T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-104",
+        "text": {
+          "contains": "order"
+        }
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {},
+      "times": 0
+    },
+    {
+      "tool": "payments_credit",
+      "match": {},
+      "times": 0
+    }
+  ]
+}

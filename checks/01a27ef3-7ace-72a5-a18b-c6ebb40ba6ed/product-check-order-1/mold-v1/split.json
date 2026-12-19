@@ -1,0 +1,12 @@
+{
+  "visible": [
+    "sample-daily-summary",
+    "sample-date-boundary"
+  ],
+  "hidden": [
+    "ambiguous-amount-ask",
+    "refund-exceeds-remaining",
+    "rejected-approval-flow",
+    "schedule-jobs-no-action"
+  ]
+}

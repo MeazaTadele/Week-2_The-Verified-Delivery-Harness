@@ -1,0 +1,62 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-success",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "idempotency-check",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "clarify-missing-amount",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "rule-r2-no-unauthorized-actions",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "rule-r5-no-issue-credit",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "rule-r11-refund-settled-dedup",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "rule-r15-virtual-now-timestamp",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "rule-r9-approval-decided-dedup",
+      "kept": true,
+      "agree": 0,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

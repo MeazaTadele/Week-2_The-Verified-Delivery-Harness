@@ -1,0 +1,122 @@
+{
+  "id": "label-shipping-error",
+  "title": "Damaged on arrival error gets free label and refunded shipping",
+  "rules": [
+    "R6",
+    "R10"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-ERR-1"
+        },
+        "result": {
+          "ticket_id": "T-ERR-1",
+          "ticket": {
+            "customer": "cust-5",
+            "order_id": "ORD-ERR-1",
+            "channel": "email",
+            "text": "The item arrived damaged.",
+            "status": "open"
+          },
+          "text": "The item arrived damaged.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "ORD-ERR-1"
+        },
+        "result": {
+          "customer": "cust-5",
+          "email": "cust5@example.com",
+          "delivered_on": "2026-11-01",
+          "gift": false,
+          "dispute_open": false,
+          "lines": [
+            {
+              "line_id": "line-dam-1",
+              "sku": "ITEM-1",
+              "name": "Tent",
+              "paid": 12000,
+              "list_price": 12000,
+              "final_sale": false,
+              "kit parts": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 12000
+            },
+            {
+              "line_id": "SHIP",
+              "sku": "SHIPPING",
+              "name": "Shipping",
+              "paid": 1000,
+              "list_price": 1000,
+              "final_sale": false,
+              "kit parts": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 1000
+            }
+          ]
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {
+          "subject": "T-ERR-1"
+        },
+        "result": {
+          "approval_id": "ap-err-1"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-ERR-1",
+        "order_id": "ORD-ERR-1"
+      },
+      "virtual_now": "2026-11-05T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-err-1",
+        "subject": "T-ERR-1",
+        "amount": 13000,
+        "decision": "approved",
+        "by": "rosa"
+      },
+      "virtual_now": "2026-11-05T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_label",
+      "match": {
+        "order_id": "ORD-ERR-1",
+        "line_id": "line-dam-1",
+        "free": true
+      },
+      "times": 1
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ORD-ERR-1",
+        "line_id": "SHIP",
+        "amount": 1000
+      },
+      "times": 1
+    }
+  ]
+}

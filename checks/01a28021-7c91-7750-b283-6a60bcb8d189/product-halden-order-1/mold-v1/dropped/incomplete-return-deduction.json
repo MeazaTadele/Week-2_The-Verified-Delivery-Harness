@@ -1,0 +1,126 @@
+{
+  "id": "incomplete-return-deduction",
+  "title": "Incomplete return gets 15% deduction before cap is checked",
+  "rules": [
+    "R5",
+    "R7",
+    "R10",
+    "D6"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "T-INC-1"
+        },
+        "result": {
+          "ticket_id": "T-INC-1",
+          "ticket": {
+            "customer": "cust-4",
+            "order_id": "ORD-INC-1",
+            "channel": "email",
+            "text": "Returning the kit without one of its parts.",
+            "status": "open"
+          },
+          "text": "Returning the kit without one of its parts.",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "ORD-INC-1"
+        },
+        "result": {
+          "customer": "cust-4",
+          "email": "cust4@example.com",
+          "delivered_on": "2026-11-01",
+          "gift": false,
+          "dispute_open": false,
+          "lines": [
+            {
+              "line_id": "line-kit-1",
+              "sku": "KIT-1",
+              "name": "Camping Kit",
+              "paid": 10000,
+              "list_price": 10000,
+              "final_sale": false,
+              "kit parts": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 10000
+            },
+            {
+              "line_id": "SHIP",
+              "sku": "SHIPPING",
+              "name": "Shipping",
+              "paid": 500,
+              "list_price": 500,
+              "final_sale": false,
+              "kit parts": [],
+              "refunded": 0,
+              "credited": 0,
+              "remaining": 500
+            }
+          ]
+        }
+      },
+      {
+        "tool": "teamchat_request_approval",
+        "match": {
+          "subject": "T-INC-1",
+          "amount": 8500
+        },
+        "result": {
+          "approval_id": "ap-inc-1"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "T-INC-1",
+        "order_id": "ORD-INC-1"
+      },
+      "virtual_now": "2026-11-05T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-inc-1",
+        "subject": "T-INC-1",
+        "amount": 8500,
+        "decision": "approved",
+        "by": "rosa"
+      },
+      "virtual_now": "2026-11-05T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ORD-INC-1",
+        "line_id": "line-kit-1",
+        "amount": 8500
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_note",
+      "match": {
+        "ticket_id": "T-INC-1",
+        "text": {
+          "contains": "R5"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

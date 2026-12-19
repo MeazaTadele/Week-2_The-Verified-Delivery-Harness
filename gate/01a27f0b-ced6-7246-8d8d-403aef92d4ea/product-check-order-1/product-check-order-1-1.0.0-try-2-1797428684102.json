@@ -1,0 +1,79 @@
+{
+  "product_id": "product-check-order-1",
+  "version": "1.0.0-try-2",
+  "started_at": "2026-12-16T13:44:44.102Z",
+  "ended_at": "2026-12-16T13:44:45.757Z",
+  "money_repeats": 2,
+  "cases": [
+    {
+      "id": "approval-rejected-webhook",
+      "rules": [
+        "R8"
+      ],
+      "money": true,
+      "attempts": [
+        false,
+        false
+      ],
+      "passed": false,
+      "errors": [
+        "expected helpdesk_reply {\"ticket_id\":\"t-rej-1\",\"text\":{\"contains\":\"not approved\"}} 1 time(s), saw 0",
+        "expected helpdesk_reply {\"ticket_id\":\"t-rej-1\",\"text\":{\"contains\":\"not approved\"}} 1 time(s), saw 0"
+      ]
+    },
+    {
+      "id": "no-approval-gate-refunds-immediately",
+      "rules": [
+        "R14"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "no-store-credit-used",
+      "rules": [
+        "R6"
+      ],
+      "money": true,
+      "attempts": [
+        true,
+        true
+      ],
+      "passed": true,
+      "errors": []
+    },
+    {
+      "id": "refund-settled-webhook",
+      "rules": [
+        "R9"
+      ],
+      "money": false,
+      "attempts": [
+        true
+      ],
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "rules_without_check": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R7",
+    "R10",
+    "R11",
+    "R12",
+    "R13"
+  ],
+  "waiting_for_approval": [],
+  "passed": false,
+  "verdict": "block",
+  "reason": "failed: approval-rejected-webhook"
+}

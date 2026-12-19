@@ -1,0 +1,61 @@
+{
+  "rounds_run": 2,
+  "errors": [],
+  "records": [
+    {
+      "id": "refund-above-limit-approval",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred",
+        "prediction 2: delivery 1: check says handled, prediction says deferred"
+      ]
+    },
+    {
+      "id": "office-order-change-approval",
+      "kept": false,
+      "agree": 0,
+      "disagree": 2,
+      "reasons": [
+        "prediction 1: delivery 1: check says handled, prediction says deferred",
+        "prediction 2: delivery 1: check says handled, prediction says deferred"
+      ]
+    },
+    {
+      "id": "missing-item-refund",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "webhook-deduplication",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "spoiled-item-no-photo",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "box-change-after-cutoff",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    },
+    {
+      "id": "duplicate-ticket-merge",
+      "kept": true,
+      "agree": 2,
+      "disagree": 0,
+      "reasons": []
+    }
+  ]
+}

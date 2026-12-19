@@ -1,0 +1,65 @@
+{
+  "id": "rule-r16-post-to-approvals",
+  "title": "Every refund must be posted to the approvals channel",
+  "rules": [
+    "R16"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-101"
+        },
+        "result": {
+          "ticket_id": "t-101",
+          "text": "Please refund 50.00"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "o-999"
+        },
+        "result": {
+          "paid": 10000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 10000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-101",
+        "order_id": "o-999"
+      },
+      "virtual_now": "2026-05-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 5000,
+        "order_id": "o-999"
+      },
+      "times": 1
+    },
+    {
+      "tool": "teamchat_post",
+      "match": {
+        "channel": "approvals",
+        "text": {
+          "contains": "t-101"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

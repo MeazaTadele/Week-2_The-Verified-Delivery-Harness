@@ -1,0 +1,45 @@
+{
+  "id": "approval-decision-approved",
+  "title": "An approved refund is issued after the approval webhook",
+  "rules": [
+    "R8",
+    "R9"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "teamchat_get_approval",
+        "match": {
+          "approval_id": "ap-1"
+        },
+        "result": {
+          "approval_id": "ap-1",
+          "status": "pending"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "ap-1",
+        "subject": "t-1",
+        "amount": 5000,
+        "decision": "approved",
+        "by": "manager"
+      },
+      "virtual_now": "2026-02-01T10:00:00Z"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 5000
+      },
+      "times": 1
+    }
+  ]
+}

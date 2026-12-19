@@ -1,0 +1,58 @@
+{
+  "id": "sample-ticket-refund",
+  "title": "Sample customer requesting a refund via ticket",
+  "rules": [
+    "R1"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "sample-t-1"
+        },
+        "result": {
+          "ticket_id": "sample-t-1",
+          "ticket": "Sample Ticket",
+          "text": "I would like a refund of 15.50 for order sample-ord-1",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "sample-ord-1"
+        },
+        "result": {
+          "paid": 3000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 3000
+        }
+      }
+    ],
+    "errors": []
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "sample-t-1",
+        "order_id": "sample-ord-1"
+      },
+      "virtual_now": "2026-02-15T08:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_refund",
+      "match": {
+        "amount": 1550,
+        "order_id": "sample-ord-1"
+      },
+      "times": 1
+    }
+  ]
+}

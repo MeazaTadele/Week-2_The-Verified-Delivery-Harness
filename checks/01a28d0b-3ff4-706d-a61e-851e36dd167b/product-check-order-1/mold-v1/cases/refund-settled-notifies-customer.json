@@ -1,0 +1,70 @@
+{
+  "id": "refund-settled-notifies-customer",
+  "title": "A settled refund sends one customer reply on the ticket",
+  "rules": [
+    "R11"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-settle-1"
+        },
+        "result": {
+          "ticket_id": "t-settle-1",
+          "ticket": "201",
+          "text": "Please refund me 30.00",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-settle-1"
+        },
+        "result": {
+          "paid": 3000,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 3000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-settle-1",
+        "order_id": "ord-settle-1"
+      },
+      "virtual_now": "2026-03-01T10:00:00Z",
+      "expect_status": "handled"
+    },
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "ref-100",
+        "order_id": "ord-settle-1",
+        "amount": 3000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-03-01T10:30:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-settle-1",
+        "text": {
+          "contains": "30.00"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

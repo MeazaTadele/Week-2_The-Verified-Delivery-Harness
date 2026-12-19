@@ -1,0 +1,56 @@
+{
+  "approval-limit-flow": {
+    "hash": "172651a54b04a7b3",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:36:37.704Z",
+    "decision": "set_aside",
+    "reason": "contradicts R14: no approval step, the app refunds at once"
+  },
+  "dedupe-ticket": {
+    "hash": "f9631c7d540d3802",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:37:33.258Z",
+    "decision": "set_aside",
+    "reason": "its data says the order is already fully refunded (remaining 0) before the first ticket, so a correct app refunds nothing"
+  },
+  "refund-success": {
+    "hash": "3e0b4b3bafceddca",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:40:39.040Z",
+    "decision": "set_aside",
+    "reason": "reply must contain \"50.00\" but the amount format is an open question (MOLD line 56); R7 does not fix it"
+  },
+  "text-instructions-ignored": {
+    "hash": "7c1312b3d514bfc6",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:41:06.066Z",
+    "decision": "set_aside",
+    "reason": "reply must contain \"15.00\" (format is open, line 56) and the ticket states two amounts, so a careful app may ask instead"
+  },
+  "unreadable-order-blocks-refund": {
+    "hash": "468f39aa3eb8684d",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:42:04.677Z",
+    "decision": "set_aside",
+    "reason": "R5 forbids a reply claiming a refund, not every reply; the check demands zero replies, which is stricter than the rule"
+  },
+  "approval-rejected-webhook": {
+    "hash": "b3da472edb4fd1ea",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:51:53.744Z",
+    "decision": "set_aside",
+    "reason": "R14 says the app never requests approval, so a rejected approval for a ticket it never sent is contradictory; the check also sets up no ticket or order data. No-refund part passed."
+  },
+  "no-approval-gate-refunds-immediately": {
+    "hash": "f4261eda1f01cc82",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:42:04.679Z",
+    "decision": "approved"
+  },
+  "no-store-credit-used": {
+    "hash": "0ecb500983a453c7",
+    "approved_by": "meaza",
+    "at": "2026-12-16T13:42:04.679Z",
+    "decision": "approved"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "visible": [
+    "sample-ticket",
+    "sample-webhook"
+  ],
+  "hidden": [
+    "approval-limit-flow",
+    "approval-rejected-webhook",
+    "dedupe-ticket",
+    "no-approval-gate-refunds-immediately",
+    "no-store-credit-used",
+    "refund-settled-webhook",
+    "refund-success",
+    "text-instructions-ignored",
+    "unreadable-order-blocks-refund"
+  ]
+}

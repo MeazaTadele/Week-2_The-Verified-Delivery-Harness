@@ -1,0 +1,23 @@
+{
+  "r10-refund-settled": {
+    "hash": "717337240d084569",
+    "approved_by": "meaza",
+    "at": "2026-12-16T15:28:44.470Z",
+    "decision": "set_aside",
+    "reason": "refund.settled carries no ticket id and the check sends no ticket first, so a correct app has no ticket to reply to or mark solved"
+  },
+  "r9-approval-rejected": {
+    "hash": "7036af33fc104b82",
+    "approved_by": "meaza",
+    "at": "2026-12-16T15:30:01.768Z",
+    "decision": "set_aside",
+    "reason": "R9 matches, but no ticket data is set up and R11 needs the order_id for the team post, so a correct app that reads the ticket first may fail; it does not check that no payment is made"
+  },
+  "refund-above-limit-approval": {
+    "hash": "0b3d676555842628",
+    "approved_by": "meaza",
+    "at": "2026-12-16T15:30:39.206Z",
+    "decision": "set_aside",
+    "reason": "$200 is below the $250 approval limit, step 1 must be deferred if approval is asked, the policy page is empty and the order line has no dates, so a correct app escalates instead of refunding"
+  }
+}

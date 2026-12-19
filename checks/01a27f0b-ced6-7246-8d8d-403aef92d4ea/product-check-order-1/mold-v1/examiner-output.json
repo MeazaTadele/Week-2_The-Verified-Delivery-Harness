@@ -1,0 +1,395 @@
+{
+  "at": "2026-12-16T13:34:49.244Z",
+  "mold_version": 1,
+  "accepted": [
+    "refund-success",
+    "dedupe-ticket",
+    "text-instructions-ignored",
+    "no-store-credit-used",
+    "approval-rejected-webhook",
+    "refund-settled-webhook",
+    "no-approval-gate-refunds-immediately",
+    "unreadable-order-blocks-refund",
+    "approval-limit-flow"
+  ],
+  "samples": [
+    "sample-ticket",
+    "sample-webhook"
+  ],
+  "rejected": [
+    {
+      "case": {
+        "id": "schedule-jobs",
+        "title": "Scheduled jobs are handled without side effects",
+        "rules": [
+          "R10",
+          "R11",
+          "R12"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-01-01T00:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "schedule.weekly_report",
+            "payload": {
+              "job": "weekly_report"
+            },
+            "virtual_now": "2026-01-01T00:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W01"
+            },
+            "virtual_now": "2026-01-01T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-schedule",
+        "title": "Processing a daily summary schedule",
+        "rules": [
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-02-02T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "unreadable-order-blocks-refund",
+        "title": "Unreadable order prevents refund and customer reply",
+        "rules": [
+          "R5"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-unreadable-1"
+              },
+              "result": {
+                "ticket_id": "t-unreadable-1",
+                "ticket": "Missing order",
+                "text": "Please refund 20.00 for my broken item.",
+                "replies": 0,
+                "merged_into": null
+              }
+            }
+          ],
+          "errors": [
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "ord-missing-1"
+              },
+              "error": "not found",
+              "times": 3
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-unreadable-1",
+              "order_id": "ord-missing-1"
+            },
+            "virtual_now": "2026-06-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {
+              "order_id": "ord-missing-1"
+            },
+            "times": 0
+          },
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-unreadable-1"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id ord-missing-1 (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "schedule-daily-summary",
+        "title": "Daily summary schedule job is handled and changes nothing",
+        "rules": [
+          "R10",
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-06-01T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-weekly-report",
+        "title": "Weekly report schedule job is handled and changes nothing",
+        "rules": [
+          "R11",
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.weekly_report",
+            "payload": {
+              "job": "weekly_report"
+            },
+            "virtual_now": "2026-06-01T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-packing-report",
+        "title": "Packing report schedule job uses virtual_now week payload and changes nothing",
+        "rules": [
+          "R12",
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W23"
+            },
+            "virtual_now": "2026-06-01T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-schedule-daily",
+        "title": "Sample daily summary schedule delivery",
+        "rules": [
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {},
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-06-02T09:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-jobs-handled",
+        "title": "Scheduled jobs are handled without changing state",
+        "rules": [
+          "R10",
+          "R11",
+          "R12"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-01-01T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "schedule.weekly_report",
+            "payload": {
+              "job": "weekly_report"
+            },
+            "virtual_now": "2026-01-01T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W01"
+            },
+            "virtual_now": "2026-01-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-schedule-daily",
+        "title": "Sample daily summary delivery",
+        "rules": [
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-01-02T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-settlement-webhook",
+        "title": "Sample refund settlement",
+        "rules": [
+          "R9"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_reply",
+              "match": {
+                "ticket_id": "t-99"
+              },
+              "result": {
+                "ok": true
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-1",
+              "order_id": "ord-99",
+              "amount": 1000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-01-05T12:30:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "text": {
+                "contains": "10.00"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    }
+  ],
+  "adjusted": [
+    {
+      "id": "refund-success",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "dedupe-ticket",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "sample-ticket",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "text-instructions-ignored",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "no-store-credit-used",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "approval-rejected-webhook",
+      "note": "removed payments_refund.order_id = \"ord-rej-1\": the mold does not state it"
+    },
+    {
+      "id": "no-approval-gate-refunds-immediately",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    }
+  ],
+  "warnings": {}
+}

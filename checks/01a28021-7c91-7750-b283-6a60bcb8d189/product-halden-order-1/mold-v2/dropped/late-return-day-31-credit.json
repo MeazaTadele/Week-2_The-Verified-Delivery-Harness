@@ -1,0 +1,69 @@
+{
+  "id": "late-return-day-31-credit",
+  "title": "Return on day 31 gets store credit with 10% bonus",
+  "rules": [
+    "R2",
+    "R19"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "text": "Return order O-1"
+        }
+      },
+      {
+        "tool": "payments_get_order",
+        "match": {
+          "order_id": "O-1"
+        },
+        "result": {
+          "customer": "c-1",
+          "delivered_on": "2026-01-01",
+          "lines": [
+            {
+              "line_id": "L-1",
+              "paid": 10000,
+              "remaining": 10000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-1",
+        "order_id": "O-1"
+      },
+      "virtual_now": "2026-02-01T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_credit",
+      "match": {
+        "amount": 10200
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_note",
+      "match": {
+        "text": {
+          "contains": "R19"
+        }
+      },
+      "times": 1
+    }
+  ]
+}

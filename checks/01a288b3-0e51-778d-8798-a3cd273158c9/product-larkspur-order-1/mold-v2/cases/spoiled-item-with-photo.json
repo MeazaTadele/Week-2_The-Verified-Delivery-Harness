@@ -1,0 +1,91 @@
+{
+  "id": "spoiled-item-with-photo",
+  "title": "Spoiled item complaint with a photo refunds card for meal price without store credit",
+  "rules": [
+    "R9"
+  ],
+  "money": true,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-spoil-02"
+        },
+        "result": {
+          "ticket_id": "t-spoil-02",
+          "ticket": {
+            "ticket_id": "t-spoil-02",
+            "customer": "cust-5",
+            "channel": "email",
+            "status": "open"
+          },
+          "text": "My beef stew was spoiled. Here is a photo: https://example.com/photo.jpg",
+          "merged_into": null
+        }
+      },
+      {
+        "tool": "orders_get",
+        "match": {
+          "order_id": "ord-spoil-02"
+        },
+        "result": {
+          "order_id": "ord-spoil-02",
+          "customer": "cust-5",
+          "total": 2200,
+          "delivered_at": "2026-06-09T12:00:00",
+          "tz": "Europe/Dublin",
+          "final_sale": false,
+          "gift_card": false,
+          "address": "20 Birch Rd"
+        }
+      },
+      {
+        "tool": "payments_get",
+        "match": {
+          "order_id": "ord-spoil-02"
+        },
+        "result": {
+          "order_id": "ord-spoil-02",
+          "paid": 2200,
+          "refunded": 0,
+          "credited": 0,
+          "remaining": 2200
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "t-spoil-02",
+        "order_id": "ord-spoil-02"
+      },
+      "virtual_now": "2026-06-10T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "payments_issue_credit",
+      "match": {},
+      "times": 0
+    },
+    {
+      "tool": "payments_refund",
+      "match": {
+        "order_id": "ord-spoil-02",
+        "amount": 2200
+      },
+      "times": 1
+    },
+    {
+      "tool": "helpdesk_reply",
+      "match": {
+        "ticket_id": "t-spoil-02"
+      },
+      "times": 1
+    }
+  ]
+}

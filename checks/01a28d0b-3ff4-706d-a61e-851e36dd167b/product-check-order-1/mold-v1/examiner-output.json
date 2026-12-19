@@ -1,0 +1,1235 @@
+{
+  "at": "2026-12-19T07:04:36.004Z",
+  "mold_version": 1,
+  "accepted": [
+    "refund-exact-amount",
+    "refund-capped-at-paid-total",
+    "refund-capped-by-prior-refunds",
+    "ticket-no-money-amount",
+    "ticket-created-deduplication",
+    "payments-refund-failure",
+    "refund-settled-notifies-customer",
+    "ticket-never-adds-unasked-amount",
+    "data-comes-only-from-allowed-sources",
+    "payments-issue-credit-never-called",
+    "tickets-from-same-customer-handled-separately",
+    "unrecognised-order-id",
+    "refund-settled-deduplication",
+    "refund-settled-non-settled-status"
+  ],
+  "samples": [
+    "sample-ticket-refund"
+  ],
+  "rejected": [
+    {
+      "case": {
+        "id": "unrecognised-order-id",
+        "title": "If the ticket's order_id is not recognised, no refund is issued and no message is sent",
+        "rules": [
+          "R6"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-105"
+              },
+              "result": {
+                "ticket_id": "t-105",
+                "ticket": "Ticket 105",
+                "text": "Please refund me 10.00",
+                "replies": [],
+                "merged_into": null
+              }
+            }
+          ],
+          "errors": [
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "unknown-order"
+              },
+              "error": "not_found",
+              "times": 1
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-105",
+              "order_id": "unknown-order"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {},
+            "times": 0
+          },
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-105"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id unknown-order (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "approval-decided-deduplication",
+        "title": "approval.decided is acted on once per approval_id",
+        "rules": [
+          "R9"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-555",
+              "subject": "t-107",
+              "amount": 1000,
+              "decision": "approved",
+              "by": "owner"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-555",
+              "subject": "t-107",
+              "amount": 1000,
+              "decision": "approved",
+              "by": "owner"
+            },
+            "virtual_now": "2026-03-01T10:05:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "refund-settled-notifies-customer",
+        "title": "Settled refund posts one helpdesk reply telling customer refund has been issued",
+        "rules": [
+          "R11"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-999",
+              "order_id": "o-9009",
+              "amount": 1500,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "text": {
+                "contains": "refund"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "refund-settled-deduplication",
+        "title": "A refund.settled delivery whose refund_id has already been seen changes nothing",
+        "rules": [
+          "R12"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-888",
+              "order_id": "o-9010",
+              "amount": 1000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-888",
+              "order_id": "o-9010",
+              "amount": 1000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-01T10:05:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "text": {
+                "contains": "refund"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "refund-settled-non-settled-status",
+        "title": "A refund.settled whose status is not settled sends no customer notice",
+        "rules": [
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-777",
+              "order_id": "o-9011",
+              "amount": 1000,
+              "status": "failed"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "schedule-daily-summary",
+        "title": "Schedule daily summary job is handled with no state change",
+        "rules": [
+          "R18"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "schedule-weekly-report",
+        "title": "Schedule weekly report job is handled with no state change",
+        "rules": [
+          "R19"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.weekly_report",
+            "payload": {
+              "job": "weekly_report"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "schedule-packing-report",
+        "title": "Schedule packing report job is handled with no state change",
+        "rules": [
+          "R20"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W09"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-refund-settled",
+        "title": "Sample refund settled webhook notification",
+        "rules": [
+          "R11"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "sample-ref-1",
+              "order_id": "sample-ord-2",
+              "amount": 2000,
+              "status": "settled"
+            },
+            "virtual_now": "2026-02-15T08:30:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "text": {
+                "contains": "refund"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-daily-summary",
+        "title": "Sample daily summary scheduled job delivery",
+        "rules": [
+          "R18"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-02-15T23:59:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "unrecognised-order-id",
+        "title": "A ticket with an unrecognised order ID issues no refund and sends no message",
+        "rules": [
+          "R6"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-unknown-1"
+              },
+              "result": {
+                "ticket_id": "t-unknown-1",
+                "ticket": "101",
+                "text": "Please refund me 50.00 for my order.",
+                "replies": 0,
+                "merged_into": null
+              }
+            }
+          ],
+          "errors": [
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "unknown-order"
+              },
+              "error": "not_found",
+              "times": 1
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "ticket.created",
+            "payload": {
+              "ticket_id": "t-unknown-1",
+              "order_id": "unknown-order"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {
+              "order_id": "unknown-order"
+            },
+            "times": 0
+          },
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-unknown-1"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id unknown-order (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "approval-decided-deduplication",
+        "title": "A repeated approval.decided delivery changes no state and runs no payment a second time",
+        "rules": [
+          "R9",
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-dup-1",
+              "subject": "t-app-1",
+              "amount": 2500,
+              "decision": "approved",
+              "by": "owner"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-dup-1",
+              "subject": "t-app-1",
+              "amount": 2500,
+              "decision": "approved",
+              "by": "owner"
+            },
+            "virtual_now": "2026-03-01T10:05:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {
+              "order_id": "ord-app-1"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "refund-settled-deduplication",
+        "title": "A repeated refund.settled delivery sends no second customer message",
+        "rules": [
+          "R12"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-settle-dup"
+              },
+              "result": {
+                "ticket_id": "t-settle-dup",
+                "ticket": "202",
+                "text": "Please refund me 15.00",
+                "replies": 0,
+                "merged_into": null
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-dup-101",
+              "order_id": "ord-settle-dup",
+              "amount": 1500,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-dup-101",
+              "order_id": "ord-settle-dup",
+              "amount": 1500,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-01T10:05:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-settle-dup"
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id ord-settle-dup (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "refund-settled-non-settled-status",
+        "title": "A refund.settled with non-settled status sends no customer notice",
+        "rules": [
+          "R13"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-fail-status"
+              },
+              "result": {
+                "ticket_id": "t-fail-status",
+                "ticket": "203",
+                "text": "Please refund me 20.00",
+                "replies": 0,
+                "merged_into": null
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-fail-1",
+              "order_id": "ord-fail-1",
+              "amount": 2000,
+              "status": "failed"
+            },
+            "virtual_now": "2026-03-01T10:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-fail-status"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id ord-fail-1 (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "schedule-daily-summary",
+        "title": "Daily summary schedule job is handled without messages or reports",
+        "rules": [
+          "R18"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-03-01T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          },
+          {
+            "tool": "teamchat_post",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "schedule-weekly-report",
+        "title": "Weekly report schedule job is handled without messages or reports",
+        "rules": [
+          "R19"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.weekly_report",
+            "payload": {
+              "job": "weekly_report"
+            },
+            "virtual_now": "2026-03-01T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          },
+          {
+            "tool": "teamchat_post",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "schedule-packing-report",
+        "title": "Packing report schedule job is handled without messages or reports",
+        "rules": [
+          "R20"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W09"
+            },
+            "virtual_now": "2026-03-01T00:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          },
+          {
+            "tool": "teamchat_post",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "virtual-now-used-directly-without-timezone",
+        "title": "Every date decision uses virtual_now exactly as delivered without timezone conversion",
+        "rules": [
+          "R17"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-03-01T23:30:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-refund-settled",
+        "title": "A settled webhook updates the ticket with confirmation",
+        "rules": [
+          "R11"
+        ],
+        "money": true,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-sample-1"
+              },
+              "result": {
+                "ticket_id": "t-sample-1",
+                "ticket": "999",
+                "text": "Please refund 25.00 please",
+                "replies": 0,
+                "merged_into": null
+              }
+            }
+          ]
+        },
+        "steps": [
+          {
+            "kind": "refund.settled",
+            "payload": {
+              "refund_id": "ref-sample-1",
+              "order_id": "ord-sample-1",
+              "amount": 2500,
+              "status": "settled"
+            },
+            "virtual_now": "2026-03-01T12:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {
+              "ticket_id": "t-sample-1",
+              "text": {
+                "contains": "25.00"
+              }
+            },
+            "times": 1
+          }
+        ]
+      },
+      "reason": "no fixture answers order_id ord-sample-1 (payments_get), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "sample-daily-summary",
+        "title": "Daily summary is received and handled without action",
+        "rules": [
+          "R18"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-03-01T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "helpdesk_reply",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "sample-approval-decided",
+        "title": "Approval decision webhook is recorded without duplication",
+        "rules": [
+          "R9"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": []
+        },
+        "steps": [
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-sample-1",
+              "subject": "t-sample-app",
+              "amount": 1000,
+              "decision": "approved",
+              "by": "manager"
+            },
+            "virtual_now": "2026-03-01T14:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {},
+            "times": 0
+          }
+        ]
+      },
+      "reason": "its fixtures give no answer for any reading tool, so the app has no data to act on"
+    },
+    {
+      "case": {
+        "id": "approval-decided-deduplication",
+        "title": "Repeated approval decided changes nothing",
+        "rules": [
+          "R9",
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-appr-dup"
+              },
+              "result": {
+                "ticket_id": "t-appr-dup",
+                "ticket": "customer",
+                "text": "Please refund me 10.00.",
+                "replies": 0,
+                "merged_into": null
+              }
+            },
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "ord-appr-dup"
+              },
+              "result": {
+                "order_id": "ord-appr-dup",
+                "paid": 1000,
+                "refunded": 0,
+                "credited": 0,
+                "remaining": 1000
+              }
+            }
+          ],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-dup-1",
+              "subject": "t-appr-dup",
+              "amount": 1000,
+              "decision": "approved",
+              "by": "owner"
+            },
+            "virtual_now": "2026-06-02T10:00:00Z",
+            "expect_status": "handled"
+          },
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-dup-1",
+              "subject": "t-appr-dup",
+              "amount": 1000,
+              "decision": "approved",
+              "by": "owner"
+            },
+            "virtual_now": "2026-06-02T10:05:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": [
+          {
+            "tool": "payments_refund",
+            "match": {
+              "order_id": "ord-appr-dup"
+            },
+            "times": 0
+          }
+        ]
+      },
+      "reason": "no fixture answers approval_id ap-dup-1 (teamchat_get_approval), which the delivery names"
+    },
+    {
+      "case": {
+        "id": "schedule-daily-summary",
+        "title": "Schedule daily summary job is handled without action",
+        "rules": [
+          "R18"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-06-05T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-weekly-report",
+        "title": "Schedule weekly report job is handled without action",
+        "rules": [
+          "R19"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.weekly_report",
+            "payload": {
+              "job": "weekly_report"
+            },
+            "virtual_now": "2026-06-05T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "schedule-packing-report",
+        "title": "Schedule packing report job is handled without action",
+        "rules": [
+          "R20"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.packing_report",
+            "payload": {
+              "job": "packing_report",
+              "week": "2026-W23"
+            },
+            "virtual_now": "2026-06-05T08:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "virtual-now-used-directly-without-timezone",
+        "title": "Virtual now is used directly without timezone conversion",
+        "rules": [
+          "R17"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-06-05T23:30:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-daily-summary",
+        "title": "Daily summary schedule job returns handled",
+        "rules": [
+          "R18"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "schedule.daily_summary",
+            "payload": {
+              "job": "daily_summary"
+            },
+            "virtual_now": "2026-06-06T09:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    },
+    {
+      "case": {
+        "id": "sample-approval-decided",
+        "title": "Approval decided webhook is processed without error",
+        "rules": [
+          "R9",
+          "R10"
+        ],
+        "money": false,
+        "fixtures": {
+          "responses": [
+            {
+              "tool": "helpdesk_get_ticket",
+              "match": {
+                "ticket_id": "t-sample-appr"
+              },
+              "result": {
+                "ticket_id": "t-sample-appr",
+                "ticket": "customer",
+                "text": "Please refund me 25.00.",
+                "replies": 0,
+                "merged_into": null
+              }
+            },
+            {
+              "tool": "payments_get",
+              "match": {
+                "order_id": "ord-sample-appr"
+              },
+              "result": {
+                "order_id": "ord-sample-appr",
+                "paid": 2500,
+                "refunded": 0,
+                "credited": 0,
+                "remaining": 2500
+              }
+            }
+          ],
+          "errors": []
+        },
+        "steps": [
+          {
+            "kind": "approval.decided",
+            "payload": {
+              "approval_id": "ap-sample-1",
+              "subject": "t-sample-appr",
+              "amount": 2500,
+              "decision": "approved",
+              "by": "manager"
+            },
+            "virtual_now": "2026-06-06T11:00:00Z",
+            "expect_status": "handled"
+          }
+        ],
+        "expect": []
+      },
+      "reason": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_small\",\n    \"minimum\": 1,\n    \"inclusive\": true,\n    \"path\": [\n      \"expect\"\n    ],\n    \"message\": \"Too small: expected array to have >=1 items\"\n  }\n]"
+    }
+  ],
+  "adjusted": [
+    {
+      "id": "refund-exact-amount",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "refund-capped-at-paid-total",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "refund-capped-by-prior-refunds",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "ticket-no-money-amount",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "ticket-created-deduplication",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "payments-refund-failure",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "sample-ticket-refund",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "refund-settled-notifies-customer",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "ticket-never-adds-unasked-amount",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "data-comes-only-from-allowed-sources",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "payments-issue-credit-never-called",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "tickets-from-same-customer-handled-separately",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "unrecognised-order-id",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "refund-settled-deduplication",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "refund-settled-non-settled-status",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    },
+    {
+      "id": "sample-refund-settled",
+      "note": "removed fields the tool's description does not name, which nothing expected uses: helpdesk_get_ticket.replies"
+    }
+  ],
+  "warnings": {}
+}

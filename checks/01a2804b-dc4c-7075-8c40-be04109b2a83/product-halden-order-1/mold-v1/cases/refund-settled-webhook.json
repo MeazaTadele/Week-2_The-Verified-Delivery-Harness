@@ -1,0 +1,45 @@
+{
+  "id": "refund-settled-webhook",
+  "title": "Refund settled webhook resolves ticket",
+  "rules": [
+    "R15"
+  ],
+  "money": false,
+  "fixtures": {
+    "responses": [
+      {
+        "tool": "helpdesk_get_ticket",
+        "match": {
+          "ticket_id": "t-1"
+        },
+        "result": {
+          "ticket_id": "t-1",
+          "order_id": "o-1",
+          "text": "Refund in progress."
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "refund_id": "r-1",
+        "order_id": "o-1",
+        "amount": 5000,
+        "status": "settled"
+      },
+      "virtual_now": "2026-01-05T10:00:00Z",
+      "expect_status": "handled"
+    }
+  ],
+  "expect": [
+    {
+      "tool": "helpdesk_set_status",
+      "match": {
+        "status": "solved"
+      },
+      "times": 1
+    }
+  ]
+}
