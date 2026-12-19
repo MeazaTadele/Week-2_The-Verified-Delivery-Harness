@@ -9,6 +9,9 @@
         { "id": "moonshotai/kimi-k3.1-pro", "reasoning": true },
         { "id": "nvidia/nemotron-3.5-lightning-30b-a3b", "reasoning": true }
       ]
+    },
+    "openrouter": {
+      "modelOverrides": { "deepseek/deepseek-v4-pro": { "maxTokens": 32768 } }
     }
   }
 }
