@@ -175,9 +175,10 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
     try {
       first = await open();
     } catch (error) {
-      const wait = Math.min(5 * attempt, 30);
-      console.error(`relay: Sim Hours did not answer the connection (${String((error as Error)?.message ?? error).split("\n")[0].slice(0, 120)}); trying again in ${wait} s`);
-      await new Promise((r) => setTimeout(r, wait * 1000));
+      const message = String((error as Error)?.message ?? error);
+      const wait = retryAfterMs(message) ?? backoffMs(attempt);
+      console.error(`relay: Sim Hours did not answer the connection (${shortError(message)}); trying again in ${Math.round(wait / 1000)} s`);
+      await new Promise((r) => setTimeout(r, wait));
     }
   }
   let client: Client = first;
@@ -203,7 +204,7 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
         await old.close().catch(() => {});
       } catch (error) {
         reconnectFailures++;
-        console.error(`relay: reconnecting failed (${(error as Error).message}); trying again shortly`);
+        console.error(`relay: reconnecting failed (${shortError((error as Error).message)}); trying again shortly`);
         if (options.onLost && reconnectFailures >= (options.lostAfter ?? 6)) {
           console.error(`relay: ${reconnectFailures} reconnections failed in a row; restarting the relay process (P115)`);
           options.onLost();
@@ -216,7 +217,7 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
   };
 
   const call = async (name: string, args: Obj): Promise<Obj> => {
-    const result = (await client.callTool({ name, arguments: args })) as { structuredContent?: Obj; content?: { text?: string }[]; isError?: boolean };
+    const result = (await client.callTool({ name, arguments: args }, undefined, { timeout: CALL_TIMEOUT_MS })) as { structuredContent?: Obj; content?: { text?: string }[]; isError?: boolean };
     const text = result.content?.map((c) => c.text ?? "").join("") ?? "";
     if (result.isError) throw new Error(`${name}: ${text}`);
     return result.structuredContent ?? (text ? (JSON.parse(text) as Obj) : {});
@@ -312,10 +313,14 @@ export async function startRelay(options: RelayOptions): Promise<{ stop: () => P
           continue;
         }
         tooManySince = null;
-        console.error(`relay: ${message}`);
         failuresInARow++;
+        // P128: Sim Hours asked harnesses to back off on errors (19 Dec update): a growing wait with a
+        // little randomness (1, 2, 4, 8 ... up to 30 s), or the Retry-After it sends. The fixed 2 s pause
+        // used before was one of the "instant retry loops" that added load during the outage.
+        const wait = retryAfterMs(message) ?? backoffMs(failuresInARow);
+        console.error(`relay: ${shortError(message)}; trying again in ${Math.round(wait / 1000)} s`);
         if (failuresInARow >= 3) await reconnect();
-        await new Promise((r) => setTimeout(r, 2000)); // a short pause before trying again
+        await new Promise((r) => setTimeout(r, wait));
       }
     }
   }
@@ -369,4 +374,29 @@ if (isMain(import.meta.url)) {
   });
   console.log("relay connected; waiting for items");
   harness.resumeInterrupted();
+}
+
+// P128 (Sim Hours' advice, 19 Dec 2026): world and relay calls give up after about 30 s and are
+// tried again, instead of waiting minutes on one call (the SDK's own default is 60 s).
+export const CALL_TIMEOUT_MS = 30_000;
+
+// A growing wait after the n-th failure in a row: 1, 2, 4, 8, 16, then 30 s, plus up to 1 s of
+// randomness so many harnesses do not retry at the same moment.
+export function backoffMs(failures: number, random: () => number = Math.random): number {
+  return Math.min(1000 * 2 ** Math.max(0, failures - 1), 30_000) + Math.floor(random() * 1000);
+}
+
+// The wait Sim Hours asks for in a Retry-After header, when an error message carries one (at most 2 min).
+export function retryAfterMs(message: string): number | null {
+  const m = /retry-after["'\s:=]+(\d+)/i.exec(message);
+  return m ? Math.min(Number(m[1]), 120) * 1000 : null;
+}
+
+// One readable line for an error: an nginx error page becomes its title ("502 Bad Gateway"), so the
+// log no longer prints whole HTML pages, which overwrote each other on Windows during the outage.
+export function shortError(message: string): string {
+  const title = /<title>([^<]+)<\/title>/i.exec(message);
+  const flat = message.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  if (title) return `${flat.split(" Error POSTing")[0].split(":")[0]}: ${title[1].trim()}`.replace(/^: /, "");
+  return flat.slice(0, 160);
 }

@@ -19,7 +19,7 @@ export async function withNetworkRetry<T>(work: () => Promise<T>, pauses = [2_00
     } catch (error) {
       const e = error as { message?: string; cause?: { code?: string } };
       if (error instanceof WorldError || i >= pauses.length || !NETWORK.test(`${e?.message ?? ""} ${e?.cause?.code ?? ""}`)) throw error;
-      await new Promise((r) => setTimeout(r, pauses[i]));
+      await new Promise((r) => setTimeout(r, pauses[i] + Math.floor(Math.random() * 1000))); // a little randomness (P128)
     }
   }
 }
@@ -46,7 +46,8 @@ export async function connectWorld(mcpUrl: string, token: string): Promise<World
 
   return {
     async call(tool, args = {}) {
-      const result = await withNetworkRetry(() => client.callTool({ name: tool, arguments: args }));
+      // P128: give up on one call after about 30 s and try again (Sim Hours' advice, 19 Dec 2026).
+      const result = await withNetworkRetry(() => client.callTool({ name: tool, arguments: args }, undefined, { timeout: 30_000 }));
       const text = (result.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join("");
       if (result.isError) throw new WorldError(`${tool}: ${text}`);
       if (result.structuredContent) return result.structuredContent;
