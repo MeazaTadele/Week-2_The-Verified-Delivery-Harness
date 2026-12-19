@@ -60,3 +60,10 @@ test("Sim Hours' busy answers are tried again (P130: the 19 Dec rehearsal failed
     assert.equal(await withNetworkRetry(async () => { if (++n < 2) throw new Error(text); return "ok"; }, [10, 10]), "ok", text);
   }
 });
+
+test("world calls keep trying for about 2.5 min, longer than Sim Hours' slow stretches (P133, G116)", async () => {
+  const { WORLD_RETRY_PAUSES } = await import("../src/world-client.ts");
+  const total = WORLD_RETRY_PAUSES.reduce((a, b) => a + b, 0);
+  assert.ok(total >= 150_000, `only ${total} ms`);
+  assert.ok(Math.max(...WORLD_RETRY_PAUSES) <= 30_000); // no single wait longer than 30 s
+});

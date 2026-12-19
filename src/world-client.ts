@@ -15,7 +15,12 @@ export class WorldError extends Error {}
 // "the relay failed; try again", and "MCP error 0" with no text) count as dropped connections too:
 // the contract-check rehearsal failed at its first world call on one of them.
 const NETWORK = /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|Request timed out|terminated|other side closed|\b(502|503|504)\b|service_unavailable|server is busy|retry shortly|try again|MCP error 0\b/i;
-export async function withNetworkRetry<T>(work: () => Promise<T>, pauses = [2_000, 5_000, 10_000, 20_000]): Promise<T> {
+// How long a world call is tried again while Sim Hours does not answer (P133, G116): 2, 5, 10, 20 s,
+// then 30 s four times, about 2.5 min of waiting in all. The 37 s used before was too short: on
+// 19 Dec Sim Hours had slow stretches of "a few minutes" (its 14:20 EAT status update), and Larkspur
+// run 3's order failed in discovery at "Request timed out".
+export const WORLD_RETRY_PAUSES = [2_000, 5_000, 10_000, 20_000, 30_000, 30_000, 30_000, 30_000];
+export async function withNetworkRetry<T>(work: () => Promise<T>, pauses = WORLD_RETRY_PAUSES): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await work();
