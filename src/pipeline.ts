@@ -18,7 +18,7 @@
 // Every stage writes a ledger line. Where the checks live: <dataDir>/checks/<product>/, which the
 // builder never sees (Pi's fence lets it read and write only the product folder).
 
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { connectWorld, withNetworkRetry, type WorldClient } from "./world-client.ts";
 import { discover } from "./discovery.ts";
@@ -154,6 +154,11 @@ async function newProduct(order: Order, world: WorldClient, config: PipelineConf
   // versions on start, P93). Its world is gone, and a new 1.0.0 is copied into the same release
   // folder, which Windows refuses while the old app runs from it (practice run 8: "EPERM …
   // releases\product-check-order-1\1.0.0"). So it is stopped first (P101, G86).
+  // P137 (Larkspur run 4): 1.0.0 passed the gate and was started, then mark_build_complete got
+  // Sim Hours' "internal: the call failed; try again" and the order failed. After a restart in the
+  // same run, the release that passed is told to Sim Hours again; nothing is built again.
+  const told = await tellAgain(order, world, config);
+  if (told) return;
   const earlier = config.store.live.get(pid);
   if (earlier) {
     await config.deployer.stop(pid, earlier.version);
@@ -452,8 +457,15 @@ async function buildAndRelease(
   };
   if (state.repo) releaseRecord.repo_url = state.repo.html_url;
   releaseRecord.commit_sha = commit;
-  if (options.fresh) await world.call("mark_build_complete", { order_id: order.order_id, release: releaseRecord });
-  else await world.call("report_change_live", { order_id: order.order_id, version: options.version, commit_sha: commit });
+  writePending(config, { run_id: order.run_id, order_id: order.order_id, product_id: pid, version: options.version, fresh: options.fresh, commit, release: releaseRecord });
+  await tellSimHours(world, config, order, options.fresh, options.version, commit, releaseRecord);
+  await finishRelease(order, config, state, options.version, commit, options.issue, pushing);
+}
+
+// The last steps of a release, after Sim Hours knows of it (shared with tellAgain, P137).
+async function finishRelease(order: Order, config: PipelineConfig, state: ProductState, version: string, commit: string | null, issue: number | null, pushing: Promise<string | null>): Promise<void> {
+  const pid = state.product_id;
+  const options = { version, issue };
 
   // How long the order took, from its arrival to live (G69: a change must go live before the shift ends).
   const arrived = Date.parse(order.received_at ?? "");
@@ -471,7 +483,91 @@ async function buildAndRelease(
     product_id: pid, version: options.version, commit, repo_url: state.repo?.html_url ?? null, order_id: order.order_id, run_id: order.run_id, at: new Date().toISOString(),
   }, null, 2) + "\n");
   order.release = { version: options.version };
+  rmSync(pendingFile(config, pid), { force: true });
   setState(config, order, "live", "live", `${options.version} is live${commit ? ` (${commit.slice(0, 7)})` : ""}`);
+}
+
+// P137: Sim Hours answered mark_build_complete with "internal … the call failed; try again" (an
+// answer, not a dropped connection, so withNetworkRetry did not repeat it). The harness's own calls
+// are idempotent per run, so they are sent again on such answers: after 5, 10, 20, 30, 30, 60, 60
+// and 60 s, about 4.5 min in all.
+export const TELL_PAUSES = [5_000, 10_000, 20_000, 30_000, 30_000, 60_000, 60_000, 60_000];
+const SAY_AGAIN = /internal|try again|retry|busy|unavailable|timed out/i;
+export async function tellSimHours(
+  world: WorldClient, config: PipelineConfig, order: Order, fresh: boolean, version: string, commit: string | null,
+  release: Record<string, unknown>, pauses = TELL_PAUSES,
+): Promise<void> {
+  const tool = fresh ? "mark_build_complete" : "report_change_live";
+  const args = fresh ? { order_id: order.order_id, release } : { order_id: order.order_id, version, commit_sha: commit };
+  for (let i = 0; ; i++) {
+    try {
+      await world.call(tool, args);
+      if (i) config.log(`order ${order.order_id}: ${tool} went through on try ${i + 1}`);
+      return;
+    } catch (error) {
+      const message = (error as Error).message ?? "";
+      if (i >= pauses.length || !SAY_AGAIN.test(message)) throw error;
+      config.log(`order ${order.order_id}: ${tool} failed (${message.slice(0, 160)}); sending it again in ${Math.round(pauses[i] / 1000)} s`);
+      await new Promise((r) => setTimeout(r, pauses[i]));
+    }
+  }
+}
+
+type Pending = { run_id: string; order_id: string; product_id: string; version: string; fresh: boolean; commit: string | null; release: Record<string, unknown> };
+function pendingFile(config: PipelineConfig, pid: string): string {
+  return join(config.dataDir, "records", `pending-release-${pid}.json`);
+}
+function writePending(config: PipelineConfig, p: Pending): void {
+  mkdirSync(join(config.dataDir, "records"), { recursive: true });
+  writeFileSync(pendingFile(config, p.product_id), JSON.stringify(p, null, 2) + "\n");
+}
+
+// P137: a release that failed before the pending record existed (Larkspur run 4, 19 Dec): the
+// version is live in the store, its release folder exists, and a gate record written after the order
+// arrived says "release". The commit is the product folder's last commit.
+async function pendingFromDisk(order: Order, config: PipelineConfig, state: ProductState | null): Promise<Pending | null> {
+  const pid = order.product_id;
+  const live = config.store.live.get(pid);
+  if (!state || state.run_id !== order.run_id || !live || order.kind !== "new_product") return null;
+  const gates = join(config.dataDir, "gate", pid);
+  const arrived = Date.parse(order.received_at ?? "");
+  if (!existsSync(gates) || !Number.isFinite(arrived)) return null;
+  const passed = readdirSync(gates).filter((f) => f.endsWith(".json")).some((f) => {
+    const at = statSync(join(gates, f)).mtimeMs;
+    try { return at >= arrived && (JSON.parse(readFileSync(join(gates, f), "utf8")) as { verdict?: string }).verdict === "release"; } catch { return false; }
+  });
+  if (!passed) return null;
+  const commit = await gitAsync(productDir(config, pid), ["rev-parse", "HEAD"]).catch(() => null);
+  const release: Record<string, unknown> = {
+    product_id: pid, version: live.version,
+    notes: `Built by the delivery harness from mold v${state.mold.version}; ${hiddenNote(join(checksDir(config, pid), `mold-v${state.mold.version}`))}`,
+  };
+  if (state.repo) release.repo_url = state.repo.html_url;
+  release.commit_sha = commit;
+  return { run_id: order.run_id, order_id: order.order_id, product_id: pid, version: live.version, fresh: true, commit, release };
+}
+
+// P137: on a restart (RETRY_ORDER) of an order whose release passed the gate and was started in this
+// same run, but Sim Hours never took the news, only the news is sent again. The app is started
+// again from its release folder if the restart has not done so already.
+export async function tellAgain(order: Order, world: WorldClient, config: PipelineConfig): Promise<boolean> {
+  const pid = order.product_id;
+  const file = pendingFile(config, pid);
+  const state = loadProduct(config, pid);
+  const p = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as Pending : await pendingFromDisk(order, config, state);
+  if (!p) return false;
+  const releaseDir = join(config.dataDir, "releases", pid, p.version);
+  if (p.run_id !== order.run_id || p.order_id !== order.order_id || !state || !existsSync(releaseDir)) return false;
+  config.log(`order ${order.order_id}: resume: ${p.version} already passed the gate in this run; telling Sim Hours again, with no new build (P137)`);
+  if (!config.deployer.isRunning(pid, p.version)) {
+    setState(config, order, "deploying", "deploy", `starting ${p.version} again`);
+    await config.deployer.release(pid, p.version, releaseDir, {
+      WORLD_MCP_URL: String(order.world.mcp_url), APP_TOKEN: String(order.world.app_token), APP_VERSION: p.version, JUDGE_URL: config.judgeUrl,
+    });
+  }
+  await tellSimHours(world, config, order, p.fresh, p.version, p.commit, p.release);
+  await finishRelease(order, config, state, p.version, p.commit, null, Promise.resolve(null));
+  return true;
 }
 
 // G49, P66: the checks of the previous mold that test only rules (and decisions) whose text is
